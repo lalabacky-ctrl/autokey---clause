@@ -26,6 +26,7 @@ import android.widget.TextView;
 
 import com.k2fsa.sherpa.onnx.OfflineRecognizer;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -147,7 +148,7 @@ public class VoiceService extends Service {
     }
 
     /** Chỉ gọi ở luồng work. */
-    private OfflineRecognizer recognizer() {
+    private OfflineRecognizer recognizer() throws IOException {
         if (recognizer == null) recognizer = Voice.open(this);
         return recognizer;
     }

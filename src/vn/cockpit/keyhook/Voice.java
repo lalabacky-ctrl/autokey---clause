@@ -11,6 +11,7 @@ import android.util.Log;
 import com.k2fsa.sherpa.onnx.OfflineRecognizer;
 
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 
 /**
@@ -56,6 +57,8 @@ final class Voice {
             return new File(folder(c), name);
         }
     }
+
+    private static final int BAD_OPENS = 2;
 
     interface Progress {
         void at(int percent);
@@ -122,7 +125,25 @@ final class Voice {
     }
 
     /** Mở bộ nhận giọng. Thư viện để nguyên trong APK, Android đọc thẳng từ đó, khỏi chép ra ngoài. */
-    static OfflineRecognizer open(Context c) {
+    static OfflineRecognizer open(Context c) throws IOException {
+        // File đủ dung lượng mà ruột hỏng (bộ nhớ xe lỗi) thì thư viện làm sập cả tiến trình, không báo gì.
+        // Đếm số lần mở dở: hai lần liền thì bỏ file, để người dùng tải lại được.
+        File trying = new File(folder(c), "dang-mo");
+        if (trying.length() >= BAD_OPENS) {
+            for (Part p : PARTS) if (!p.in(c).delete()) Log.w(TAG, "không xóa được " + p.name);
+            if (!trying.delete()) Log.w(TAG, "không xóa được " + trying);
+            Config.setVoiceState(c, "");
+            throw new IOException("Bộ nghe bị hỏng. Vào AutoKey, Cài đặt, tải lại.");
+        }
+        try (FileOutputStream out = new FileOutputStream(trying, true)) {
+            out.write(1);
+        }
+        OfflineRecognizer opened = load(c);
+        if (!trying.delete()) Log.w(TAG, "không xóa được " + trying);
+        return opened;
+    }
+
+    private static OfflineRecognizer load(Context c) {
         System.load(c.getApplicationInfo().sourceDir + "!/assets/" + LIBRARY);
         return new OfflineRecognizer(ENCODER.in(c).getPath(), DECODER.in(c).getPath(), JOINER.in(c).getPath(),
                 TOKENS.in(c).getPath(), 1); // một luồng là đủ nhanh, không tranh máy với bản đồ

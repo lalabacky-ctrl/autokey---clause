@@ -102,6 +102,27 @@ oai() { # những chuyện oái oăm
   xet "Bỏ gán nút: trả nút trò chuyện cho xe" "để xe xử lý" "gửi xe|nghe: "
   $ADB shell "settings put global autokey_voice_1 nghe_lenh"
 }
-for p in ${@:3}; do $p; done; [ $# -lt 3 ] && { nhom2; xe_loi; khac; oai; }
+doi_y() {
+  tam_su; noi bat-may-lanh; cho "nghe_lenh"; cho "tat noi chuyen"; $ADB shell "sleep 1.5; $K >/dev/null"; cho "bat noi chuyen" 60; sleep 2
+  xet "Đang tâm sự, bấm ra lệnh rồi đổi ý bấm thôi: vào nói chuyện tiếp" "tat noi chuyen@bat noi chuyen" "gửi xe" $CL
+  $ADB logcat -c; noi im-lang; cho "Không nghe thấy gì|Không rõ lệnh"; cho "bat noi chuyen" 60; sleep 2
+  xet "Đang tâm sự, bấm rồi im: báo không nghe thấy, nói chuyện tiếp" "tat noi chuyen@Không nghe thấy gì|Không rõ lệnh@bat noi chuyen" "gửi xe" $CL
+  for i in 1 2 3; do $ADB logcat -c; noi nong-qua; cho "Xe: nhiệt độ"; cho "bat noi chuyen" 60; sleep 2; done
+  xet "Đang tâm sự, ra lệnh ba lần liền: lần nào cũng nói tiếp được" "tat noi chuyen@Giọng nói: Giảm 1 độ@bat noi chuyen" "" $CL
+  $ADB shell "am force-stop $CL; pm disable-user --user 0 $CL >/dev/null; $CAI; logcat -c"; noi tam-su; cho "Giọng nói: |Không rõ lệnh"; sleep 2
+  xet "Xe không có Claude mà nói “tâm sự”: báo không rõ, không sập" "Không rõ lệnh" "START u0"
+  $ADB logcat -c; noi bat-may-lanh; cho "$XE"; sleep 1
+  xet "Xe không có Claude: lệnh xe vẫn chạy" "$XE" ""
+  $ADB shell "pm enable $CL >/dev/null"
+  # bộ nghe đủ dung lượng mà ruột hỏng
+  $ADB shell "cp -rp $NHA/giong-noi $NHA/cat; f=\$(ls $NHA/giong-noi/encoder*); n=\$(stat -c %s \$f); head -c \$n /dev/zero > \$f; kill \$(pidof $APP:autokey_noi); sleep 3"
+  for i in 1 2 3; do $ADB shell logcat -c; noi bat-may-lanh; sleep 25; done
+  local l=$($ADB logcat -d -v raw | grep -m1 -E "Bộ nghe bị hỏng|Chưa tải giọng nói"); [ -n "$l" ] && dat "Bộ nghe hỏng ruột: tự bỏ, báo người lái tải lại" || dat "Bộ nghe hỏng ruột: tự bỏ, báo người lái tải lại" "không báo"
+  $ADB shell "logcat -c; cmd activity broadcast -a test.fakecar.KEY --ei prop 1090650624 --ei clicks 1 --ei hold 80 >/dev/null; sleep 4"
+  xet "Bộ nghe hỏng: nút khác vẫn chạy" "bài kế" ""
+  $ADB shell "rm -rf $NHA/giong-noi; mv $NHA/cat $NHA/giong-noi; settings put global autokey_giong_noi xong; logcat -c"; noi bat-may-lanh; cho "$XE"; sleep 1
+  xet "Tải lại bộ nghe: chạy lại bình thường" "$XE" ""
+}
+for p in ${@:3}; do $p; done; [ $# -lt 3 ] && { nhom2; xe_loi; khac; oai; doi_y; }
 $ADB shell "rm -r $NHA/tieng; am force-stop $CL; for k in test_tieng test_noi test_xe autokey_voice_1 autokey_home_giu; do settings delete global \$k; done" >/dev/null
 [ $hong = 0 ] && echo "Tất cả đều đạt." || { echo "$hong tình huống hỏng."; exit 1; }
