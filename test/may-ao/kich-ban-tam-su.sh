@@ -74,6 +74,32 @@ khac() {
   $ADB shell "for v in 1; do kill \$(pidof $APP); done; sleep 8; am startservice -n $APP/.service.AutoKeyService >/dev/null; sleep 5; logcat -c"; noi nong-qua; cho "Xe: |báo: "; sleep 1
   xet "Phần phím vừa bị khởi động lại: ra lệnh được liền" "Xe: nhiệt độ" ""
 }
-for p in ${@:3}; do $p; done; [ $# -lt 3 ] && { nhom2; xe_loi; khac; }
+oai() { # những chuyện oái oăm
+  tam_su; noi youtube; cho "Giọng nói: "; sleep 8
+  xet "Đang tâm sự, “mở YouTube”: qua YouTube luôn, không bị kéo về Claude" "tat noi chuyen@nghe: .*Giọng nói: |Giọng nói: Mở" "bat noi chuyen" test.youtube
+  tam_su; noi bat-may-lanh; cho "tat noi chuyen"; $ADB shell "am force-stop $CL"; cho "$XE"; sleep 6
+  xet "Claude bị tắt giữa lúc mượn micro: lệnh xe vẫn làm" "tat noi chuyen@$XE" ""
+  $ADB shell "am force-stop $CL; $CAI; logcat -c"; noi mo-noc; $ADB shell "timeout 100 logcat -v raw | grep -m1 'hỏi lại: Mở' >/dev/null; $K >/dev/null"; sleep 9
+  xet "Vừa hiện câu hỏi đã lỡ bấm: chưa mở cửa sổ trời" "hỏi lại: Mở@bấm 1 lần" "gửi xe"
+  $ADB logcat -c; noi mo-noc; cho "hỏi lại: Mở"; $ADB shell "sleep 1; $K >/dev/null; $K >/dev/null; $K >/dev/null"; sleep 9
+  xet "Đồng ý rồi còn bấm dồn thêm: vẫn mở" "hỏi lại: Mở@gửi xe 0x13400bc0" ""
+  [ "$($ADB logcat -d -v raw | grep -c 'gửi xe 0x13400bc0')" = 1 ] && dat "...mà chỉ gửi xe một lần" || dat "...mà chỉ gửi xe một lần" "gửi nhiều lần"
+  $ADB logcat -c; noi nua-kinh; cho "hỏi lại: "; $ADB shell "sleep 1; $K >/dev/null"; cho "Xe: " 60; sleep 1
+  xet "Mở kính 30 phần trăm: hỏi rồi mở đúng chừng đó" "hỏi lại: @gửi xe 0x13400bc0 vùng 16 = 30@Xe: .*30%" ""
+  $ADB logcat -c; noi suoi-ghe; cho "Xe: |báo: "; sleep 1
+  xet "“Mở ghế mát lên”: bật ghế mát" "gửi xe 0x15400513 vùng 1@Xe: ghế mát" "hỏi lại"
+  $ADB logcat -c; noi bat-may-lanh; $ADB shell "sleep 2; input keyevent SLEEP; sleep 5; input keyevent WAKEUP; wm dismiss-keyguard"; cho "Xe: |báo: |Không " 200; sleep 1
+  xet "Tắt màn hình lúc đang nghe: không sập, không treo" "nghe_lenh" "ANR"
+  $ADB logcat -c; noi nong-qua; cho "Xe: |báo: "; sleep 1
+  xet "Bật màn hình lại: ra lệnh được liền" "Xe: nhiệt độ" ""
+  $ADB shell "mv $NHA/giong-noi $NHA/cat; kill \$(pidof $APP:autokey_noi); sleep 3; logcat -c"; noi bat-may-lanh; sleep 12
+  xet "Mất bộ nghe: báo rõ, nút không hỏng" "báo: |Chưa tải|bộ nghe|giọng nói" "gửi xe"
+  $ADB shell "rm -rf $NHA/giong-noi; mv $NHA/cat $NHA/giong-noi; settings put global autokey_giong_noi xong; logcat -c"; noi bat-may-lanh; cho "$XE"; sleep 1
+  xet "Có lại bộ nghe: chạy lại bình thường" "$XE" ""
+  $ADB shell "settings delete global autokey_voice_1; logcat -c"; noi bat-may-lanh; sleep 5
+  xet "Bỏ gán nút: trả nút trò chuyện cho xe" "để xe xử lý" "gửi xe|nghe: "
+  $ADB shell "settings put global autokey_voice_1 nghe_lenh"
+}
+for p in ${@:3}; do $p; done; [ $# -lt 3 ] && { nhom2; xe_loi; khac; oai; }
 $ADB shell "rm -r $NHA/tieng; am force-stop $CL; for k in test_tieng test_noi test_xe autokey_voice_1 autokey_home_giu; do settings delete global \$k; done" >/dev/null
 [ $hong = 0 ] && echo "Tất cả đều đạt." || { echo "$hong tình huống hỏng."; exit 1; }

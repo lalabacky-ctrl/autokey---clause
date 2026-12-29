@@ -149,7 +149,7 @@ final class Phrases {
                 + teens.toString().replace("<so>", "<so2>").replace("<n", "<m") + ")$");
         StringBuilder levels = new StringBuilder("(?<so>[1-9]");
         for (int n = 1; n <= Vehicle.MAX_FAN; n++) levels.append("|(?<n").append(n).append('>').append(ones[n]).append(')');
-        FAN = Pattern.compile("^(?!(?:tang|giam) .* mot \\w+$)(?:(?:de|dat|chinh|bat|mo|tang|giam|cho|len|xuong|ve|la) )*(?:muc gio|\\w+ muc|gio mut|gio so|quat muc|quat so|muc quat|gio|quat) "
+        FAN = Pattern.compile("^(?!(?:tang|giam) .* mot \\w+$)(?:(?:de|dat|chinh|trinh|bat|mo|tang|giam|cho|len|xuong|ve|la) )*(?:muc gio|\\w+ muc|gio m[uo][tc]|gio so|quat m[uo][tc]|quat so|muc quat|gio|quat) "
                 + "(?:(?:len|xuong|ve|la|muc|so) )*" + levels + ")(?: (?!nac|chut|ti|xiu)\\w+)?$");
     }
 

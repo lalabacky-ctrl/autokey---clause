@@ -354,3 +354,5 @@ khong|không cần bật điều hòa đâu
 khong|có nên mở cửa sổ trời không
 khong|vừa mới đóng kính mà
 khong|con đừng có nghịch cửa sổ
+g3|trình quạt mức ba
+g3|gió mốc ba
