@@ -1,8 +1,13 @@
 package vn.cockpit.keyhook;
 
+import android.content.ComponentName;
 import android.content.Context;
+import android.content.ServiceConnection;
 import android.os.Build;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
 import android.os.Process;
 
 import java.io.File;
@@ -18,6 +23,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.TreeMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Hỏi xe có những chức năng nào mà app điều khiển được: điều hòa, quạt, kính, cửa sổ trời.
@@ -75,7 +82,7 @@ final class Probe {
         for (String line : p.brief) s.append(line).append('\n');
         r.summary = s.toString().trim();
         r.full = p.all.toString();
-        r.file = save(r.full);
+        r.file = save("AutoKey-do-xe.txt", r.full);
         return r;
     }
 
@@ -93,19 +100,7 @@ final class Probe {
     private void standard(Context c) {
         line("\n== Đường chuẩn của Android");
         try {
-            Class<?> carClass = Class.forName("android.car.Car");
-            Object car = carClass.getMethod("createCar", Context.class).invoke(null, c);
-            Object manager = null;
-            for (int i = 0; manager == null && i < 30; i++) { // bản Android 9 nối vào dịch vụ xe mất một lúc
-                if (i == 0) call(car, "connect");
-                Thread.sleep(100);
-                try {
-                    manager = carClass.getMethod("getCarManager", String.class).invoke(car, "property");
-                } catch (InvocationTargetException e) {
-                    if (i == 29) throw e;
-                }
-            }
-            if (manager == null) throw new IllegalStateException("không có dịch vụ property");
+            Object manager = properties(c);
             List<?> list = (List<?>) manager.getClass().getMethod("getPropertyList").invoke(manager);
             TreeMap<Integer, Object> found = new TreeMap<>();
             for (Object config : list) found.put((Integer) call(config, "getPropertyId"), config);
@@ -135,6 +130,28 @@ final class Probe {
         } catch (Throwable t) {
             brief("Android: không hỏi được (" + why(t) + ")");
         }
+    }
+
+    /** Nối vào dịch vụ xe đúng cách AutoKeyServer gốc đang làm trên xe này. Chậm, gọi ở luồng phụ. */
+    static Object properties(Context c) throws ReflectiveOperationException, InterruptedException {
+        final CountDownLatch ready = new CountDownLatch(1);
+        Class<?> carClass = Class.forName("android.car.Car");
+        Object car = carClass.getMethod("createCar", Context.class, ServiceConnection.class, Handler.class)
+                .invoke(null, c.getApplicationContext(), new ServiceConnection() {
+                    @Override public void onServiceConnected(ComponentName name, IBinder service) { ready.countDown(); }
+                    @Override public void onServiceDisconnected(ComponentName name) { }
+                }, new Handler(Looper.getMainLooper()));
+        carClass.getMethod("connect").invoke(car);
+        if (!ready.await(5, TimeUnit.SECONDS)) throw new IllegalStateException("dịch vụ xe không trả lời");
+        Object manager = carClass.getMethod("getCarManager", String.class).invoke(car, "property");
+        if (manager == null) throw new IllegalStateException("không có dịch vụ property");
+        return manager;
+    }
+
+    /** Tên của mã, rỗng nếu là mã riêng của hãng. */
+    static String nameOf(int id) {
+        String name = KNOWN.get(id);
+        return name == null ? "" : name;
     }
 
     private static Class<?> type(int id) {
@@ -225,7 +242,7 @@ final class Probe {
 
     // ---------------- lặt vặt ----------------
 
-    private static Object call(Object on, String name) throws ReflectiveOperationException {
+    static Object call(Object on, String name) throws ReflectiveOperationException {
         return open(on.getClass(), name).invoke(on);
     }
 
@@ -235,20 +252,20 @@ final class Probe {
         return m;
     }
 
-    private static String hex(int id) {
+    static String hex(int id) {
         return String.format("0x%08x", id);
     }
 
-    private static String why(Throwable t) {
+    static String why(Throwable t) {
         if (t instanceof InvocationTargetException && t.getCause() != null) t = t.getCause();
         String message = t.getMessage();
         return t.getClass().getSimpleName() + (message == null ? "" : ": " + message.split("\n")[0]);
     }
 
     /** @return chỗ đã ghi, null nếu không ghi được */
-    private static String save(String text) {
+    static String save(String name, String text) {
         File folder = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
-        File file = new File(folder, "AutoKey-do-xe.txt");
+        File file = new File(folder, name);
         try {
             if (!folder.isDirectory() && !folder.mkdirs()) return null;
             Files.write(file.toPath(), text.getBytes(StandardCharsets.UTF_8));

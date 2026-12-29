@@ -650,10 +650,16 @@ public class SettingsActivity extends Activity {
         voiceBody.setLineSpacing(px(3), 1);
         voiceBody.setMinLines(2);
         fact(box, "Mở app", "“mở YouTube”, “mở bản đồ”, “vào Zalo”");
+        fact(box, "Điều hòa, rèm", "“bật điều hòa”, “hai mươi bốn độ”, “nóng quá”, “tăng gió”, “gió mức ba”, “lấy gió trong”, “mở rèm”");
+        fact(box, "Kính, cửa sổ trời (hỏi lại, bấm nút lần nữa mới làm)", "“mở cửa sổ trời”, “hạ kính”, “hạ kính bên phụ”, “đóng hết kính”");
+        fact(box, "Nói chuyện với Claude", "“nói chuyện với Claude”, “tâm sự” (xe phải có app Claude và có mạng)");
         fact(box, "Camera và màn hình", "“mở camera”, “tắt camera”, “về app trước”, “về màn hình chính”");
         fact(box, "Nhạc", "“bài kế”, “bài trước”, “dừng nhạc”, “phát nhạc”, “tăng âm lượng”, “giảm âm lượng”");
         choice(box, "Dò chức năng xe", "›", false, GHOST, new View.OnClickListener() {
             @Override public void onClick(View v) { showProbe(dialog); }
+        });
+        choice(box, "Ghi lại lúc mở kính, điều hòa bằng tay", "›", false, GHOST, new View.OnClickListener() {
+            @Override public void onClick(View v) { showWatch(dialog); }
         });
         LinearLayout actions = hint("Nghe ngay trên máy, không gửi tiếng nói đi đâu.");
         voiceGo = ghost(actions, "", new View.OnClickListener() {
@@ -721,6 +727,61 @@ public class SettingsActivity extends Activity {
                 });
             }
         });
+    }
+
+    /** Người lái tự bấm từng thứ, app ghi xe báo mã nào. Rời màn hình này vẫn ghi, quay lại bấm Dừng. */
+    private void showWatch(final Dialog dialog) {
+        LinearLayout box = column();
+        final TextView how = text(box, 17, TEXT);
+        how.setPadding(px(18), px(4), px(18), px(14));
+        how.setLineSpacing(px(4), 1);
+        how.setText("Đậu xe, nổ máy, rồi bấm Bắt đầu. Làm lần lượt, mỗi việc cách nhau chừng 5 giây:\n"
+                + "1. Hạ kính bên lái một chút, rồi kéo lên\n2. Hạ kính bên phụ một chút, rồi kéo lên\n"
+                + "3. Mở cửa sổ trời một chút, rồi đóng\n4. Tắt điều hòa, rồi bật lại\n5. Tăng 1 độ, rồi giảm 1 độ\n"
+                + "6. Tăng 1 mức gió, rồi giảm 1 mức\nXong thì quay lại đây bấm Dừng.");
+        final TextView words = text(box, 16, MUTED);
+        words.setPadding(px(18), 0, px(18), px(18));
+        words.setLineSpacing(px(3), 1);
+        LinearLayout actions = hint("Chỉ nghe, không điều khiển gì. Tự dừng sau 5 phút.");
+        final TextView[] go = new TextView[1];
+        final Runnable refresh = new Runnable() {
+            @Override public void run() {
+                h.removeCallbacks(this);
+                if (!dialog.isShowing() || go[0] == null) return;
+                boolean on = Watch.on();
+                go[0].setText(on ? "Dừng" : "Bắt đầu");
+                String seen = Watch.text();
+                how.setVisibility(on || seen.isEmpty() ? View.VISIBLE : View.GONE); // chừa chỗ để chụp màn hình được hết
+                words.setText(seen.isEmpty() ? on ? "Đang ghi, chưa thấy gì đổi…" : "" : seen);
+                if (on) h.postDelayed(this, 1_000);
+            }
+        };
+        go[0] = ghost(actions, "", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (Watch.on()) {
+                    String file = Watch.stop();
+                    refresh.run();
+                    KeyHook.say(getApplicationContext(), file == null ? "Không lưu được file, chụp màn hình này" : "Đã lưu " + file);
+                    return;
+                }
+                final Context app = getApplicationContext();
+                go[0].setText("Chờ chút…");
+                AsyncTask.THREAD_POOL_EXECUTOR.execute(new Runnable() {
+                    @Override public void run() {
+                        final String problem = Watch.start(app);
+                        h.post(new Runnable() {
+                            @Override public void run() {
+                                refresh.run();
+                                if (problem != null) words.setText("Không ghi được: " + problem);
+                            }
+                        });
+                    }
+                });
+            }
+        });
+        go[0].setTextColor(OK);
+        show(dialog, "Ghi lại lúc bấm tay", scrolling(box), 820, actions);
+        refresh.run();
     }
 
     /** App của ai, hỏi han ở đâu. */

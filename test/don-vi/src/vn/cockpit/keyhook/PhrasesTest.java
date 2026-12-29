@@ -69,8 +69,46 @@ public class PhrasesTest {
     /** Nói chuyện trong xe mà lỡ bấm nút thì không được làm bậy. */
     @Test public void khongPhaiLenh() {
         means(null, "hôm nay trời đẹp quá", "chiều nay ăn cơm ở đâu", "con đang học bài ở nhà thế", "anh gọi cho mẹ chưa",
-                "đường này kẹt xe quá", "mở cửa sổ", "tắt máy lạnh", "nhạc này hay quá", "bài này khó quá",
+                "đường này kẹt xe quá", "còn ba độ nữa", "ba giờ rồi", "hai mươi bốn người", "mấy độ rồi", "nhạc này hay quá", "bài này khó quá",
                 "trước mặt có camera phạt nguội", "anh ơi dừng xe", "tắt đi", "mở", "");
+    }
+
+    @Test public void dieuHoa() {
+        means(Vehicle.power(true), "bật điều hòa", "mở máy lạnh");
+        means(Vehicle.power(false), "tắt điều hòa", "tắt máy lạnh", "các điều hòa");
+        means(Vehicle.temperature(24), "hai mươi bốn độ", "hai mươi tư độ", "24 độ", "nhiệt độ hai mươi bốn", "để hai bốn độ", "điều hòa hai mươi bốn độ");
+        means(Vehicle.temperature(25), "hai mươi lăm độ", "hai mươi nhăm độ");
+        means(Vehicle.temperature(20), "hai mươi độ");
+        means(Vehicle.temperature(18), "giảm xuống mười tám độ");
+        means(Vehicle.temperature(30), "ba mươi độ");
+        means(null, "bốn mươi độ", "35 độ", "hai độ");
+        means(Vehicle.warmer(1), "tăng nhiệt độ", "lạnh quá");
+        means(Vehicle.warmer(-1), "giảm nhiệt độ", "nóng quá");
+        means(Vehicle.stronger(1), "tăng gió");
+        means(Vehicle.stronger(-1), "giảm gió", "giảm so");
+        means(Vehicle.fan(3), "gió mức ba", "gió mứt ba", "quạt số 3", "tăng gió lên mức ba");
+        means(Vehicle.insideAir(true), "lấy gió trong");
+        means(Vehicle.insideAir(false), "lấy gió ngoài");
+    }
+
+    @Test public void kinh() {
+        means(Vehicle.glass(Vehicle.ROOF, 100), "mở cửa sổ trời");
+        means(Vehicle.glass(Vehicle.ROOF, 0), "đóng cửa sổ trời");
+        means(Vehicle.tilt(), "hé cửa sổ trời");
+        means(Vehicle.glass(Vehicle.DRIVER, 100), "mở kính", "hạ kính", "mở cửa kính", "mở cửa sổ", "hạ kính bên lái");
+        means(Vehicle.glass(Vehicle.DRIVER, 0), "đóng kính", "kéo kính lên");
+        means(Vehicle.glass(Vehicle.PASSENGER, 100), "hạ kính bên phụ");
+        means(Vehicle.glass(Vehicle.REAR_LEFT, 100), "mở kính sau bên trái");
+        means(Vehicle.glass(Vehicle.REAR_RIGHT, 0), "đóng kính sau bên phải");
+        means(Vehicle.glass(Vehicle.WINDOWS, 0), "đóng hết kính", "đóng tất cả kính");
+        means(Vehicle.glass(Vehicle.SHADE, 100), "mở rèm");
+        for (Phrases.Command c : ALL) assertEquals(c.title, c.title.contains("kính") || c.title.contains("cửa sổ trời"), Vehicle.needsConfirm(c.action));
+    }
+
+    @Test public void noiChuyenVoiClaude() {
+        means("app:com.anthropic.claude", "nói chuyện với claude", "nói chuyện với cờ lốt", "nói chuyện", "tâm sự", "trò chuyện",
+                "tâm sự với cờ lốt", "mở claude", "nói chuyện với", "nói chuyện với nhau", "nói chuyện với clot", "theo truyện",
+                "tâm sự với cờ lốt cuộc");
     }
 
     /** Máy có sẵn app tên Camera, Nhạc: nói "mở camera" vẫn là camera 360. */

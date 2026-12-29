@@ -66,7 +66,7 @@ Tắt ở **Cài đặt** → **Mở Claude là nói chuyện luôn** (dòng nà
 
 ## Ra lệnh giọng nói
 
-Từ bản `2026122904`. Nói tiếng Việt, máy nghe và làm ngay trên xe, **không cần mạng, không gửi tiếng nói đi đâu, không tốn tiền**.
+Từ bản `2026122905`. Nói tiếng Việt, máy nghe và làm ngay trên xe, **không cần mạng, không gửi tiếng nói đi đâu, không tốn tiền**.
 
 1. **Cài đặt** → **Ra lệnh giọng nói** → **Tải về** (30 MB, một lần).
 2. Gán **Ra lệnh giọng nói** cho một nút, ví dụ nút trò chuyện.
@@ -76,12 +76,22 @@ Từ bản `2026122904`. Nói tiếng Việt, máy nghe và làm ngay trên xe, 
 | --- | --- |
 | "mở YouTube", "mở bản đồ", "vào Zalo"… | Mở app đó. App nào có icon ngoài màn hình chính cũng gọi được |
 | "mở camera", "tắt camera" | Mở / tắt camera 360 |
+| "bật điều hòa", "tắt máy lạnh", "hai mươi bốn độ", "nóng quá", "lạnh quá", "điều hòa tự động" | Điều hòa. "Nóng quá" là giảm 1 độ, "lạnh quá" là tăng 1 độ |
+| "tăng gió", "giảm gió", "gió mức ba", "lấy gió trong", "lấy gió ngoài" | Quạt và đường gió |
+| "mở cửa sổ trời", "đóng cửa sổ trời", "hé cửa sổ trời", "hạ kính", "hạ kính bên phụ", "đóng kính sau bên trái", "đóng hết kính" | Hiện câu hỏi lại, **bấm nút lần nữa trong 6 giây mới làm**. "Hạ kính" không nói rõ bên nào là kính lái |
+| "mở rèm", "đóng rèm" | Rèm che nắng. Cửa sổ trời còn mở thì không đóng rèm |
+| "nói chuyện với Claude", "tâm sự" | Mở app Claude và vào nói chuyện luôn. Xe phải cài app Claude, có mạng. Trong lúc đó Claude chỉ nói chuyện, không điều khiển xe được |
 | "về app trước", "về màn hình chính" | Như tên gọi |
 | "bài kế", "bài trước", "dừng nhạc", "phát nhạc" | Như nút nhạc trên vô lăng |
 | "tăng âm lượng", "giảm âm lượng" | Mỗi lần nói đổi 3 nấc |
 
 - Không rõ lệnh thì hiện câu nó nghe được rồi thôi, không đoán bừa. Đang gọi điện thì không nghe. Đang lùi thì không mở app, không tắt camera.
-- **Chưa điều khiển điều hòa, kính.** Bấm **Dò chức năng xe** trong hộp này để biết xe có cho không. Nó chỉ hỏi và đọc.
+- Kính và điều hòa đi qua dịch vụ xe chuẩn của Android ô tô (`CarPropertyManager`), đúng dịch vụ AutoKeyServer đang dùng. Mỗi lần
+  làm xong nó hỏi lại xe rồi ghi vào Nhật ký, ví dụ "Xe: cửa sổ trời 100%". **Chưa thử trên xe thật**: lần đầu thử lúc đậu xe.
+- Không có lệnh mở khóa cửa, và không đụng tới phanh, lái, số.
+- **Dò chức năng xe**: hỏi xe có những chức năng nào. Chỉ hỏi và đọc.
+- **Ghi lại lúc mở kính, điều hòa bằng tay**: đậu xe, bấm Bắt đầu, tự tay hạ kính, mở cửa sổ trời, chỉnh điều hòa, rồi bấm Dừng.
+  App ghi xe báo mã nào lúc đó, lưu ở `Download/AutoKey-ghi-xe.txt`. Lệnh nào nói rồi mà xe không làm thì gửi file này là biết sai mã nào.
 - **Chưa thử trên xe thật**: micro của xe có cho app dùng không, tiếng ồn trong xe ảnh hưởng tới đâu thì phải thử mới biết.
 - Phần nghe chạy ở tiến trình riêng, có sập cũng không ảnh hưởng nút vô lăng. Cần đầu máy chip ARM 64 bit.
 - Dùng thư viện [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0) và mô hình

@@ -99,6 +99,18 @@ public class FlowTest {
         assertTrue(Calls.LOG.isEmpty());
     }
 
+    /** Máy khựng đúng lúc chờ lần bấm thứ hai: lần đó tới rồi mà còn xếp hàng, vẫn phải tính là bấm 2 lần. */
+    @Test public void secondClickDuringAStallStillCounts() {
+        set("mode", 1, MAPS); set("mode", 2, "cam360");
+        android.os.Handler main = new android.os.Handler(Looper.getMainLooper());
+        click("mode");
+        main.postDelayed(() -> android.os.SystemClock.sleep(600), 20);
+        main.postDelayed(() -> KeyHook.claim(app, "mode", 1), 60);
+        main.postDelayed(() -> KeyHook.claim(app, "mode", 2), 120);
+        idle(3000);
+        assertEquals(Arrays.asList("avm"), Calls.LOG);
+    }
+
     @Test public void onlyTheTalkButtonOfClaudeIsRecognised() {
         for (String yes : new String[]{"Voice mode", "Start voice mode", "Use voice mode", "Voice", "Talk to Claude", "Start voice chat",
                 "Chế độ giọng nói", "Bắt đầu chế độ thoại", "Nói chuyện với Claude", "Trò chuyện bằng giọng nói"})

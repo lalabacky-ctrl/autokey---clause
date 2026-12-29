@@ -74,7 +74,8 @@ public class Car {
                     }
                 }, new IntentFilter("test.fakecar.NHAC"));
                 // Chờ app khởi động xong mới hiện, kẻo phần khởi động gắn đè camera thật lên.
-                new Handler(Looper.getMainLooper()).post(new Runnable() {
+                // Màn hình cài đặt cũng nối vào xe để dò chức năng: ở đó không cần bảng nút và camera thứ hai.
+                if (!android.app.Application.getProcessName().contains(":autokey")) new Handler(Looper.getMainLooper()).post(new Runnable() {
                     @Override public void run() {
                         try {
                             xegia.Camera360.install(app);

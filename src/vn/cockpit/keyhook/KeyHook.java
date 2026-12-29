@@ -96,15 +96,32 @@ public final class KeyHook {
     /** Một luồng ghi nhật ký, tự tắt khi rảnh. */
     private static final Executor LOG_WRITER = new ThreadPoolExecutor(0, 1, 10, TimeUnit.SECONDS,
             new LinkedBlockingQueue<Runnable>());
+    /**
+     * Máy khựng một nhịp (đang mở app, đóng camera) thì đồng hồ reo trễ, trong khi lần bấm kế tiếp đã tới mà còn xếp hàng
+     * phía sau hoặc đang qua luồng phụ của xe. Reo trễ thì nán thêm một chút, để lần bấm đó được đếm trước.
+     */
     private static final ClickCounter.Timer TIMER = new ClickCounter.Timer() {
-        @Override public void post(Runnable r, long delayMs) {
-            MAIN.postDelayed(r, delayMs);
+        @Override public void post(final Runnable r, long delayMs) {
+            final long due = SystemClock.uptimeMillis() + delayMs;
+            MAIN.postAtTime(new Runnable() {
+                private boolean waited;
+
+                @Override public void run() {
+                    long now = SystemClock.uptimeMillis();
+                    if (!waited && now - due > LATE_MS) {
+                        waited = true;
+                        MAIN.postAtTime(this, r, now + GRACE_MS);
+                    } else r.run();
+                }
+            }, r, due);
         }
 
         @Override public void cancel(Runnable r) {
-            MAIN.removeCallbacks(r);
+            MAIN.removeCallbacksAndMessages(r);
         }
     };
+    /** Đồng hồ reo trễ quá chừng này là máy vừa khựng. */
+    private static final long LATE_MS = 10, GRACE_MS = 80;
 
     /** Một dòng nhật ký chờ ghi. */
     private static final class Note {
@@ -367,6 +384,10 @@ public final class KeyHook {
             if (!open(app, action, currentUser())) return;
             uncover();
             if (Talk.CLAUDE.equals(Config.appOf(action)) && Config.talks(app)) Talk.start(app);
+            return;
+        }
+        if (action.startsWith(Vehicle.PREFIX)) {
+            Vehicle.run(app, action);
             return;
         }
         switch (action) {

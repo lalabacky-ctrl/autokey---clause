@@ -41,6 +41,25 @@ noi "“mở camera”" mo-camera "" "Mở camera 360.*"
 noi "“tắt camera”" tat-camera "" "Tắt camera 360"
 noi "“bài tiếp theo”: bấm giùm nút bài kế" bai-ke "" "Nút bài kế"
 noi "“tăng âm lượng”" tang-am-luong "" "Tăng âm lượng"
+noi "“bật máy lạnh”: bật điều hòa và máy nén" bat-may-lanh "" "Xe: điều hòa bật"
+noi "“hai mươi bốn độ”" 24-do "" "Xe: nhiệt độ 24.0°"
+noi "“nóng quá”: giảm 1 độ" nong-qua "" "Xe: nhiệt độ 23.0°"
+
+# Kính và cửa sổ trời: phải bấm nút lần nữa mới chạy
+hoi() { # tên, bấm đồng ý không (co / khong), chuỗi phải có, chuỗi không được có
+  $ADB shell "settings put global test_tieng $NHA/tieng/mo-noc.wav; $CAI; logcat -c
+    k='cmd activity broadcast -a test.fakecar.KEY --ei prop $NOI --ei clicks 1 --ei hold 80 --ei gap 100'; \$k >/dev/null
+    for i in \$(seq 1 200); do logcat -d -v brief | grep -q 'hỏi lại: Mở cửa sổ trời' && break; sleep 0.5; done; sleep 1
+    [ $2 = co ] && \$k >/dev/null; sleep 12"
+  local log loi=""
+  log=$($ADB logcat -d -v brief)
+  grep -qE "hỏi lại: Mở cửa sổ trời" <<<"$log" || loi+=" không hỏi lại"
+  [ -n "$3" ] && ! grep -qE "$3" <<<"$log" && loi+=" thiếu: $3"
+  grep -qE "$4" <<<"$log" && loi+=" không được có: $4"
+  dat "$1" "$loi"
+}
+hoi "“mở cửa sổ trời” rồi không bấm gì: cửa sổ trời đứng yên" khong "" "gửi xe|FATAL"
+hoi "“mở cửa sổ trời” rồi bấm nút: mở" co "Xe: cửa sổ trời 100%" "FATAL|nghe: .*nghe: "
 noi "Nói chuyện bình thường: không làm gì" khong-phai-lenh com.android.settings "Không rõ lệnh" "Giọng nói: Mở"
 noi "Không nói gì: báo không nghe thấy" im-lang com.android.settings "Không nghe thấy gì|Không rõ lệnh" "Giọng nói: Mở"
 

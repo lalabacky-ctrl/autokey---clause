@@ -41,6 +41,8 @@ public class VoiceService extends Service {
     private static final long IDLE_MS = 5 * 60_000;
     /** Thẻ kết quả nằm lại chừng này. */
     private static final long SHOW_MS = 2_500;
+    /** Chờ đồng ý chừng này. */
+    private static final long ASK_MS = 6_000;
     private static final int TEXT = 0xFFF2F4F8, MUTED = 0xFF8C96AB, ACCENT = 0xFFB18CFF;
 
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -49,6 +51,15 @@ public class VoiceService extends Service {
     private OfflineRecognizer recognizer;
     private Sound sound;
     private boolean loading;
+
+    /** Lệnh đang chờ người lái bấm nút đồng ý. */
+    private Phrases.Command asking;
+    private final Runnable forget = new Runnable() {
+        @Override public void run() {
+            main.removeCallbacks(this);
+            asking = null;
+        }
+    };
 
     private LinearLayout card;
     private TextView head, body;
@@ -138,6 +149,12 @@ public class VoiceService extends Service {
     // ---------------- nghe và hiểu ----------------
 
     private void listen() {
+        if (asking != null) { // đang hỏi lại mà bấm nút: đồng ý
+            Phrases.Command yes = asking;
+            forget.run();
+            result(yes, yes.title, "");
+            return;
+        }
         if (sound != null && sound.stopped) return; // vừa bấm thôi, đang dọn
         if (sound != null) { // đang nghe mà bấm lần nữa: thôi
             sound.stopped = true;
@@ -155,7 +172,7 @@ public class VoiceService extends Service {
         }
         final Sound mine = newSound();
         sound = mine;
-        show("Đang nghe…", "Ví dụ: mở YouTube, mở camera, bài kế, tăng âm lượng");
+        show("Đang nghe…", "Ví dụ: mở YouTube, bài kế, bật điều hòa, mở cửa sổ trời");
         // Mở bộ nhận giọng cùng lúc với thu tiếng: lần đầu mất chừng một giây, người nói khỏi chờ.
         work.execute(new Runnable() {
             @Override public void run() {
@@ -216,7 +233,7 @@ public class VoiceService extends Service {
         }
         final float[] samples = said;
         main.post(new Runnable() {
-            @Override public void run() { if (sound == from) show("Chờ chút…", ""); }
+            @Override public void run() { if (sound == from && !from.stopped) show("Chờ chút…", ""); }
         });
         work.execute(new Runnable() {
             @Override public void run() {
@@ -241,7 +258,24 @@ public class VoiceService extends Service {
         Phrases.Command command = Phrases.match(heard, commands());
         if (command == null) result(null, "Không rõ lệnh", "Nghe được: “" + heard + "”");
         else if (Config.NONE.equals(command.action)) result(null, "Đã thôi", "");
+        else if (Vehicle.needsConfirm(command.action)) ask(command);
         else result(command, command.title, "“" + heard + "”");
+    }
+
+    /** Kính và cửa sổ trời: hỏi lại bằng thẻ nổi, bấm nút lần nữa mới làm. */
+    private void ask(final Phrases.Command command) {
+        main.post(new Runnable() {
+            @Override public void run() {
+                sound = null;
+                asking = command;
+                Log.i(TAG, "hỏi lại: " + command.title);
+                show(command.title + "?", "Bấm nút lần nữa để làm. Không bấm là thôi.");
+                main.removeCallbacks(forget);
+                main.postDelayed(forget, ASK_MS);
+                main.postDelayed(hide, ASK_MS);
+                rest();
+            }
+        });
     }
 
     /** Lệnh có sẵn, cộng mọi app có icon của người đang ngồi trước màn hình. */

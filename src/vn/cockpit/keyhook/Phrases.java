@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -71,8 +72,83 @@ final class Phrases {
                 "to lên", "lớn lên", "cho to lên"));
         all.add(new Command(Config.SAY_QUIETER, "Giảm âm lượng", "giảm âm lượng", "giảm âm thanh", "vặn nhỏ lại", "nhỏ lại",
                 "cho nhỏ lại", "mở nhỏ lại"));
+        addVehicle(all);
         all.add(new Command(Config.NONE, "Thôi", "thôi", "hủy", "bỏ qua", "không có gì"));
         return all;
+    }
+
+    private static void addVehicle(List<Command> all) {
+        glass(all, "cửa sổ trời", Vehicle.ROOF, "cửa sổ trời", "cửa nóc", "nóc");
+        all.add(new Command(Vehicle.tilt(), "Hé cửa sổ trời", "hé cửa sổ trời", "mở hé cửa sổ trời", "nghiêng cửa sổ trời"));
+        glass(all, "rèm che nắng", Vehicle.SHADE, "rèm", "rèm che nắng", "màn che nắng", "rèm cửa sổ trời");
+        glass(all, "kính lái", Vehicle.DRIVER, "kính", "cửa kính", "cửa sổ", "kính lái", "kính bên lái", "cửa kính bên lái", "kính tài");
+        glass(all, "kính phụ", Vehicle.PASSENGER, "kính phụ", "kính bên phụ", "cửa kính bên phụ", "cửa sổ bên phụ");
+        glass(all, "kính sau trái", Vehicle.REAR_LEFT, "kính sau trái", "kính sau bên trái", "kính trái phía sau");
+        glass(all, "kính sau phải", Vehicle.REAR_RIGHT, "kính sau phải", "kính sau bên phải", "kính phải phía sau");
+        glass(all, "hết kính", Vehicle.WINDOWS, "hết kính", "tất cả kính", "tất cả cửa kính", "hết cửa kính", "bốn kính", "hết cửa sổ");
+        all.add(new Command(Vehicle.power(true), "Bật điều hòa", "bật điều hòa", "mở điều hòa", "bật máy lạnh", "mở máy lạnh"));
+        all.add(new Command(Vehicle.power(false), "Tắt điều hòa", "tắt điều hòa", "các điều hòa", "cắt điều hòa", "tắt máy lạnh",
+                "các máy lạnh", "cắt máy lạnh"));
+        all.add(new Command(Vehicle.warmer(1), "Tăng 1 độ", "tăng nhiệt độ", "tăng một độ", "nóng lên", "ấm lên", "lạnh quá"));
+        all.add(new Command(Vehicle.warmer(-1), "Giảm 1 độ", "giảm nhiệt độ", "hạ nhiệt độ", "giảm một độ", "lạnh hơn", "mát hơn", "nóng quá"));
+        all.add(new Command(Vehicle.stronger(1), "Tăng gió", "tăng gió", "tăng quạt", "gió mạnh lên", "quạt mạnh lên", "tăng mức gió", "tăng vọt"));
+        all.add(new Command(Vehicle.stronger(-1), "Giảm gió", "giảm gió", "giảm quạt", "gió nhỏ lại", "quạt nhỏ lại", "giảm mức gió", "giảm so"));
+        all.add(new Command(Vehicle.insideAir(true), "Lấy gió trong", "lấy gió trong", "gió trong"));
+        all.add(new Command(Vehicle.insideAir(false), "Lấy gió ngoài", "lấy gió ngoài", "gió ngoài"));
+        all.add(new Command(Vehicle.auto(), "Điều hòa tự động", "điều hòa tự động", "bật điều hòa tự động", "để điều hòa tự động"));
+    }
+
+    /** Hai lệnh mở và đóng của một tấm kính, với các tên gọi của nó. */
+    private static void glass(List<Command> all, String title, int area, String... names) {
+        Command open = new Command(Vehicle.glass(area, 100), "Mở " + title), close = new Command(Vehicle.glass(area, 0), "Đóng " + title);
+        for (String name : names) {
+            for (String verb : new String[]{"mở ", "hạ "}) open.say(verb + name);
+            for (String verb : new String[]{"đóng ", "kéo "}) close.say(verb + name);
+            close.say("kéo " + name + " lên");
+        }
+        all.add(open);
+        all.add(close);
+    }
+
+    private static final Pattern DEGREES, FAN;
+
+    static {
+        String[] ones = {"", "mot", "hai", "ba", "(?:bon|tu)", "(?:lam|nham|nam)", "sau", "bay", "tam", "chin"};
+        StringBuilder teens = new StringBuilder("(?<so>[123]\\d");
+        for (int n = Vehicle.COOLEST; n <= Vehicle.WARMEST; n++) {
+            String ten = n < 20 ? "muoi" : n < 30 ? "hai(?: muoi)?" : "ba (?:muoi|chuc)", one = ones[n % 10];
+            teens.append("|(?<n").append(n).append('>').append(n == 20 ? "hai (?:muoi|chuc)" : one.isEmpty() ? ten : ten + " " + one).append(')');
+        }
+        String before = "(?:(?:de|dat|chinh|bat|mo|tang|giam|cho|ha|dieu hoa|may lanh|nhiet do|len|xuong|ve|la|o|muc) )*";
+        DEGREES = Pattern.compile("^" + before + teens + ") do(?: \\w+){0,2}$|^" + before + "nhiet do (?:(?:len|xuong|ve|la) )?"
+                + teens.toString().replace("<so>", "<so2>").replace("<n", "<m") + ")$");
+        StringBuilder levels = new StringBuilder("(?<so>[1-9]");
+        for (int n = 1; n <= Vehicle.MAX_FAN; n++) levels.append("|(?<n").append(n).append('>').append(ones[n]).append(')');
+        FAN = Pattern.compile("^(?:(?:de|dat|chinh|bat|mo|tang|giam|cho|len|xuong|ve|la) )*(?:muc gio|gio (?:muc|mut)|do muc|gio so|quat muc|quat so|muc quat|gio|quat) "
+                + "(?:(?:len|xuong|ve|la|muc|so) )*" + levels + ")$");
+    }
+
+    /** "hai mươi bốn độ", "gió mức ba": con số phải nghe đúng từng chữ, không đoán gần giống. */
+    private static Command numbered(String[] said) {
+        String s = String.join(" ", said);
+        Matcher m = DEGREES.matcher(s);
+        if (m.matches()) {
+            int n = number(m, "so", "n", Vehicle.COOLEST, Vehicle.WARMEST);
+            if (n == 0) n = number(m, "so2", "m", Vehicle.COOLEST, Vehicle.WARMEST);
+            if (n >= Vehicle.COOLEST && n <= Vehicle.WARMEST) return new Command(Vehicle.temperature(n), "Nhiệt độ " + n + "°");
+        }
+        m = FAN.matcher(s);
+        if (m.matches()) {
+            int n = number(m, "so", "n", 1, Vehicle.MAX_FAN);
+            return new Command(Vehicle.fan(n), "Gió mức " + n);
+        }
+        return null;
+    }
+
+    private static int number(Matcher m, String digits, String group, int from, int to) {
+        if (m.group(digits) == null) return 0;
+        for (int n = from; n <= to; n++) if (m.group(group + n) != null) return n;
+        return Integer.parseInt(m.group(digits));
     }
 
     /**
@@ -104,7 +180,9 @@ final class Phrases {
         if (p.contains("facebook.katana")) add(names, "facebook", "phây búc", "phây");
         if (p.contains("netflix")) add(names, "netflix", "nét phờ lích", "nét phích");
         if (p.contains("carplay") || l.contains("carplay")) add(names, "carplay", "ca lây", "car play");
-        if (p.contains("anthropic.claude")) add(names, "claude", "cloud", "cờ lốt", "clốt", "cờ lau");
+        if (p.contains("anthropic.claude")) add(names, "claude", "cloud", "cờ lốt", "clốt", "cờ lau",
+                "nói chuyện", "nói chuyện với claude", "nói chuyện với cờ lốt", "nói chuyện với ai", "trò chuyện", "theo truyện", "nói chuyện với nhau", "tâm sự",
+                "tâm sự với claude", "tâm sự với cờ lốt", "tâm sự với ai");
         if (p.contains("settings") && l.contains("cai dat")) add(names, "cài đặt");
         return names;
     }
@@ -121,6 +199,8 @@ final class Phrases {
     static Command match(String heard, List<Command> commands) {
         String[] said = words(heard);
         if (said.length == 0) return null;
+        Command number = numbered(said);
+        if (number != null) return number;
         double[] scores = new double[commands.size()];
         int best = -1;
         for (int i = 0; i < scores.length; i++) {
