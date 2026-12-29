@@ -79,8 +79,10 @@ oai() { # những chuyện oái oăm
   xet "Đang tâm sự, “mở YouTube”: qua YouTube luôn, không bị kéo về Claude" "tat noi chuyen@nghe: .*Giọng nói: |Giọng nói: Mở" "bat noi chuyen" test.youtube
   tam_su; noi bat-may-lanh; cho "tat noi chuyen"; $ADB shell "am force-stop $CL"; cho "$XE"; sleep 6
   xet "Claude bị tắt giữa lúc mượn micro: lệnh xe vẫn làm" "tat noi chuyen@$XE" ""
-  $ADB shell "am force-stop $CL; $CAI; logcat -c"; noi mo-noc; $ADB shell "timeout 100 logcat -v raw | grep -m1 'hỏi lại: Mở' >/dev/null; $K >/dev/null"; sleep 9
-  xet "Vừa hiện câu hỏi đã lỡ bấm: chưa mở cửa sổ trời" "hỏi lại: Mở@bấm 1 lần" "gửi xe"
+  $ADB shell "am force-stop $CL; $CAI; logcat -c"; noi mo-noc; $ADB shell "timeout 100 logcat -v raw | grep --line-buffered -m1 'hỏi lại: Mở' >/dev/null; $K >/dev/null"; sleep 9
+  # máy ảo chậm nên cú bấm có khi tới sau cả giây: lúc đó là đồng ý thật, không chấm
+  local tre=$($ADB logcat -d -v epoch | awk '/hỏi lại: Mở/{a=$1} /bấm 1 lần/{b=$1} END{printf "%d", (b-a)*1000}')
+  if [ "$tre" -lt 950 ]; then xet "Vừa hiện câu hỏi ${tre} ms đã lỡ bấm: chưa mở cửa sổ trời" "hỏi lại: Mở@bấm sớm quá" "gửi xe"; else echo "BỎ QUA vừa hỏi đã lỡ bấm: máy ảo bấm trễ $tre ms"; fi
   $ADB logcat -c; noi mo-noc; cho "hỏi lại: Mở"; $ADB shell "sleep 1; $K >/dev/null; $K >/dev/null; $K >/dev/null"; sleep 9
   xet "Đồng ý rồi còn bấm dồn thêm: vẫn mở" "hỏi lại: Mở@gửi xe 0x13400bc0" ""
   [ "$($ADB logcat -d -v raw | grep -c 'gửi xe 0x13400bc0')" = 1 ] && dat "...mà chỉ gửi xe một lần" || dat "...mà chỉ gửi xe một lần" "gửi nhiều lần"

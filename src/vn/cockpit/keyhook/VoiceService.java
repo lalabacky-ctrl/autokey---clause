@@ -45,7 +45,7 @@ public class VoiceService extends Service {
     /** Chờ đồng ý chừng này. */
     private static final long ASK_MS = 6_000;
     /** Sớm hơn chừng này thì chưa ai kịp đọc câu hỏi. */
-    private static final long READ_MS = 700;
+    private static final long READ_MS = 1_000;
     private static final int TEXT = 0xFFF2F4F8, MUTED = 0xFF8C96AB, ACCENT = 0xFFB18CFF;
 
     private final Handler main = new Handler(Looper.getMainLooper());
