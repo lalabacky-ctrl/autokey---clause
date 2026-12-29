@@ -363,7 +363,52 @@ public final class KeyHook {
         if (line != null) note(app, line, null);
         if (inCall(app)) say(app, "Đang gọi điện, chưa nghe lệnh được");
         else if (!Config.VOICE_READY.equals(Config.voiceState(app))) say(app, "Chưa tải giọng nói. Vào AutoKey, Cài đặt, Ra lệnh giọng nói.");
+        else if (Talk.CLAUDE.equals(Talk.listener(app))) borrowMic(app);
         else Voice.ask(app, Voice.LISTEN);
+    }
+
+    /** Đang nói chuyện dở với Claude thì phải vào nói tiếp sau khi làm xong lệnh. Chỉ dùng ở luồng chính. */
+    private static boolean chatPaused;
+
+    /** Android chỉ cho một app thu tiếng. Đang nói chuyện với Claude mà ra lệnh cho xe thì Claude tạm ngưng, xong nói tiếp. */
+    private static void borrowMic(final Context app) {
+        // Claude đang chạy ngầm (người lái đang xem bản đồ) thì nút của nó không có trên màn hình: đưa lên một chút rồi trả lại.
+        final Tasks.Task before = Tasks.now().front();
+        final boolean behind = before == null || !before.of(Talk.CLAUDE);
+        if (behind && !(canStartApp() && moveClaudeUp(app))) {
+            say(app, "Claude đang giữ micro. Tắt nói chuyện bên Claude rồi bấm lại");
+            return;
+        }
+        chatPaused = !behind;
+        Talk.pause(app, new Runnable() {
+            @Override public void run() {
+                MAIN.post(new Runnable() {
+                    @Override public void run() {
+                        try {
+                            if (behind && before != null) moveToFront(app, before);
+                            if (Talk.CLAUDE.equals(Talk.listener(app))) say(app, "Claude đang giữ micro. Tắt nói chuyện bên Claude rồi bấm lại");
+                            else Voice.ask(app, Voice.LISTEN);
+                        } catch (ReflectiveOperationException e) {
+                            Log.w(TAG, "không gọi được phần giọng nói", e);
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    private static boolean moveClaudeUp(Context app) {
+        Tasks.Task claude = Tasks.now().of(Talk.CLAUDE);
+        if (claude != null) moveToFront(app, claude);
+        return claude != null;
+    }
+
+    /** Nghe và làm xong một lệnh. */
+    private static void heardAll(Context app) {
+        if (!chatPaused) return;
+        chatPaused = false;
+        Tasks.Task now = Tasks.now().front();
+        if (now != null && now.of(Talk.CLAUDE) && Config.talks(app)) Talk.start(app);
     }
 
     /** Làm lệnh vừa nghe được. @param action null là nghe mà không hiểu, chỉ ghi nhật ký */
@@ -372,6 +417,8 @@ public final class KeyHook {
         if (action == null) return;
         Talk.cancel();
         lastApp = null;
+        if (action.startsWith(Config.APP_PREFIX) || Config.LAST_APP.equals(action) || Config.GO_HOME.equals(action)
+                || Config.SAY_PLAY.equals(action)) chatPaused = false; // sang việc khác rồi, không nói chuyện tiếp
         if (action.startsWith(Config.APP_PREFIX) || Config.LAST_APP.equals(action)) {
             if (!canStartApp()) {
                 say(app, "Đang lùi xe, không mở app");
@@ -655,6 +702,8 @@ public final class KeyHook {
                         AVMManager.INSTANCE.controlAVM();
                     } else if (Voice.LISTEN.equals(cmd)) {
                         listen(keyApp, "Nghe thử");
+                    } else if ("nghe_xong".equals(cmd)) {
+                        heardAll(keyApp);
                     } else if ("noi".equals(cmd)) {
                         obey(keyApp, "Giọng nói: " + intent.getStringExtra("nghe"), intent.getStringExtra("viec"));
                     }

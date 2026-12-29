@@ -4,6 +4,8 @@ import android.accessibilityservice.AccessibilityServiceInfo;
 import android.app.UiAutomation;
 import android.content.Context;
 import android.graphics.Rect;
+import android.media.AudioManager;
+import android.media.AudioRecordingConfiguration;
 import android.os.HandlerThread;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -50,6 +52,10 @@ final class Talk {
         static final Pattern OTHER = Pattern.compile(
                 "dictat|transcri|\\b(microphone|mic|record|recording|input|typing|note|memo|message|settings?|select|choose|change|play)\\b"
                         + "|chính tả|micrô|micro|ghi âm|nhập|tin nhắn|cài đặt|chọn|đổi giọng|phát", WORDS);
+        /** Nút kết thúc không nhắc gì tới giọng nói. Chỉ tin khi biết chắc Claude đang giữ micro. */
+        static final Pattern PLAIN_END = Pattern.compile("(end|exit|stop|close|hang up|end call|kết thúc|thoát|dừng|đóng|dừng lại|gác máy)", WORDS);
+        /** Mấy nút này không nhả micro. */
+        static final Pattern HOLDS = Pattern.compile("\\b(mute|unmute|pause)\\b|tắt tiếng", WORDS);
         /** Nút chỉ hiện khi đang nói chuyện. */
         static final Pattern ENDING = Pattern.compile(
                 "\\b(end|exit|stop|close|leave|mute|unmute|pause)\\b|kết thúc|thoát|dừng|đóng|tắt", WORDS);
@@ -66,6 +72,12 @@ final class Talk {
         return isVoice(name) && Names.ENDING.matcher(name).find();
     }
 
+    /** Nút kết thúc cuộc nói chuyện đang dở: 2 là chắc, 1 là chỉ đáng tin khi Claude đang giữ micro, 0 là không phải. */
+    static int stopsTalking(String name) {
+        if (Names.HOLDS.matcher(name).find()) return 0;
+        return endsTalking(name) ? 2 : Names.PLAIN_END.matcher(name).matches() ? 1 : 0;
+    }
+
     private static boolean isVoice(String name) {
         return name.length() <= MAX_NAME && Names.VOICE.matcher(name).find() && !Names.OTHER.matcher(name).find();
     }
@@ -74,13 +86,50 @@ final class Talk {
         turn++;
     }
 
+    /** App đang giữ micro, null là không ai giữ. Android chỉ cho một app thu tiếng một lúc. */
+    static String listener(Context c) {
+        try {
+            for (AudioRecordingConfiguration one : c.getSystemService(AudioManager.class).getActiveRecordingConfigurations()) {
+                Object name = AudioRecordingConfiguration.class.getMethod("getClientPackageName").invoke(one);
+                if (name != null && !c.getPackageName().equals(name)) return name.toString();
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "không hỏi được ai đang giữ micro", e);
+        }
+        return null;
+    }
+
+    private static final long STOP_MS = 6_000, RELEASE_MS = 1_500;
+
+    /**
+     * Claude đang nói chuyện thì tạm ngưng để nhường micro, rồi làm tiếp việc của mình.
+     *
+     * @param then chạy ở luồng phụ, dù ngưng được hay không
+     */
+    static void pause(final Context app, final Runnable then) {
+        final int mine = ++turn;
+        WORKER.execute(new Runnable() {
+            @Override public void run() {
+                try {
+                    long deadline = SystemClock.uptimeMillis() + STOP_MS;
+                    String result;
+                    do result = connectAndLook(app, mine, deadline, true); while (result == null);
+                    KeyHook.note(app, "Claude: " + result, null);
+                } catch (Throwable t) {
+                    Log.w(TAG, "không ngưng được Claude", t);
+                }
+                then.run();
+            }
+        });
+    }
+
     static void start(final Context app) {
         final int mine = ++turn;
         WORKER.execute(new Runnable() {
             @Override public void run() {
                 if (mine != turn) return;
                 try {
-                    KeyHook.note(app, "Claude: " + talk(mine), null);
+                    KeyHook.note(app, "Claude: " + talk(app, mine), null);
                 } catch (Throwable t) {
                     Log.w(TAG, "không chạm được nút nói chuyện", t);
                     KeyHook.note(app, "Claude: không chạm được nút nói chuyện: " + t, null);
@@ -90,15 +139,15 @@ final class Talk {
     }
 
     /** @return dòng ghi vào nhật ký */
-    private static String talk(int mine) throws Exception {
+    private static String talk(Context app, int mine) throws Exception {
         long deadline = SystemClock.uptimeMillis() + WAIT_MS;
         String result;
-        do result = connectAndLook(mine, deadline); while (result == null);
+        do result = connectAndLook(app, mine, deadline, false); while (result == null);
         return result;
     }
 
     /** @return null là không nhìn thấy gì, phải nối lại */
-    private static String connectAndLook(int mine, long deadline) throws Exception {
+    private static String connectAndLook(Context app, int mine, long deadline, boolean stop) throws Exception {
         HandlerThread thread = new HandlerThread("autokey-noi-chuyen");
         thread.start();
         UiAutomation ui = null;
@@ -111,11 +160,36 @@ final class Talk {
             info.flags |= AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
                     | AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS;
             ui.setServiceInfo(info);
-            return look(ui, mine, deadline);
+            return stop ? stop(app, ui, mine, deadline) : look(ui, mine, deadline);
         } finally {
             if (ui != null) UiAutomation.class.getMethod("disconnect").invoke(ui);
             thread.quitSafely();
         }
+    }
+
+    /** Chạm nút kết thúc của Claude, chờ nó nhả micro. */
+    private static String stop(Context app, UiAutomation ui, int mine, long deadline) {
+        long begun = SystemClock.uptimeMillis();
+        Set<String> names = new LinkedHashSet<>();
+        while (SystemClock.uptimeMillis() < deadline) {
+            if (mine != turn) return "bỏ dở, đã bấm việc khác";
+            if (!CLAUDE.equals(listener(app))) return "đã nhả micro";
+            AccessibilityNodeInfo root = top(ui);
+            if (root == null && names.isEmpty() && SystemClock.uptimeMillis() - begun > BLIND_MS) return null;
+            if (root != null && CLAUDE.contentEquals(root.getPackageName())) {
+                names.clear();
+                Found found = find(root, names);
+                if (found.stop != null && found.stop.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                    long until = SystemClock.uptimeMillis() + RELEASE_MS;
+                    while (SystemClock.uptimeMillis() < until) {
+                        if (!CLAUDE.equals(listener(app))) return "tạm ngưng nói chuyện bằng nút “" + found.stopName + "”";
+                        SystemClock.sleep(50);
+                    }
+                }
+            }
+            SystemClock.sleep(LOOK_EVERY_MS);
+        }
+        return "không ngưng được nói chuyện. Các nút đang có: " + (names.isEmpty() ? "không có tên" : String.join(" | ", names));
     }
 
     private static String look(UiAutomation ui, int mine, long deadline) {
@@ -158,6 +232,9 @@ final class Talk {
         AccessibilityNodeInfo button;
         String name;
         boolean talking;
+        AccessibilityNodeInfo stop;
+        String stopName;
+        int stopSure;
     }
 
     /** Có nhiều nút hợp tên thì lấy nút thấp nhất: ô gõ chữ nằm dưới cùng. */
@@ -183,6 +260,11 @@ final class Talk {
             // Nhật ký chỉ ghi tên các nút nhỏ: dòng dài có thể là tên cuộc trò chuyện.
             if (place.width() < screen.width() / 6 && name.length() <= MAX_NAME && names.size() < 15) names.add(name);
             if (endsTalking(name)) found.talking = true;
+            if (stopsTalking(name) > found.stopSure && button.isEnabled()) {
+                found.stop = button;
+                found.stopName = name;
+                found.stopSure = stopsTalking(name);
+            }
             if (startsTalking(name) && button.isEnabled() && place.bottom > lowest) {
                 lowest = place.bottom;
                 found.button = button;

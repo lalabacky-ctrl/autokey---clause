@@ -1,0 +1,236 @@
+# việc|câu nói. Việc: xem PhrasesTest.wanted. khong = không được làm gì.
+bat|bật điều hòa lên đi
+bat|mở điều hòa giùm tôi
+bat|bật máy lạnh lên
+bat|cho tôi bật điều hòa
+bat|mở máy lạnh đi em
+bat|bật điều hòa cho mát
+tat|tắt điều hòa đi
+tat|tắt máy lạnh giùm cái
+tat|tắt điều hòa giúp tôi
+tat|tắt giùm tôi cái điều hòa
+t+|tăng nhiệt độ lên
+t+|tăng nhiệt độ lên một chút
+t+|tôi lạnh quá
+t+|lạnh quá đi
+t+|trong xe lạnh quá
+t+|cho ấm lên một chút
+t-|giảm nhiệt độ xuống
+t-|giảm nhiệt độ xuống một chút
+t-|tôi nóng quá
+t-|nóng quá trời
+t-|trong xe nóng quá
+t-|cho mát hơn đi
+t-|cho lạnh hơn một chút
+t24|để hai mươi bốn độ
+t24|chỉnh nhiệt độ hai mươi bốn độ
+t24|điều hòa hai mươi bốn độ
+t24|cho điều hòa về hai mươi bốn độ
+t24|đặt nhiệt độ hai mươi bốn độ giùm tôi
+t26|tăng lên hai mươi sáu độ
+t26|tăng nhiệt độ lên hai mươi sáu độ
+t20|giảm xuống hai mươi độ
+t20|để điều hòa hai mươi độ
+t21|hai mươi mốt độ
+t25|chỉnh điều hòa hai mươi lăm độ
+g+|tăng gió lên
+g+|gió mạnh lên
+g+|cho gió mạnh hơn
+g+|quạt mạnh hơn
+g+|tăng quạt gió
+g+|bật quạt mạnh lên
+g-|giảm gió xuống
+g-|gió nhỏ lại
+g-|cho gió nhỏ lại
+g-|quạt yếu lại
+g-|giảm quạt gió
+g5|quạt mức năm
+g2|gió mức hai
+g1|để gió mức một
+trong|lấy gió trong đi
+trong|chuyển sang gió trong
+ngoai|lấy gió ngoài đi
+ngoai|chuyển sang gió ngoài
+k16:100|mở kính xuống
+k16:100|mở cửa sổ ra
+k16:100|hạ kính xuống
+k16:100|mở cửa sổ giùm tôi
+k16:100|hạ kính lái xuống
+k16:0|đóng kính lại
+k16:0|đóng cửa sổ lại
+k16:0|kéo kính lên
+k16:0|kéo cửa sổ lên
+k64:100|mở kính bên phụ
+k64:100|mở cửa sổ bên phụ
+k64:0|đóng kính bên phụ lại
+k64:0|kéo kính bên phụ lên
+k256:100|hạ kính sau bên trái
+k1024:0|đóng kính sau bên phải
+k1360:100|mở hết cửa sổ
+k1360:100|mở tất cả các cửa kính
+k1360:0|đóng hết cửa sổ lại
+k1360:0|đóng tất cả cửa sổ
+k1360:0|đóng hết kính lại đi
+k1360:0|kéo hết kính lên
+k65536:100|mở cửa sổ trời ra
+k65536:100|mở cửa sổ trời giùm tôi
+k65536:100|mở nóc
+k65536:0|đóng cửa sổ trời lại
+k65536:0|đóng cửa sổ trời giùm cái
+k65536:0|đóng nóc lại
+k65536:50|mở nửa cửa sổ trời
+k65536:50|mở cửa sổ trời một nửa
+k16:50|hạ kính xuống một nửa
+k16:15|hé kính một chút
+k16:15|mở hé cửa sổ
+k1360:15|hé hết kính
+he|hé cửa sổ trời ra
+k131072:100|mở rèm ra
+k131072:0|đóng rèm lại
+k131072:0|kéo rèm lại
+khong|đừng mở cửa sổ
+khong|đừng mở cửa sổ trời
+khong|không mở kính
+khong|khoan đóng cửa sổ
+khong|đừng tắt điều hòa
+khong|đừng bật máy lạnh
+khong|chưa đóng cửa sổ trời
+khong|ai mở cửa sổ vậy
+khong|sao mở cửa sổ hoài vậy
+khong|cửa sổ trời đẹp quá
+khong|xe này có cửa sổ trời không
+khong|cái điều hòa này bị hư rồi
+khong|điều hòa nhà mình hỏng rồi
+khong|hôm nay nóng tới ba mươi tám độ
+khong|sốt ba mươi chín độ rồi
+khong|con sốt ba mươi tám độ
+khong|mấy giờ tới nơi
+khong|gió hôm nay mạnh ghê
+khong|ngoài trời gió quá
+khong|mua hai mươi bốn trứng
+khong|rẽ trái ở ngã tư
+khong|tới đâu rồi anh
+khong|gọi điện cho mẹ
+khong|ngày mai trời có mưa không
+khong|kể chuyện cười đi
+khong|bao nhiêu tiền một ký
+khong|đổ xăng chưa
+khong|đói bụng quá
+khong|buồn ngủ quá
+khong|mở cửa xe
+khong|mở cửa ra
+khong|mở cốp
+khong|khóa cửa lại
+khong|đóng cửa lại
+khong|anh đeo kính vào đi
+khong|mắt kính của anh đâu
+khong|mở quà ra coi
+khong|đóng tiền học cho con
+khong|đi chậm lại
+khong|đạp phanh đi
+khong|giảm tốc độ lại
+khong|tăng tốc lên
+khong|giảm ga xuống
+ghem1|bật ghế mát
+ghem1|mở ghế mát lên
+ghem1|bật làm mát ghế
+ghem0|tắt ghế mát đi
+ghes1|bật sưởi ghế
+ghes0|tắt sưởi ghế
+ghemp1|bật ghế mát bên phụ
+ghemp0|tắt ghế mát bên phụ
+k16:0+bat|đóng cửa sổ rồi bật điều hòa
+k1360:0+bat|đóng hết kính và bật máy lạnh
+bat+t24|bật điều hòa rồi để hai mươi bốn độ
+tat+k16:100|tắt điều hòa và mở cửa sổ
+k65536:0+k131072:0|đóng cửa sổ trời rồi đóng rèm
+bat+trong|bật máy lạnh và lấy gió trong
+tat|tắt quạt đi
+tat|thôi tắt điều hòa đi
+bat|hơi nóng bật điều hòa lên
+bat|nóng quá bật điều hòa đi
+k16:100|ngộp quá mở cửa sổ ra
+k1360:0|mưa rồi đóng hết cửa sổ lại
+k65536:0|trời mưa rồi đóng cửa sổ trời lại
+k16:100|mở cửa kính bên tài xế
+k16:100|hạ kính bên tài
+k64:100|mở cửa kính ghế phụ
+k64:100|hạ kính ghế phụ xuống
+k1360:100|mở bốn cửa kính
+k1360:100|hạ hết kính xuống
+k1360:100|mở toàn bộ cửa sổ
+k1360:0|đóng toàn bộ cửa kính lại
+k65536:30|mở cửa sổ trời ba mươi phần trăm
+k16:20|hạ kính hai mươi phần trăm
+k65536:100|mở trần xe
+k131072:100|mở màn che nắng
+k131072:0|đóng màn che lại
+t18|để mười tám độ
+t22|hạ xuống hai mươi hai độ
+t27|nâng nhiệt độ lên hai mươi bảy độ
+t23|nhiệt độ hai mươi ba
+t24|hai bốn độ
+t24|24 độ
+t-|giảm một độ
+t+|tăng một độ
+t-|cho lạnh hơn
+t+|bớt lạnh đi
+g-|quạt ồn quá giảm quạt đi
+g+|tăng quạt lên một nấc
+g3|để quạt số ba
+cam1|mở camera ba trăm sáu mươi lên
+cam1|bật camera lên
+cam0|tắt camera đi
+bai+|qua bài khác
+bai+|bài tiếp theo đi
+bai+|chuyển bài đi
+bai-|quay lại bài trước
+bai-|bài trước đi
+dung|tạm dừng nhạc
+dung|dừng nhạc lại
+dung|tắt nhạc đi
+phat|phát nhạc đi
+phat|mở nhạc lên
+to|tăng âm lượng lên
+to|mở lớn lên
+to|cho to lên
+to|vặn to lên
+nho|giảm âm lượng xuống
+nho|vặn nhỏ lại
+nho|nhỏ tiếng lại
+nha|về màn hình chính
+nha|về trang chủ
+truoc|quay lại app trước
+claude|nói chuyện với claude đi
+claude|mở claude lên
+claude|tâm sự với tôi đi
+claude|nói chuyện với tôi đi
+claude|tâm sự chút đi
+yt|mở youtube lên
+yt|mở youtube đi
+map|mở bản đồ lên
+zalo|mở zalo giùm tôi
+khong|hôm qua mở cửa sổ ngủ bị cảm
+khong|bật đèn lên
+khong|tắt đèn đi
+khong|bật xi nhan
+khong|mở cửa sau
+khong|mở cửa sau xe
+khong|khóa xe lại
+khong|nổ máy đi
+khong|tắt máy xe
+khong|đóng cốp lại
+khong|đỗ xe đi
+khong|chạy nhanh lên
+khong|ghế này ngồi đau lưng quá
+khong|bật cần gạt nước
+khong|bao giờ tới sài gòn
+khong|rồi sao nữa
+khong|và rồi mình đi ăn
+khong|hai mươi hai tháng mười hai
+khong|số hai mươi bốn đường lê lợi
+khong|chạy sáu mươi thôi
+khong|còn hai mươi ki lô mét
+khong|ờ
+khong|ừ được rồi
+khong|a lô

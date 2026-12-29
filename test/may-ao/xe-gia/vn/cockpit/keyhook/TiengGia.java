@@ -19,10 +19,8 @@ final class TiengGia extends Sound {
 
     @Override void open() throws IOException {
         String path = path();
-        if (path == null || path.isEmpty()) {
-            super.open();
-            return;
-        }
+        super.open(); // vẫn mở micro của máy, để thấy đúng cảnh app khác đang giữ micro
+        if (path == null || path.isEmpty()) return;
         file = Files.readAllBytes(Paths.get(path));
         begun = SystemClock.elapsedRealtime();
     }

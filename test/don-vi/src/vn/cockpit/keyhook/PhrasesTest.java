@@ -5,7 +5,11 @@ import static org.junit.Assert.assertNull;
 
 import org.junit.Test;
 
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /** Đoán lệnh từ câu nghe được. Các câu chệch âm ở đây là bộ nhận giọng nghe ra thật từ giọng đọc máy. */
 public class PhrasesTest {
@@ -135,5 +139,58 @@ public class PhrasesTest {
         app(two, "a", "Nhạc Vàng");
         app(two, "b", "Nhạc Vàng");
         assertNull(Phrases.match("mở nhạc vàng", two));
+    }
+
+    /** Hai trăm mấy chục câu người ta hay nói, kể cả câu cấm, câu hỏi và chuyện phiếm. */
+    @Test public void cauNoiTuNhien() throws Exception {
+        List<String> wrong = new ArrayList<>();
+        for (String line : Files.readAllLines(Paths.get("cau-noi.txt"))) {
+            if (line.isEmpty() || line.startsWith("#")) continue;
+            String[] f = line.split("\\|");
+            Phrases.Command got = Phrases.match(f[1], ALL);
+            String wanted = wanted(f[0]), action = got == null || Config.NONE.equals(got.action) ? null : got.action;
+            if (!Objects.equals(wanted, action)) wrong.add(line + " -> " + (got == null ? "không hiểu" : got.title));
+        }
+        assertEquals("", String.join("\n", wrong));
+    }
+
+    private static String wanted(String code) {
+        if (code.contains("+") && code.length() > 4) {
+            List<String> all = new ArrayList<>();
+            for (String one : code.split("\\+")) all.add(wanted(one));
+            return Vehicle.together(all);
+        }
+        if (code.startsWith("ghe")) return Vehicle.seat(code.charAt(3) == 'm', code.contains("p") ? Vehicle.PASSENGER_SEAT : Vehicle.DRIVER_SEAT, code.endsWith("1"));
+        switch (code) {
+            case "khong": return null;
+            case "bat": return Vehicle.power(true);
+            case "tat": return Vehicle.power(false);
+            case "t+": return Vehicle.warmer(1);
+            case "t-": return Vehicle.warmer(-1);
+            case "g+": return Vehicle.stronger(1);
+            case "g-": return Vehicle.stronger(-1);
+            case "trong": return Vehicle.insideAir(true);
+            case "ngoai": return Vehicle.insideAir(false);
+            case "he": return Vehicle.tilt();
+            case "cam1": return Config.SAY_CAMERA_ON;
+            case "cam0": return Config.SAY_CAMERA_OFF;
+            case "bai+": return Config.SAY_NEXT;
+            case "bai-": return Config.SAY_PREVIOUS;
+            case "dung": return Config.SAY_PAUSE;
+            case "phat": return Config.SAY_PLAY;
+            case "to": return Config.SAY_LOUDER;
+            case "nho": return Config.SAY_QUIETER;
+            case "nha": return Config.GO_HOME;
+            case "truoc": return Config.LAST_APP;
+            case "claude": return "app:com.anthropic.claude";
+            case "yt": return "app:com.google.android.youtube";
+            case "map": return "app:com.google.android.apps.maps";
+            case "zalo": return "app:com.zing.zalo";
+            default:
+        }
+        if (code.startsWith("t")) return Vehicle.temperature(Integer.parseInt(code.substring(1)));
+        if (code.startsWith("g")) return Vehicle.fan(Integer.parseInt(code.substring(1)));
+        String[] glass = code.substring(1).split(":");
+        return Vehicle.glass(Integer.parseInt(glass[0]), Integer.parseInt(glass[1]));
     }
 }

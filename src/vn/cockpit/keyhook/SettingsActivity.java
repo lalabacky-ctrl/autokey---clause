@@ -662,8 +662,8 @@ public class SettingsActivity extends Activity {
             @Override public void run() { showVoice(dialog); }
         });
         fact(box, "Mở app", "“mở YouTube”, “mở bản đồ”, “vào Zalo”");
-        fact(box, "Điều hòa, rèm", "“bật điều hòa”, “hai mươi bốn độ”, “nóng quá”, “tăng gió”, “gió mức ba”, “lấy gió trong”, “mở rèm”");
-        fact(box, "Kính, cửa sổ trời (hỏi lại, bấm nút lần nữa mới làm)", "“mở cửa sổ trời”, “hạ kính”, “hạ kính bên phụ”, “đóng hết kính”");
+        fact(box, "Điều hòa, ghế, rèm", "“bật điều hòa”, “hai mươi bốn độ”, “nóng quá”, “tăng gió”, “lấy gió trong”, “bật ghế mát”, “mở rèm”");
+        fact(box, "Kính, cửa sổ trời (hỏi lại, bấm nút lần nữa mới làm)", "“mở cửa sổ trời”, “hạ kính”, “hạ kính một nửa”, “đóng hết kính rồi bật điều hòa”");
         if (hasClaude() && Config.talks(this)) fact(box, "Tâm sự với Claude (cần mạng)", "“tâm sự”, “nói chuyện với Claude”");
         fact(box, "Camera và màn hình", "“mở camera”, “tắt camera”, “về app trước”, “về màn hình chính”");
         fact(box, "Nhạc", "“bài kế”, “bài trước”, “dừng nhạc”, “phát nhạc”, “tăng âm lượng”, “giảm âm lượng”");

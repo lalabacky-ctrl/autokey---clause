@@ -44,6 +44,8 @@ noi "“tăng âm lượng”" tang-am-luong "" "Tăng âm lượng"
 noi "“bật máy lạnh”: bật điều hòa và máy nén" bat-may-lanh "" "Xe: điều hòa bật"
 noi "“hai mươi bốn độ”" 24-do "" "Xe: nhiệt độ 24.0°"
 noi "“nóng quá”: giảm 1 độ" nong-qua "" "Xe: nhiệt độ 23.0°"
+noi "“mở ghế mát lên”" suoi-ghe "" "Xe: ghế mát mức 2"
+noi "“đừng mở cửa sổ trời”: không hỏi, không mở" dung-mo "" "Không rõ lệnh" "gửi xe|hỏi lại"
 
 # Kính và cửa sổ trời: phải bấm nút lần nữa mới chạy
 hoi() { # tên, bấm đồng ý không (co / khong), chuỗi phải có, chuỗi không được có

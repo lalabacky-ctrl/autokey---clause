@@ -79,6 +79,9 @@ Từ bản `2026122905`. Nói tiếng Việt, máy nghe và làm ngay trên xe, 
 | "bật điều hòa", "tắt máy lạnh", "hai mươi bốn độ", "nóng quá", "lạnh quá", "điều hòa tự động" | Điều hòa. "Nóng quá" là giảm 1 độ, "lạnh quá" là tăng 1 độ |
 | "tăng gió", "giảm gió", "gió mức ba", "lấy gió trong", "lấy gió ngoài" | Quạt và đường gió |
 | "mở cửa sổ trời", "đóng cửa sổ trời", "hé cửa sổ trời", "hạ kính", "hạ kính bên phụ", "đóng kính sau bên trái", "đóng hết kính" | Hiện câu hỏi lại, **bấm nút lần nữa trong 6 giây mới làm**. "Hạ kính" không nói rõ bên nào là kính lái |
+| "mở kính một nửa", "hé kính một chút", "mở cửa sổ trời ba mươi phần trăm" | Mở chừng đó, cũng hỏi lại như trên |
+| "bật ghế mát", "tắt sưởi ghế", "bật ghế mát bên phụ" | Ghế mát, sưởi ghế. Xe nào không có thì nó báo |
+| "đóng cửa sổ rồi bật điều hòa" | Tối đa ba việc của xe trong một câu. Nghe ra thiếu một việc thì không làm việc nào |
 | "mở rèm", "đóng rèm" | Rèm che nắng. Cửa sổ trời còn mở thì không đóng rèm |
 | "nói chuyện với Claude", "tâm sự" | Mở app Claude và vào nói chuyện luôn. Xe phải cài app Claude, có mạng, và chọn **Có** ở **Tâm sự với Claude**. Trong lúc đó Claude chỉ nói chuyện, không điều khiển xe được |
 | "về app trước", "về màn hình chính" | Như tên gọi |
@@ -88,6 +91,9 @@ Từ bản `2026122905`. Nói tiếng Việt, máy nghe và làm ngay trên xe, 
 - Không rõ lệnh thì hiện câu nó nghe được rồi thôi, không đoán bừa. Đang gọi điện thì không nghe. Đang lùi thì không mở app, không tắt camera.
 - Kính và điều hòa đi qua dịch vụ xe chuẩn của Android ô tô (`CarPropertyManager`), đúng dịch vụ AutoKeyServer đang dùng. Mỗi lần
   làm xong nó hỏi lại xe rồi ghi vào Nhật ký, ví dụ "Xe: cửa sổ trời 100%". **Chưa thử trên xe thật**: lần đầu thử lúc đậu xe.
+- Đang nói chuyện với Claude mà bấm nút ra lệnh: AutoKey bấm giùm nút kết thúc của Claude để mượn micro (Android chỉ cho một app
+  thu tiếng), làm xong lệnh thì vào nói chuyện tiếp. Mới thử với app Claude giả.
+- "Đừng mở cửa sổ", "ai mở cửa sổ vậy": có chữ cấm hay chữ hỏi thì không làm. Xe nhận lệnh mà không làm thì báo "Xe chưa làm".
 - Không có lệnh mở khóa cửa, và không đụng tới phanh, lái, số.
 - **Dò chức năng xe**: hỏi xe có những chức năng nào. Chỉ hỏi và đọc.
 - **Ghi lại lúc mở kính, điều hòa bằng tay**: đậu xe, bấm Bắt đầu, tự tay hạ kính, mở cửa sổ trời, chỉnh điều hòa, rồi bấm Dừng.

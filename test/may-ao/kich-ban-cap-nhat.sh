@@ -67,7 +67,7 @@ bat_dau "" 1; $ADB shell "settings put global auto_time 0; date -u 010100002020 
 [ -z "$(co | sed 's/phien-ban.json.moi //')" ]; cham "Giờ trên máy sai: chưa tải gì" $? "đang có: $(co)"
 dung_gio; cho 80 "[ -f $KHO/$MOI.apk ]"; cham "Giờ đúng lại thì tự tải" $? "đang có: $(co)"
 
-bat_dau dut 1; hen; sleep 6
+bat_dau dut 1; hen; cho 40 "[ -f $KHO/dang-tai ]"; cho 60 "[ ! -f $KHO/dang-tai ]" # file 24 MB, máy ảo ghi chậm
 [ "$(co)" = "phien-ban.json " ]; cham "Đứt mạng giữa lúc tải: không giữ file dở" $? "đang có: $(co)"
 
 bat_dau cham 1; hen
@@ -77,7 +77,7 @@ cho 60 "[ -f $KHO/$MOI.apk ]"; cham "Bị tắt ngang lúc đang tải: tự t�
 bat_dau "" 1; day_may 3; hen; sleep 8
 [ "$(co)" = "phien-ban.json " ]; cham "Máy hết chỗ lúc tải: không giữ file dở" $? "đang có: $(co)"
 $ADB shell rm /data/local/tmp/chiem-cho
-cho 60 "[ -f $KHO/$MOI.apk ]"; cham "Có chỗ lại thì tự tải" $? "đang có: $(co)"
+cho 150 "[ -f $KHO/$MOI.apk ]"; cham "Có chỗ lại thì tự tải" $? "đang có: $(co)"
 day_may 3; phim=$($ADB shell pidof $APP); may_len
 cho 30 "settings get global autokey_nhat_ky | grep -q 'Không cài được bản $MOI'"; cham "Máy hết chỗ lúc cài: nhật ký ghi lại" $? "$(nhat_ky | tail -1)"
 $ADB shell rm /data/local/tmp/chiem-cho

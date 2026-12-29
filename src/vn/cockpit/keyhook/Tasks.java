@@ -85,6 +85,16 @@ final class Tasks {
         }
     }
 
+    /** Đang hiện trên cùng, null là không biết. */
+    Task front() {
+        return all.isEmpty() ? null : all.get(0);
+    }
+
+    Task of(String packageName) {
+        for (Task t : all) if (t.of(packageName)) return t;
+        return null;
+    }
+
     boolean showsHome() {
         return !all.isEmpty() && all.get(0).home;
     }

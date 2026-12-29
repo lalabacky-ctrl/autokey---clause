@@ -57,7 +57,9 @@ public class VoiceService extends Service {
     private final Runnable forget = new Runnable() {
         @Override public void run() {
             main.removeCallbacks(this);
+            if (asking == null) return;
             asking = null;
+            heardAll();
         }
     };
 
@@ -151,7 +153,8 @@ public class VoiceService extends Service {
     private void listen() {
         if (asking != null) { // đang hỏi lại mà bấm nút: đồng ý
             Phrases.Command yes = asking;
-            forget.run();
+            asking = null;
+            main.removeCallbacks(forget);
             result(yes, yes.title, "");
             return;
         }
@@ -217,7 +220,8 @@ public class VoiceService extends Service {
             });
         } catch (Throwable t) {
             Log.w(TAG, "không thu được tiếng", t);
-            problem = "Không nghe được: " + t.getMessage();
+            String holder = Talk.listener(VoiceService.this);
+            problem = holder == null ? "Không nghe được: " + t.getMessage() : "Micro đang bị " + holder + " giữ";
         } finally {
             from.close();
             audio.abandonAudioFocusRequest(focus);
@@ -226,7 +230,7 @@ public class VoiceService extends Service {
             done();
             return;
         }
-        if (problem == null && from.silent) problem = "Micro không có tiếng, có app khác đang giữ micro";
+        if (problem == null && from.silent) problem = "Micro không có tiếng, có thể app khác đang giữ micro";
         if (problem != null) {
             result(null, problem, "");
             return;
@@ -311,8 +315,14 @@ public class VoiceService extends Service {
             @Override public void run() {
                 sound = null;
                 rest();
+                heardAll();
             }
         });
+    }
+
+    /** Báo phần xử lý phím là nghe xong, micro đã rảnh. */
+    private void heardAll() {
+        sendBroadcast(KeyHook.command(this, "nghe_xong"));
     }
 
     private static void beep() {

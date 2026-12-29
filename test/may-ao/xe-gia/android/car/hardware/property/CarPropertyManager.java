@@ -35,7 +35,7 @@ public class CarPropertyManager {
     /** Kính, cửa sổ trời, rèm, điều hòa: mã, vùng, giá trị lúc đầu. Mã cuối là mã riêng của hãng, để thử phần dò. */
     private static final Object[][] ITEMS = {{0x13400BC0, 16, 0}, {0x13400BC0, 64, 0}, {0x13400BC0, 256, 0}, {0x13400BC0, 1024, 0},
             {0x13400BC0, 0x10000, 0}, {0x13400BC0, 0x20000, 0}, {0x21030400, 0x10000, false}, {0x15200510, 5, false}, {0x15200505, 117, false},
-            {0x15200508, 117, false}, {0x1520050A, 1, false}, {0x15400500, 5, 2}, {0x15600503, 1, 25f}, {0x21400001, 0, 0}};
+            {0x15200508, 117, false}, {0x1520050A, 1, false}, {0x15400500, 5, 2}, {0x15600503, 1, 25f}, {0x1540050B, 1, 0}, {0x1540050B, 4, 0}, {0x15400513, 1, 0}, {0x15400513, 4, 0}, {0x21400001, 0, 0}};
     private static final Map<Integer, Map<Integer, Object>> CAR = new LinkedHashMap<>();
 
     static {
@@ -82,7 +82,18 @@ public class CarPropertyManager {
     }
     public CarPropertyValue getProperty(Class c, int p, int a) { return getProperty(p, a); }
     public boolean isPropertyAvailable(int p, int a) { return false; }
-    public CarPropertyConfig getCarPropertyConfig(int p) { return CAR.containsKey(p) ? config(p) : new CarPropertyConfig(); }
+    /** Xe trở chứng, theo cài đặt test_xe: tuchoi (không cho), im (nhận mà không làm), khongco (không có mục đó), treo (30 giây mới trả lời). */
+    private static String mood() {
+        try {
+            android.app.Application app = (android.app.Application) Class.forName("android.app.ActivityThread").getMethod("currentApplication").invoke(null);
+            String mood = android.provider.Settings.Global.getString(app.getContentResolver(), "test_xe");
+            return mood == null ? "" : mood;
+        } catch (ReflectiveOperationException e) {
+            return "";
+        }
+    }
+
+    public CarPropertyConfig getCarPropertyConfig(int p) { if (mood().equals("khongco")) return null; return CAR.containsKey(p) ? config(p) : new CarPropertyConfig(); }
     public void setBooleanProperty(int p, int a, boolean v) { set(p, a, v); }
     public void setIntProperty(int p, int a, int v) { set(p, a, v); }
     public void setFloatProperty(int p, int a, float v) { set(p, a, v); }
@@ -91,6 +102,10 @@ public class CarPropertyManager {
     private void set(int p, int a, Object v) {
         Log.i("FakeCar", "app ghi 0x" + Integer.toHexString(p) + " = " + v + (CAR.containsKey(p) ? " vùng " + a : ""));
         if (!CAR.containsKey(p)) return;
+        String mood = mood();
+        if (mood.equals("tuchoi")) throw new SecurityException("khong co quyen");
+        if (mood.equals("treo")) android.os.SystemClock.sleep(30_000);
+        if (mood.equals("im")) return;
         if (!CAR.get(p).containsKey(a)) throw new IllegalArgumentException("vùng " + a);
         CAR.get(p).put(a, v);
         fire(p, a, v);

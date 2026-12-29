@@ -1,6 +1,9 @@
 package test.noi;
 
 import android.app.Activity;
+import android.media.AudioFormat;
+import android.media.AudioRecord;
+import android.media.MediaRecorder;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.util.Log;
@@ -13,7 +16,8 @@ import android.widget.TextView;
 
 /**
  * App giả có hàng nút như app nói chuyện: đính kèm, đọc cho gõ chữ, nói chuyện. Hàng nút hiện trễ 1,5 giây như app thật lúc
- * mới mở. Cài đặt chung test_noi = thieu là không có nút nói chuyện, = cham là hiện trễ 6 giây.
+ * mới mở. Cài đặt chung test_noi = thieu là không có nút nói chuyện, = cham là hiện trễ 6 giây,
+ * = dong là nút kết thúc chỉ tên Close, = mu là không có nút kết thúc nào nhận ra được.
  */
 public class Main extends Activity {
     @Override protected void onCreate(Bundle b) {
@@ -35,10 +39,27 @@ public class Main extends Activity {
             Button talk = button(bar, "Voice mode");
             talk.setOnClickListener(v -> {
                 boolean on = "Voice mode".contentEquals(v.getContentDescription());
-                v.setContentDescription(on ? "End voice mode" : "Voice mode");
+                v.setContentDescription(!on ? "Voice mode" : "mu".equals(kind) ? "Orb" : "dong".equals(kind) ? "Close" : "End voice mode");
+                mic(on);
                 Log.i("AppNoi", on ? "bat noi chuyen" : "tat noi chuyen");
             });
         }, "cham".equals(kind) ? 6000 : 1500);
+    }
+
+    /** Lúc nói chuyện thì giữ micro thật, như app thật. */
+    private static AudioRecord record;
+
+    private static void mic(boolean on) {
+        try {
+            if (record != null) record.release();
+            record = null;
+            if (!on) return;
+            record = new AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, 16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, 32000);
+            record.startRecording();
+            Log.i("AppNoi", "giu micro: " + (record.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING));
+        } catch (RuntimeException e) {
+            Log.w("AppNoi", "khong mo duoc micro", e);
+        }
     }
 
     private Button button(LinearLayout bar, final String name) {
