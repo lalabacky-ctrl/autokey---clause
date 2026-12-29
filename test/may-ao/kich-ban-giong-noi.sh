@@ -22,7 +22,7 @@ noi() { # tên, file tiếng, app phải hiện (rỗng là không xét), chuỗ
     for i in \$(seq 1 ${CHO:-100}); do logcat -d -v brief | grep -q 'Giọng nói:' && break; sleep 1; done; sleep 4"
   local o log loi=""
   o=$($ADB shell dumpsys activity activities | grep -m1 mResumedActivity)
-  log=$($ADB logcat -d -v brief)
+  log=$($ADB logcat -d -v brief | grep -vE "Fatal signal.*\(cmd\)") # cmd là công cụ giả bấm nút, Android 9 đôi khi sập lúc nó thoát
   [[ $o == *"$3"* ]] || loi+=" đang ở: ${o##*u0 }"
   grep -qE "$4" <<<"$log" || loi+=" thiếu: $4, nghe: $(grep -m1 -oE 'nghe: .*' <<<"$log")"
   [ -n "$5" ] && grep -qE "$5" <<<"$log" && loi+=" không được có: $5"
