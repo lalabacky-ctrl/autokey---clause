@@ -242,6 +242,16 @@ public final class MediaKeys {
         return key == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD || key == KeyEvent.KEYCODE_MEDIA_REWIND;
     }
 
+    /** Có đang phát nhạc hay video gì không, của xe hay của app cài thêm. */
+    static boolean anyPlaying(Context app) {
+        if (carPlaying) return true;
+        for (MediaController c : app.getSystemService(MediaSessionManager.class).getActiveSessions(null)) {
+            PlaybackState state = c.getPlaybackState();
+            if (state != null && isPlaying(state.getState())) return true;
+        }
+        return false;
+    }
+
     private static boolean contains(List<MediaController> sessions, String name) {
         for (MediaController c : sessions) if (c.getPackageName().equals(name)) return true;
         return false;

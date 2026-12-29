@@ -20,9 +20,15 @@ import android.view.WindowManager;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.flyme.auto.keyserver.handler.BottomKeyHandler;
+import com.flyme.auto.keyserver.handler.ConfirmKeyHandler;
 import com.flyme.auto.keyserver.handler.HomeKeyHandler;
+import com.flyme.auto.keyserver.handler.LeftKeyHandler;
 import com.flyme.auto.keyserver.handler.ModeKeyHandler;
+import com.flyme.auto.keyserver.handler.RightKeyHandler;
+import com.flyme.auto.keyserver.handler.TopKeyHandler;
 import com.flyme.auto.keyserver.handler.VoiceKeyHandler;
+import com.flyme.auto.keyserver.interf.IKeyHandler;
 import com.flyme.auto.keyserver.manager.AVMManager;
 import com.flyme.auto.keyserver.utils.BinderUtil;
 
@@ -60,6 +66,11 @@ public final class KeyHook {
     private static final long WATCHED_MS = 8_000;
     /** Máy vừa lên còn bận: chờ chừng này rồi mới nạp sẵn các app đã gán. */
     private static final long PRELOAD_DELAY_MS = 20_000;
+    /** Nói "tăng âm lượng" thì bấm giùm mấy cái, cách nhau bao lâu. */
+    private static final int VOLUME_STEPS = 3;
+    private static final long VOLUME_GAP_MS = 200;
+    /** Nghe xong thì chừng này sau nhạc mới phát lại hẳn. */
+    private static final long MUSIC_BACK_MS = 1200;
     /** App vừa được gọi lên thì chừng này sau mới coi là đã hiện. App chưa mở sẵn thì lâu hơn. */
     private static final long SETTLE_MS = 1000, SETTLE_COLD_MS = 3000;
 
@@ -138,7 +149,7 @@ public final class KeyHook {
     /**
      * Gọi ở đầu Application.onCreate.
      *
-     * @return true nếu đây là tiến trình của màn hình cài đặt: KHÔNG được khởi động phần phím,
+     * @return true nếu đây là tiến trình của màn hình cài đặt hay của giọng nói: KHÔNG được khởi động phần phím,
      *         nếu không mỗi phím sẽ bị xử lý hai lần.
      */
     public static boolean init(final Context context) {
@@ -323,10 +334,100 @@ public final class KeyHook {
             if (Config.DEFAULT.equals(action)) replayDefault(app, key);
             else if (Config.GO_HOME.equals(action)) replayDefault(app, Config.HOME);
             else if (Config.CAMERA_360.equals(action)) AVMManager.INSTANCE.controlAVM();
+            else if (Config.LISTEN.equals(action)) listen(app, null);
         } catch (Throwable t) {
             note(app, "lỗi: " + (t instanceof InvocationTargetException ? t.getCause() : t), null);
             say(app, Config.keyName(key) + " bị lỗi, xem Nhật ký trong AutoKey.");
         }
+    }
+
+    /** @param line ghi vào nhật ký, null là đã ghi rồi */
+    private static void listen(Context app, String line) throws ReflectiveOperationException {
+        if (line != null) note(app, line, null);
+        if (inCall(app)) say(app, "Đang gọi điện, chưa nghe lệnh được");
+        else if (!Config.VOICE_READY.equals(Config.voiceState(app))) say(app, "Chưa tải giọng nói. Vào AutoKey, Cài đặt, Ra lệnh giọng nói.");
+        else Voice.ask(app, Voice.LISTEN);
+    }
+
+    /** Làm lệnh vừa nghe được. @param action null là nghe mà không hiểu, chỉ ghi nhật ký */
+    private static void obey(final Context app, String line, String action) throws ReflectiveOperationException {
+        note(app, line, null);
+        if (action == null) return;
+        Talk.cancel();
+        lastApp = null;
+        if (action.startsWith(Config.APP_PREFIX) || Config.LAST_APP.equals(action)) {
+            if (!canStartApp()) {
+                say(app, "Đang lùi xe, không mở app");
+                return;
+            }
+            Startup.cancel();
+        }
+        if (action.startsWith(Config.APP_PREFIX)) {
+            // Nói "mở" là mở: app đang hiện sẵn thì để yên, không quay về app trước như lúc bấm nút.
+            if (!open(app, action, currentUser())) return;
+            uncover();
+            if (Talk.CLAUDE.equals(Config.appOf(action)) && Config.talks(app)) Talk.start(app);
+            return;
+        }
+        switch (action) {
+            case Config.LAST_APP: {
+                Tasks.Task back = Tasks.now().previous(currentUser());
+                if (back == null) say(app, "Chưa có app nào để về");
+                else if (back.home) replayDefault(app, Config.HOME);
+                else moveToFront(app, back);
+                break;
+            }
+            case Config.GO_HOME: replayDefault(app, Config.HOME); break;
+            case Config.SAY_CAMERA_ON: if (!cameraShown()) AVMManager.INSTANCE.controlAVM(); break;
+            case Config.SAY_CAMERA_OFF:
+                if (!canStartApp()) say(app, "Đang lùi xe, camera để nguyên");
+                else if (cameraShown()) AVMManager.INSTANCE.controlAVM();
+                break;
+            case Config.SAY_NEXT: press(app, new RightKeyHandler()); break;
+            case Config.SAY_PREVIOUS: press(app, new LeftKeyHandler()); break;
+            case Config.SAY_LOUDER: volume(app, new TopKeyHandler()); break;
+            case Config.SAY_QUIETER: volume(app, new BottomKeyHandler()); break;
+            case Config.SAY_PLAY: playOrPause(app, true); break;
+            case Config.SAY_PAUSE: playOrPause(app, false); break;
+            default: Log.w(TAG, "lệnh lạ: " + action);
+        }
+    }
+
+    /** Bấm giùm một nút của vô lăng, bằng đúng mã của xe. */
+    private static void press(Context app, IKeyHandler button) {
+        button.onDispose(app, PRESS);
+        button.onDispose(app, RELEASE);
+    }
+
+    /** Nói một lần thì đổi mấy nấc, một nấc nghe không ra. */
+    private static void volume(final Context app, final IKeyHandler button) {
+        for (int i = 0; i < VOLUME_STEPS; i++) {
+            MAIN.postDelayed(new Runnable() {
+                @Override public void run() { press(app, button); }
+            }, i * VOLUME_GAP_MS);
+        }
+    }
+
+    /**
+     * Nút dừng / phát chỉ có một, nên phải biết nhạc đang chạy hay không rồi mới bấm. Lúc nghe thì nhạc bị ngưng tạm:
+     * chờ nó phát lại rồi hãy xem.
+     */
+    private static void playOrPause(final Context app, final boolean play) {
+        MAIN.postDelayed(new Runnable() {
+            @Override public void run() {
+                try {
+                    if (MediaKeys.anyPlaying(app) != play) press(app, new ConfirmKeyHandler(new VoiceKeyHandler()));
+                } catch (Throwable t) {
+                    Log.w(TAG, "không dừng / phát được", t);
+                }
+            }
+        }, MUSIC_BACK_MS);
+    }
+
+    /** Lệnh gửi tới phần xử lý phím từ tiến trình khác của AutoKey. */
+    static Intent command(Context c, String cmd) {
+        return new Intent(COMMAND).setPackage(c.getPackageName()).addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
+                .putExtra("cmd", cmd);
     }
 
     /** Báo một dòng lên màn hình, kẻo bấm nút mà im re thì người lái tưởng nút hư. */
@@ -383,9 +484,13 @@ public final class KeyHook {
             replayDefault(app, Config.HOME);
         } else {
             note(app, line, Config.BACK_PREFIX + back.app);
-            app.getSystemService(ActivityManager.class).moveTaskToFront(back.id, 0,
-                    ActivityOptions.makeCustomAnimation(app, 0, 0).toBundle());
+            moveToFront(app, back);
         }
+    }
+
+    private static void moveToFront(Context app, Tasks.Task task) {
+        app.getSystemService(ActivityManager.class).moveTaskToFront(task.id, 0,
+                ActivityOptions.makeCustomAnimation(app, 0, 0).toBundle());
     }
 
     /**
@@ -466,7 +571,7 @@ public final class KeyHook {
         return UserHandle.getUserHandleForUid(user * 100000);
     }
 
-    private static Context asCurrentUser(Context app) {
+    static Context asCurrentUser(Context app) {
         try {
             return asUser(app, currentUser());
         } catch (Exception e) {
@@ -509,7 +614,7 @@ public final class KeyHook {
 
     private static boolean isSettingsProcess() {
         try {
-            return Application.getProcessName().endsWith(":autokey");
+            return Application.getProcessName().contains(":autokey"); // cả tiến trình giọng nói
         } catch (Throwable t) {
             Log.w(TAG, "không đọc được tên tiến trình (uid " + Process.myUid() + ")", t);
             return false;
@@ -527,6 +632,10 @@ public final class KeyHook {
                         if (isOrderedBroadcast()) setResult(1, Long.toString(startedAt), null);
                     } else if ("avm".equals(cmd)) {
                         AVMManager.INSTANCE.controlAVM();
+                    } else if (Voice.LISTEN.equals(cmd)) {
+                        listen(keyApp, "Nghe thử");
+                    } else if ("noi".equals(cmd)) {
+                        obey(keyApp, "Giọng nói: " + intent.getStringExtra("nghe"), intent.getStringExtra("viec"));
                     }
                 } catch (Throwable t) {
                     Log.w(TAG, "lỗi khi làm lệnh", t);

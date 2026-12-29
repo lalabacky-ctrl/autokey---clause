@@ -512,6 +512,75 @@ public class FlowTest {
         assertEquals(40, Config.readLog(app).split("\n").length);
     }
 
+    /** Phần giọng nói nghe xong thì gửi lệnh về đây. */
+    private void said(String action) {
+        app.sendBroadcast(KeyHook.command(app, "noi").putExtra("nghe", "thử").putExtra("viec", action));
+        idle(3000);
+    }
+
+    @Test public void spokenOrdersPressTheCarsOwnButtons() {
+        KeyHook.init(app);
+        idle(3000);
+        said(Config.SAY_NEXT); said(Config.SAY_PREVIOUS); said(Config.GO_HOME);
+        assertEquals(Arrays.asList("ke:1", "ke:2", "truoc:1", "truoc:2", "home:1"), Calls.LOG);
+        Calls.LOG.clear();
+        said(Config.SAY_LOUDER);
+        assertEquals(Arrays.asList("to:1", "to:2", "to:1", "to:2", "to:1", "to:2"), Calls.LOG);
+        Calls.LOG.clear();
+        said(Config.SAY_QUIETER);
+        assertEquals(6, java.util.Collections.frequency(Calls.LOG, "nho:1") * 2);
+        Calls.LOG.clear();
+        said(Config.SAY_PAUSE); // không có gì đang phát: bấm là thành bật nhạc
+        assertTrue(Calls.LOG.isEmpty());
+        said(Config.SAY_PLAY);
+        assertEquals(Arrays.asList("phat:1", "phat:2"), Calls.LOG);
+    }
+
+    @Test public void spokenCameraOrdersLookFirst() {
+        KeyHook.init(app);
+        idle(3000);
+        try {
+            said(Config.SAY_CAMERA_OFF);
+            assertTrue("đang tắt sẵn", Calls.LOG.isEmpty());
+            said(Config.SAY_CAMERA_ON);
+            assertEquals(Arrays.asList("avm"), Calls.LOG);
+            com.flyme.auto.keyserver.manager.AVMManager.shown = true; Calls.LOG.clear();
+            said(Config.SAY_CAMERA_ON);
+            assertTrue("đang mở sẵn", Calls.LOG.isEmpty());
+            Calls.canStart = false;
+            said(Config.SAY_CAMERA_OFF);
+            assertTrue("đang lùi", Calls.LOG.isEmpty());
+            Calls.canStart = true;
+            said(Config.SAY_CAMERA_OFF);
+            assertEquals(Arrays.asList("avm"), Calls.LOG);
+        } finally {
+            com.flyme.auto.keyserver.manager.AVMManager.shown = false;
+            Calls.canStart = true;
+        }
+    }
+
+    @Test public void spokenAppOpensUnlessReversing() {
+        KeyHook.init(app);
+        idle(3000);
+        Calls.canStart = false;
+        said(MAPS);
+        assertNull(shadowOf(app).getNextStartedActivity());
+        Calls.canStart = true;
+        said(MAPS);
+        assertEquals("com.example.maps", shadowOf(app).getNextStartedActivity().getComponent().getPackageName());
+        said(null); // nghe mà không hiểu
+        assertNull(shadowOf(app).getNextStartedActivity());
+        assertTrue(Calls.LOG.isEmpty());
+    }
+
+    @Test public void listenButtonSaysWhatIsMissing() {
+        set("voice", 1, Config.LISTEN);
+        ShadowToast.reset();
+        click("voice"); idle(1000);
+        assertTrue(ShadowToast.getTextOfLatestToast(), ShadowToast.getTextOfLatestToast().startsWith("Chưa tải giọng nói"));
+        assertTrue(Calls.LOG.isEmpty());
+    }
+
     @Test public void keyProcessAnswersPingAndCamera() {
         idle(35_000);
         long now = android.os.SystemClock.elapsedRealtime();
@@ -689,8 +758,8 @@ public class FlowTest {
         android.view.View root = open("Đổi nguồn nhạc").getWindow().getDecorView();
         tap(root, "Đổi nguồn nhạc");
         List<String> mode = texts(dialog());
-        assertEquals(Arrays.asList("Nút MODE  ·  bấm 1 lần", "Về app trước", "", "Mở / tắt camera 360", "",
-                "Về màn hình chính", "", "Đổi nguồn nhạc (như xe)", "✓", "Không làm gì", ""), mode.subList(0, 11));
+        assertEquals(Arrays.asList("Nút MODE  ·  bấm 1 lần", "Về app trước", "", "Mở / tắt camera 360", "", "Ra lệnh giọng nói", "",
+                "Về màn hình chính", "", "Đổi nguồn nhạc (như xe)", "✓", "Không làm gì", ""), mode.subList(0, 13));
         tap(dialog(), "Mở / tắt camera 360");
         assertEquals("cam360", Config.get(app, "mode", 1));
         waitFor(root, "Mở / tắt camera 360");
@@ -848,7 +917,7 @@ public class FlowTest {
         tap(root, "Cài đặt");
         List<String> all = texts(dialog());
         assertEquals(Arrays.asList("Cài đặt", "Nhịp bấm", "Nhanh  ›", "Cập nhật", "Bản " + Config.version(app) + "  ›",
-                "Nhật ký", "›", "Thử mở / tắt camera 360", "", "Thông tin", "›", "Đóng"), all);
+                "Ra lệnh giọng nói", "Chưa tải  ›", "Nhật ký", "›", "Thử mở / tắt camera 360", "", "Thông tin", "›", "Đóng"), all);
         tap(dialog(), "Thử mở / tắt camera 360"); // phần phím chưa chạy thì phải nói
         assertEquals("Phần xử lý phím chưa chạy", ShadowToast.getTextOfLatestToast());
         assertFalse(KeyHook.init(app));
@@ -863,7 +932,9 @@ public class FlowTest {
         tap(open("Cài đặt").getWindow().getDecorView(), "Cài đặt");
         tap(dialog(), "Thông tin");
         assertEquals(Arrays.asList("Thông tin", "Chủ sở hữu và phát triển", "Tống Thanh Tâm + Lê Trung Lực",
-                "Nhóm Zalo", "Hội chủ xe Coolray Geely Culy hội", "Phiên bản", "" + Config.version(app), "Đóng"), texts(dialog()));
+                "Nhóm Zalo", "Hội chủ xe Coolray Geely Culy hội", "Phiên bản", "" + Config.version(app),
+                "Phần nghe giọng nói", "sherpa-onnx (Apache 2.0)  ·  mô hình Zipformer-30M-RNNT-6000h của hynt (CC BY-NC-ND 4.0)",
+                "Đóng"), texts(dialog()));
     }
 
     @Test public void rhythmIsPickedFromAList() {

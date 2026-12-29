@@ -164,6 +164,8 @@ public class SettingsActivity extends Activity {
     private TextView updateBtn;
     /** Hộp cập nhật: tin chính, lời giải thích, nút làm tiếp. null khi chưa mở lần nào. */
     private TextView updateHead, updateBody, updateGo;
+    /** Chữ và nút trong hộp ra lệnh giọng nói, null khi chưa mở lần nào. */
+    private TextView voiceHead, voiceBody, voiceGo;
 
     private final Runnable refresh = new Runnable() {
         @Override public void run() {
@@ -182,9 +184,12 @@ public class SettingsActivity extends Activity {
         @Override public void onChange(boolean self) { showLastLine(); }
     };
 
+    private final ContentObserver voiceWatch = new ContentObserver(h) {
+        @Override public void onChange(boolean self) { showVoiceState(); }
+    };
+
     private Intent command(String cmd) {
-        return new Intent(KeyHook.COMMAND).setPackage(getPackageName())
-                .addFlags(Intent.FLAG_RECEIVER_FOREGROUND).putExtra("cmd", cmd);
+        return KeyHook.command(this, cmd);
     }
 
     /** Phần xử lý phím của AutoKeyServer có đang chạy không. */
@@ -379,6 +384,7 @@ public class SettingsActivity extends Activity {
         silentPings = 0;
         fresh = true;
         getContentResolver().registerContentObserver(Config.logUri(), false, logWatch);
+        getContentResolver().registerContentObserver(Config.voiceUri(), false, voiceWatch);
         h.post(refresh);
         Update.watcher = updateWatch;
         Update.look(getApplicationContext());
@@ -399,6 +405,7 @@ public class SettingsActivity extends Activity {
         super.onPause();
         h.removeCallbacks(refresh);
         getContentResolver().unregisterContentObserver(logWatch);
+        getContentResolver().unregisterContentObserver(voiceWatch);
         Update.watcher = null;
     }
 
@@ -545,8 +552,8 @@ public class SettingsActivity extends Activity {
         // Nút GELLY theo xe đã là về màn hình chính, không hiện hai dòng giống nhau.
         if (gelly && Config.GO_HOME.equals(current)) current = Config.DEFAULT;
         String[] actions = slot.key == null ? new String[]{Config.NONE}
-                : gelly ? new String[]{Config.LAST_APP, Config.CAMERA_360, Config.DEFAULT, Config.NONE}
-                : new String[]{Config.LAST_APP, Config.CAMERA_360, Config.GO_HOME, Config.DEFAULT, Config.NONE};
+                : gelly ? new String[]{Config.LAST_APP, Config.CAMERA_360, Config.LISTEN, Config.DEFAULT, Config.NONE}
+                : new String[]{Config.LAST_APP, Config.CAMERA_360, Config.LISTEN, Config.GO_HOME, Config.DEFAULT, Config.NONE};
         LinearLayout list = column();
         for (final String action : actions) {
             boolean selected = action.equals(current);
@@ -557,7 +564,10 @@ public class SettingsActivity extends Activity {
             choice(list, name, selected ? "✓" : "", selected, chosenColor, new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     assign(slot, action);
-                    dialog.dismiss();
+                    // Chưa tải giọng nói thì bấm nút chưa có gì chạy: đưa tới chỗ tải luôn.
+                    if (Config.LISTEN.equals(action) && !Config.VOICE_READY.equals(Config.voiceState(SettingsActivity.this))) {
+                        showVoice(dialog);
+                    } else dialog.dismiss();
                 }
             });
         }
@@ -602,6 +612,10 @@ public class SettingsActivity extends Activity {
                 }
             });
         }
+        choice(list, "Ra lệnh giọng nói", (Config.VOICE_READY.equals(Config.voiceState(this)) ? "Đã có" : "Chưa tải") + "  ›",
+                false, GHOST, new View.OnClickListener() {
+            @Override public void onClick(View v) { showVoice(dialog); }
+        });
         choice(list, "Nhật ký", "›", false, GHOST, new View.OnClickListener() {
             @Override public void onClick(View v) { showLog(dialog); }
         });
@@ -626,12 +640,96 @@ public class SettingsActivity extends Activity {
         }
     }
 
+    /** Hộp ra lệnh giọng nói: tải về, nghe thử, và nói được những gì. */
+    private void showVoice(final Dialog dialog) {
+        LinearLayout box = column();
+        voiceHead = text(box, 22, TEXT);
+        voiceHead.setPadding(px(18), px(4), px(18), px(8));
+        voiceBody = text(box, 17, MUTED);
+        voiceBody.setPadding(px(18), 0, px(18), px(14));
+        voiceBody.setLineSpacing(px(3), 1);
+        voiceBody.setMinLines(2);
+        fact(box, "Mở app", "“mở YouTube”, “mở bản đồ”, “vào Zalo”");
+        fact(box, "Camera và màn hình", "“mở camera”, “tắt camera”, “về app trước”, “về màn hình chính”");
+        fact(box, "Nhạc", "“bài kế”, “bài trước”, “dừng nhạc”, “phát nhạc”, “tăng âm lượng”, “giảm âm lượng”");
+        choice(box, "Dò chức năng xe", "›", false, GHOST, new View.OnClickListener() {
+            @Override public void onClick(View v) { showProbe(dialog); }
+        });
+        LinearLayout actions = hint("Nghe ngay trên máy, không gửi tiếng nói đi đâu.");
+        voiceGo = ghost(actions, "", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try {
+                    if (Config.VOICE_READY.equals(Config.voiceState(SettingsActivity.this))) {
+                        sendBroadcast(command(Voice.LISTEN));
+                        if (!connected) KeyHook.say(getApplicationContext(), "Phần xử lý phím chưa chạy");
+                    } else Voice.ask(SettingsActivity.this, Voice.LOAD);
+                } catch (ReflectiveOperationException e) {
+                    KeyHook.say(getApplicationContext(), "Không gọi được phần giọng nói");
+                }
+            }
+        });
+        showVoiceState();
+        show(dialog, "Ra lệnh giọng nói", scrolling(box), 760, actions);
+    }
+
+    private void showVoiceState() {
+        if (voiceHead == null) return;
+        String state = Config.voiceState(this), head, body, go;
+        if (!Voice.possible(this)) {
+            head = "Đầu máy này không chạy được";
+            body = "Phần nghe giọng nói cần máy đời 64 bit.";
+            go = null;
+        } else if (Config.VOICE_READY.equals(state)) {
+            head = "Đã sẵn sàng";
+            body = "Gán “Ra lệnh giọng nói” cho một nút, bấm nút đó, chờ tiếng bíp rồi nói.";
+            go = "Nghe thử";
+        } else if (state.startsWith(Config.VOICE_LOADING)) {
+            head = "Đang tải  ·  " + state.substring(Config.VOICE_LOADING.length()) + "%";
+            body = "Cứ để đó, tải xong là dùng được. Đứng im lâu quá thì bấm Tải lại.";
+            go = "Tải lại";
+        } else {
+            boolean failed = state.startsWith(Config.VOICE_FAILED);
+            head = failed ? "Chưa tải được" : "Chưa tải giọng nói";
+            body = failed ? "Xem lại mạng và chỗ trống trên máy.\n" + state.substring(Config.VOICE_FAILED.length())
+                    : "Cần tải bộ nghe tiếng Việt, 30 MB, một lần. Sau đó không cần mạng.";
+            go = failed ? "Tải lại" : "Tải về";
+        }
+        voiceHead.setText(head);
+        voiceBody.setText(body);
+        voiceGo.setText(go);
+        voiceGo.setTextColor(OK);
+        voiceGo.setVisibility(go == null ? View.GONE : View.VISIBLE);
+    }
+
+    /** Hỏi xe có những chức năng gì, để biết sau này ra lệnh được cho cái nào. Chỉ đọc. */
+    private void showProbe(final Dialog dialog) {
+        LinearLayout box = column();
+        final TextView words = text(box, 17, TEXT);
+        words.setPadding(px(18), px(4), px(18), px(18));
+        words.setLineSpacing(px(4), 1);
+        words.setMinHeight(px(300));
+        words.setText("Đang hỏi xe, chờ chút…");
+        show(dialog, "Dò chức năng xe", scrolling(box), 820, hint("Chỉ hỏi và đọc, không điều khiển gì. Chụp màn hình này gửi người làm app."));
+        final Context app = getApplicationContext();
+        AsyncTask.THREAD_POOL_EXECUTOR.execute(new Runnable() {
+            @Override public void run() {
+                final Probe.Report r = Probe.run(app);
+                h.post(new Runnable() {
+                    @Override public void run() {
+                        words.setText(r.summary + (r.file == null ? "" : "\n\nBản đầy đủ: " + r.file) + "\n\n" + r.full);
+                    }
+                });
+            }
+        });
+    }
+
     /** App của ai, hỏi han ở đâu. */
     private void showAbout(Dialog dialog) {
         LinearLayout box = column();
         fact(box, "Chủ sở hữu và phát triển", "Tống Thanh Tâm + Lê Trung Lực");
         fact(box, "Nhóm Zalo", "Hội chủ xe Coolray Geely Culy hội");
         fact(box, "Phiên bản", String.valueOf(Config.version(this)));
+        fact(box, "Phần nghe giọng nói", "sherpa-onnx (Apache 2.0)  ·  mô hình Zipformer-30M-RNNT-6000h của hynt (CC BY-NC-ND 4.0)");
         show(dialog, "Thông tin", scrolling(box), 560, null);
     }
 

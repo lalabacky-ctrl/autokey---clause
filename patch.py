@@ -16,6 +16,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 import urllib.request
@@ -28,9 +29,10 @@ BASE_URL = ("https://github.com/g-e-n-v/coon-hub/releases/download/hub-2026.11.1
             "com.flyme.auto.keyserver-2026111301.apk")
 BASE_SHA256 = "ee25be338fe0ded4b1a8981d42e44c0d14a17fcff7a72195215b4a6c20ce65aa"
 BASE_VERSION = 2026111301
-NEW_VERSION = 2026122903
+NEW_VERSION = 2026122904
 # Bản này có gì mới: hiện trong hộp "Cập nhật" trên xe.
-NEWS = "Bấm nút mở Claude là tự vào nói chuyện luôn. Tắt được trong Cài đặt."
+NEWS = ("Ra lệnh bằng giọng nói tiếng Việt, không cần mạng: gán cho một nút rồi nói “mở YouTube”, “bài kế”... "
+        "Tải bộ nghe trong Cài đặt.")
 PLATFORM_SHA1 = "27196e386b875e76adf700e7ea84e4c6eee33dfa"
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -47,6 +49,12 @@ MEDIA_CALLS = [("RightKeyHandler", "playNext", "V", 2),
 SCREEN = "vn.cockpit.keyhook.SettingsActivity"
 WAKE = "vn.cockpit.keyhook.WakeReceiver"
 UPDATE = "vn.cockpit.keyhook.UpdateJob"
+VOICE = "vn.cockpit.keyhook.VoiceService"
+# Thư viện nhận giọng sherpa-onnx (Apache 2.0), bản tác giả dựng sẵn cho Android.
+VOICE_URL = ("https://huggingface.co/csukuangfj/sherpa-onnx-libs/resolve/main/1.12.21/"
+             "sherpa-onnx-v1.12.21-android-static-link-onnxruntime.tar.bz2")
+VOICE_SHA256 = "bcac3714ba9520b97553504ef540adcd582fcf3fc83e27445d76ccbed15fc4aa"
+VOICE_LIBRARY = "libsherpa-onnx-jni.so"
 # Icon của APK gốc: mipmap (0x7f0c) mục 0 và 1 (vuông, tròn), mỗi mục 5 cỡ ảnh.
 ICON_TYPE, ICON_ENTRIES = 0x0C, (0, 1)
 ICON_IMAGES = ["res/YB.webp", "res/2-.webp", "res/pY.webp", "res/Vd.webp", "res/xC.webp",
@@ -153,6 +161,15 @@ def main():
         if got != BASE_SHA256:
             sys.exit(f"Sai SHA-256 của APK gốc: {got}")
 
+        voice_libs = tmp / "voice.tar.bz2"
+        if os.environ.get("VOICE_LIBS"):
+            shutil.copy(os.environ["VOICE_LIBS"], voice_libs)
+        else:
+            download("thư viện nhận giọng", lambda: urllib.request.urlretrieve(VOICE_URL, voice_libs))
+        got = hashlib.sha256(voice_libs.read_bytes()).hexdigest()
+        if got != VOICE_SHA256:
+            sys.exit(f"Sai SHA-256 của thư viện nhận giọng: {got}")
+
         # Ghi rõ phiên bản plugin để khỏi phải tra mục lục của Maven, -U để lần thử lại tải lại thật.
         download("smali", lambda: run(
             "mvn", "-q", "-B", "-U", "-f", HERE / "pom.xml",
@@ -233,7 +250,9 @@ def main():
                     manifest.add_receiver(WAKE, ["android.intent.action.BOOT_COMPLETED",
                                                  "android.intent.action.MY_PACKAGE_REPLACED"], ":autokey")
                     manifest.add_job(UPDATE, ":autokey")
+                    manifest.add_service(VOICE, ":autokey_noi")
                     manifest.add_permission("android.permission.INTERNET")
+                    manifest.add_permission("android.permission.RECORD_AUDIO")
                     data = manifest.build()
                 elif info.filename == "resources.arsc":
                     data = arsc.repoint(data, ICON_IMAGES, ICON_FILE, ICON_TYPE, ICON_ENTRIES)
@@ -242,6 +261,11 @@ def main():
             dst.write(dex / "classes.dex", "classes3.dex", compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
             dst.writestr(ICON_FILE, icon, compress_type=zipfile.ZIP_DEFLATED)
             dst.write(HERE / "assets" / "wheel.webp", "assets/autokey/wheel.webp", compress_type=zipfile.ZIP_STORED)
+            # Để nguyên không nén thì Android nạp thẳng từ trong APK được, khỏi chép ra ngoài.
+            with tarfile.open(voice_libs) as libs:
+                dst.writestr(f"assets/autokey/arm64-v8a/{VOICE_LIBRARY}",
+                             libs.extractfile(f"./jniLibs/arm64-v8a/{VOICE_LIBRARY}").read(),
+                             compress_type=zipfile.ZIP_STORED)
 
         aligned = tmp / "aligned.apk"
         run(build_tools / "zipalign", "-p", "-f", "4", unsigned, aligned)

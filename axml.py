@@ -1,5 +1,5 @@
 """Sửa AndroidManifest.xml dạng nhị phân: thêm màn hình "AutoKey", chỗ nhận tin máy vừa lên, việc tự cập nhật,
-quyền vào mạng, và tăng versionCode.
+phần giọng nói, quyền vào mạng, quyền dùng micro, và tăng versionCode.
 
 Chỉ sửa đúng các chỗ này, phần còn lại của manifest giữ nguyên từng byte (trừ số thứ tự chuỗi).
 """
@@ -169,6 +169,14 @@ class Manifest:
         self._add("service", [
             ("name", ATTR_NAME, TYPE_STRING, name),
             ("permission", ATTR_PERMISSION, TYPE_STRING, "android.permission.BIND_JOB_SERVICE"),
+            ("exported", ATTR_EXPORTED, TYPE_BOOLEAN, False),
+            ("process", ATTR_PROCESS, TYPE_STRING, process),
+        ])
+
+    def add_service(self, name, process):
+        """Việc chạy nền, chỉ gọi được từ trong AutoKey."""
+        self._add("service", [
+            ("name", ATTR_NAME, TYPE_STRING, name),
             ("exported", ATTR_EXPORTED, TYPE_BOOLEAN, False),
             ("process", ATTR_PROCESS, TYPE_STRING, process),
         ])

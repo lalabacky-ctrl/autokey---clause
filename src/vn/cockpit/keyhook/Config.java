@@ -46,7 +46,13 @@ final class Config {
     static final String GO_HOME = "man_hinh_chinh";
     /** Về app xem ngay trước app đang hiện. */
     static final String LAST_APP = "app_truoc";
+    /** Nghe lệnh nói rồi làm theo. */
+    static final String LISTEN = "nghe_lenh";
     static final String APP_PREFIX = "app:";
+    /** Các việc chỉ ra lệnh bằng giọng nói mới có. */
+    static final String SAY_CAMERA_ON = "noi:mo_cam", SAY_CAMERA_OFF = "noi:tat_cam", SAY_NEXT = "noi:bai_ke",
+            SAY_PREVIOUS = "noi:bai_truoc", SAY_PAUSE = "noi:dung", SAY_PLAY = "noi:phat",
+            SAY_LOUDER = "noi:to", SAY_QUIETER = "noi:nho";
     /** Trong nhật ký: app nhận lệnh của nút nhạc. */
     static final String PLAYER_PREFIX = "phat:";
     /** Trong nhật ký: quay về app này. */
@@ -61,6 +67,7 @@ final class Config {
     private static final String START_APP = "autokey_khoi_dong";
     private static final String AUTO_UPDATE = "autokey_tu_cap_nhat";
     private static final String TALK = "autokey_claude_noi_luon";
+    private static final String VOICE_STATE = "autokey_giong_noi";
     private static final String LOG = "autokey_nhat_ky";
     private static final int LOG_LINES = 40;
     private static final String STARTED = "Bắt đầu chạy";
@@ -148,6 +155,22 @@ final class Config {
 
     static void setTalks(Context c, boolean on) {
         Settings.Global.putInt(c.getContentResolver(), TALK, on ? 1 : 0);
+    }
+
+    /** Mô hình giọng nói: rỗng là chưa tải, còn lại là một trong ba trạng thái dưới. */
+    static final String VOICE_READY = "xong", VOICE_LOADING = "tai:", VOICE_FAILED = "loi:";
+
+    static String voiceState(Context c) {
+        String v = Settings.Global.getString(c.getContentResolver(), VOICE_STATE);
+        return v == null ? "" : v;
+    }
+
+    static void setVoiceState(Context c, String state) {
+        Settings.Global.putString(c.getContentResolver(), VOICE_STATE, state);
+    }
+
+    static Uri voiceUri() {
+        return Settings.Global.getUriFor(VOICE_STATE);
     }
 
     /** Bản AutoKey đang cài trên máy. */
@@ -285,6 +308,7 @@ final class Config {
         if (CAMERA_360.equals(action)) return "Mở / tắt camera 360";
         if (GO_HOME.equals(action)) return "Về màn hình chính";
         if (LAST_APP.equals(action)) return "Về app trước";
+        if (LISTEN.equals(action)) return "Ra lệnh giọng nói";
         if (action.startsWith(APP_PREFIX)) {
             PackageManager pm = c.getPackageManager();
             ActivityInfo entry = entry(pm, action);

@@ -19,16 +19,11 @@ import org.json.JSONObject;
 
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -47,7 +42,7 @@ final class Update {
             "https://raw.githubusercontent.com/lalabacky-ctrl/autokey---clause/main/apk/",
             "https://api.github.com/repos/lalabacky-ctrl/autokey---clause/contents/apk/"};
     private static final String APK = "AutoKey.apk", INFO = "phien-ban.json";
-    private static final int TIMEOUT_MS = 20_000, MAX_INFO_BYTES = 64 * 1024;
+    private static final int MAX_INFO_BYTES = 64 * 1024;
 
     /** Số của việc hẹn giờ. Mọi app hệ thống dùng chung một dãy số, nên lấy số lạ kẻo đè mất việc của app khác. */
     private static final int JOB = 1_263_827_491;
@@ -314,56 +309,29 @@ final class Update {
     private static void get(String name, File out, Release expected) throws IOException {
         IOException failed = null;
         for (String source : SOURCES) {
-            HttpURLConnection http = (HttpURLConnection) new URL(source + name).openConnection();
             try {
-                http.setConnectTimeout(TIMEOUT_MS);
-                http.setReadTimeout(TIMEOUT_MS);
-                http.setUseCaches(false);
-                http.setRequestProperty("User-Agent", "AutoKey"); // để mặc định thì Android khai cả tên đầu máy
-                http.setRequestProperty("Accept", "application/vnd.github.raw+json"); // chỗ sau: đưa thẳng nội dung file
-                http.setRequestProperty("Accept-Encoding", "identity");
-                if (http.getResponseCode() != 200) throw new IOException("GitHub trả lời " + http.getResponseCode());
-                String sha256;
-                try (InputStream in = http.getInputStream(); FileOutputStream to = new FileOutputStream(out)) {
-                    sha256 = copy(in, to, expected == null ? MAX_INFO_BYTES : expected.size, expected != null);
-                    to.getFD().sync(); // xe tắt máy lúc nào cũng được: có tên file là file đã nằm trọn trong máy
-                }
+                // Accept: chỗ sau đưa thẳng nội dung file.
+                String sha256 = Download.get(source + name, "application/vnd.github.raw+json", out,
+                        expected == null ? MAX_INFO_BYTES : expected.size, expected == null ? null : progress(expected.size));
                 if (expected != null && !sha256.equals(expected.sha256)) throw new IOException("file tải về không đúng");
                 return;
             } catch (IOException e) {
                 Log.w(TAG, "không tải được " + source + name, e);
                 failed = e;
-            } finally {
-                http.disconnect();
             }
         }
         throw failed;
     }
 
-    /** @return mã SHA-256 của những gì đã chép */
-    private static String copy(InputStream in, OutputStream out, long max, boolean showPercent) throws IOException {
-        MessageDigest digest;
-        try {
-            digest = MessageDigest.getInstance("SHA-256");
-        } catch (NoSuchAlgorithmException e) {
-            throw new IOException(e);
-        }
-        byte[] buffer = new byte[64 * 1024];
-        long total = 0;
-        for (int n; (n = in.read(buffer)) > 0; ) {
-            total += n;
-            if (total > max) throw new IOException("file tải về dài hơn khai báo");
-            digest.update(buffer, 0, n);
-            out.write(buffer, 0, n);
-            int now = (int) (total * 100 / max);
-            if (showPercent && now != percent) {
+    private static Download.Progress progress(final long size) {
+        return new Download.Progress() {
+            @Override public void at(long bytes) {
+                int now = (int) (bytes * 100 / size);
+                if (now == percent) return;
                 percent = now;
                 changed();
             }
-        }
-        StringBuilder hex = new StringBuilder();
-        for (byte b : digest.digest()) hex.append(String.format("%02x", b));
-        return hex.toString();
+        };
     }
 
     /**
@@ -394,7 +362,7 @@ final class Update {
             try (PackageInstaller.Session session = installer.openSession(id)) {
                 String sha256;
                 try (InputStream in = new FileInputStream(apk(c)); OutputStream out = session.openWrite(APK, 0, r.size)) {
-                    sha256 = copy(in, out, r.size, false);
+                    sha256 = Download.copy(in, out, r.size, null);
                     session.fsync(out);
                 }
                 if (!sha256.equals(r.sha256)) {

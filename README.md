@@ -64,6 +64,30 @@ Tắt ở **Cài đặt** → **Mở Claude là nói chuyện luôn** (dòng nà
 - Không ăn thì xem **Nhật ký**, dòng `Claude: …`. Dòng đó ghi tên các nút nó thấy, chụp gửi để sửa cho khớp.
 - **Chưa thử với app Claude thật**, mới thử với một app giả có hàng nút tương tự. Claude đổi giao diện thì có thể phải sửa lại.
 
+## Ra lệnh giọng nói
+
+Từ bản `2026122904`. Nói tiếng Việt, máy nghe và làm ngay trên xe, **không cần mạng, không gửi tiếng nói đi đâu, không tốn tiền**.
+
+1. **Cài đặt** → **Ra lệnh giọng nói** → **Tải về** (30 MB, một lần).
+2. Gán **Ra lệnh giọng nói** cho một nút, ví dụ nút trò chuyện.
+3. Bấm nút, chờ tiếng bíp rồi nói. Bấm lần nữa là thôi.
+
+| Nói | Máy làm |
+| --- | --- |
+| "mở YouTube", "mở bản đồ", "vào Zalo"… | Mở app đó. App nào có icon ngoài màn hình chính cũng gọi được |
+| "mở camera", "tắt camera" | Mở / tắt camera 360 |
+| "về app trước", "về màn hình chính" | Như tên gọi |
+| "bài kế", "bài trước", "dừng nhạc", "phát nhạc" | Như nút nhạc trên vô lăng |
+| "tăng âm lượng", "giảm âm lượng" | Mỗi lần nói đổi 3 nấc |
+
+- Không rõ lệnh thì hiện câu nó nghe được rồi thôi, không đoán bừa. Đang gọi điện thì không nghe. Đang lùi thì không mở app, không tắt camera.
+- **Chưa điều khiển điều hòa, kính.** Bấm **Dò chức năng xe** trong hộp này để biết xe có cho không. Nó chỉ hỏi và đọc.
+- **Chưa thử trên xe thật**: micro của xe có cho app dùng không, tiếng ồn trong xe ảnh hưởng tới đâu thì phải thử mới biết.
+- Phần nghe chạy ở tiến trình riêng, có sập cũng không ảnh hưởng nút vô lăng. Cần đầu máy chip ARM 64 bit.
+- Dùng thư viện [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0) và mô hình
+  [Zipformer-30M-RNNT-6000h](https://huggingface.co/hynt/Zipformer-30M-RNNT-6000h) của hynt. Mô hình này theo giấy phép
+  CC BY-NC-ND 4.0: dùng miễn phí thì được, **không được bán kèm**.
+
 ## Về app trước
 
 **Cách 1: gán hẳn việc "Về app trước" cho một nút**, ví dụ giữ MODE. Đang ở app nào bấm cũng về app vừa xem trước đó, bấm
@@ -214,6 +238,13 @@ bash test/may-ao/kich-ban.sh
 bash test/may-ao/kich-ban-nhac.sh
 bash test/may-ao/kich-ban-man-hinh.sh
 bash test/may-ao/kich-ban-may-len.sh
+```
+
+`kich-ban-giong-noi.sh` thử ra lệnh giọng nói: phát file tiếng vào micro giả. Bản giả lập phải dựng kèm
+`VOICE_LIBS=<gói thư viện>`, là file ở `VOICE_URL` trong `patch.py`. Cách chuẩn bị mô hình và file tiếng ghi ở đầu kịch bản.
+
+```bash
+bash test/may-ao/kich-ban-giong-noi.sh mo-hinh tieng-noi
 ```
 
 `kich-ban-cap-nhat.sh` thử tự cập nhật, với hai bản cũ / mới và một GitHub giả chạy trên máy tính: lúc suôn sẻ, và lúc mất mạng,

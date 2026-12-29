@@ -1,6 +1,7 @@
 #!/bin/bash
 # Ghép xe giả và bảng nút giả vào AutoKey.apk (chỉ để thử trên máy ảo, giả lập):
 # build.sh <AutoKey.apk> <file_ra.apk> <platform.p12>
+# VOICE_LIBS=<gói thư viện nhận giọng> thì thử được cả phần giọng nói.
 set -e
 F=$(cd "$(dirname "$0")" && pwd)
 BT=$ANDROID_HOME/build-tools/34.0.0
@@ -28,6 +29,13 @@ if "AutoKey" in manifest.strings:
 path.write_bytes(manifest.build())
 EOF
 (cd "$W" && zip -q test.apk "$dex" AndroidManifest.xml)
+# Máy ảo chạy chip x86_64: thay thư viện nhận giọng, lấy trong cùng gói mà patch.py đã tải.
+if [ -n "$VOICE_LIBS" ]; then
+  lib=libsherpa-onnx-jni.so
+  mkdir -p "$W/assets/autokey/x86_64"
+  tar xjOf "$VOICE_LIBS" "./jniLibs/x86_64/$lib" > "$W/assets/autokey/x86_64/$lib"
+  (cd "$W" && zip -q -d test.apk "assets/autokey/arm64-v8a/$lib" && zip -q -0 test.apk "assets/autokey/x86_64/$lib")
+fi
 "$BT/zipalign" -f -p 4 "$W/test.apk" "$W/aligned.apk"
 "$BT/apksigner" sign --ks "$3" --ks-pass pass:android --ks-key-alias platform --out "$2" "$W/aligned.apk"
 rm -rf "$W"
