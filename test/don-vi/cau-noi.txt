@@ -525,3 +525,67 @@ khong|đóng kính hết chưa
 khong|khoan mở cửa sổ
 khong|đừng bật máy lạnh
 khong|không mở kính
+bat|bật cho tao cái máy lạnh
+bat|ê mày mở máy lạnh coi
+bat|máy lạnh bật lên
+tat|điều hòa tắt đi
+tat|tắt giùm cái máy lạnh
+t-|nóng nực quá
+t-|mát thêm chút nữa đi
+t+|ấm thêm chút
+t+|lạnh rồi
+t23|chỉnh hai mươi ba độ giùm
+t25|cho hai mươi lăm độ đi
+g+|quạt mạnh lên chút
+g-|quạt êm lại
+g2|để gió mức hai
+trong|chuyển qua gió trong
+ngoai|chuyển qua gió ngoài
+k16:100|mở kính lái ra
+k16:0|đóng kính lái
+k16:100|cho kính xuống
+k64:100|hạ cửa sổ ghế phụ xuống
+k1360:0|kéo hết kính lên giùm
+k65536:100|mở cửa sổ trời lên
+k65536:0|kéo cửa sổ trời lại
+k65536:50|mở cửa sổ trời năm mươi phần trăm
+k131072:0|kéo rèm lại
+ghem0|tắt quạt ghế
+ghemp1|mở ghế mát bên phụ
+bat+k1360:0|bật máy lạnh rồi đóng hết kính lại
+t20+g6|hai mươi độ gió mức sáu
+yt|bật youtube coi
+zalo|vô zalo
+claude|cho nói chuyện với claude
+cam1|mở camera ba sáu mươi
+cam0|tắt camera ba trăm sáu mươi đi
+bai+|bài khác đi
+dung|dừng nhạc lại
+phat|hát tiếp đi
+to|to lên chút nữa
+nho|nhỏ xuống
+nha|về trang chính
+truoc|về lại app trước
+khong|ăn cơm chưa
+khong|tối nay ăn gì
+khong|mệt quá
+khong|ngồi yên đi con
+khong|mở sách ra học đi
+khong|đóng cửa hàng rồi
+khong|lên cầu thang
+khong|xuống xe đi
+khong|để dành tiền
+khong|kéo vali giùm
+khong|gió mùa về rồi
+khong|kính chào quý khách
+khong|sáng mai tám giờ
+khong|chạy chậm thôi
+khong|quên mang ví rồi
+khong|ai mở kính ra vậy
+khong|chưa đóng cửa sổ
+khong|đừng tắt máy lạnh
+khong|không cần mở cửa sổ trời
+khong|tại sao mở kính
+khong|mở được cửa sổ trời không
+khong|mở mắt ra coi
+khong|giảm cân đi

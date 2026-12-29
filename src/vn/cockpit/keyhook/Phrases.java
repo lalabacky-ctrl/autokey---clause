@@ -61,7 +61,7 @@ final class Phrases {
     static List<Command> builtIn() {
         List<Command> all = new ArrayList<>();
         all.add(new Command(Config.SAY_CAMERA_ON, "Mở camera 360", "mở camera", "bật camera", "xem camera", "mở camera 360",
-                "bật camera 360", "camera 360", "camera"));
+                "bật camera 360", "mở camera ba sáu mươi", "camera 360", "camera"));
         all.add(new Command(Config.SAY_CAMERA_OFF, "Tắt camera 360", "tắt camera", "đóng camera", "tắt camera 360",
                 "các camera", "cắt camera", "các camera 360"));
         all.add(new Command(Config.GO_HOME, "Về màn hình chính", "về màn hình chính", "màn hình chính", "về trang chủ", "trang chủ",
@@ -77,7 +77,7 @@ final class Phrases {
                 "tiếp tục phát"));
         all.add(new Command(Config.SAY_LOUDER, "Tăng âm lượng", "tăng âm lượng", "tăng âm thanh", "mở lớn lên", "mở to lên",
                 "to lên", "lớn lên", "cho to lên", "vặn to lên", "vặn lớn lên", "to tiếng lên", "to nữa lên"));
-        all.add(new Command(Config.SAY_QUIETER, "Giảm âm lượng", "giảm âm lượng", "giảm âm thanh", "vặn nhỏ lại", "nhỏ lại", "bớt tiếng lại",
+        all.add(new Command(Config.SAY_QUIETER, "Giảm âm lượng", "giảm âm lượng", "giảm âm thanh", "vặn nhỏ lại", "nhỏ lại", "nhỏ xuống", "bớt tiếng lại",
                 "cho nhỏ lại", "mở nhỏ lại", "nhỏ tiếng lại"));
         addVehicle(all);
         all.add(new Command(Config.NONE, "Thôi", "thôi", "hủy", "bỏ qua", "không có gì"));
@@ -97,8 +97,8 @@ final class Phrases {
                 "cho máy lạnh chạy", "cái máy lạnh chạy"));
         all.add(new Command(Vehicle.power(false), "Tắt điều hòa", "tắt điều hòa", "các điều hòa", "cắt điều hòa", "tắt máy lạnh",
                 "các máy lạnh", "cắt máy lạnh", "tắt quạt", "phát điều hòa", "phát máy lạnh", "xét điều hòa", "sách điều hòa"));
-        all.add(new Command(Vehicle.warmer(1), "Tăng 1 độ", "tăng nhiệt độ", "tăng một độ", "tăng lên một độ", "nóng lên", "ấm lên", "lạnh quá", "lạnh", "rét", "rét quá", "bớt lạnh", "đỡ lạnh"));
-        all.add(new Command(Vehicle.warmer(-1), "Giảm 1 độ", "giảm nhiệt độ", "hạ nhiệt độ", "giảm một độ", "hạ xuống một độ", "hạ một độ", "nóng rồi", "lạnh hơn", "mát hơn", "mát thêm", "nóng quá", "nóng", "nực", "nực quá", "bớt nóng", "đỡ nóng", "tôi nắng quá"));
+        all.add(new Command(Vehicle.warmer(1), "Tăng 1 độ", "tăng nhiệt độ", "tăng một độ", "tăng lên một độ", "nóng lên", "ấm lên", "lạnh quá", "lạnh", "lạnh rồi", "ấm thêm", "ấm thêm chút", "bớt lạnh", "đỡ lạnh"));
+        all.add(new Command(Vehicle.warmer(-1), "Giảm 1 độ", "giảm nhiệt độ", "hạ nhiệt độ", "giảm một độ", "hạ xuống một độ", "hạ một độ", "nóng rồi", "lạnh hơn", "mát hơn", "mát thêm", "mát thêm chút nữa", "nóng quá", "nóng nực", "nóng nực quá", "nóng", "nực", "nực quá", "bớt nóng", "đỡ nóng", "tôi nắng quá"));
         all.add(new Command(Vehicle.stronger(1), "Tăng gió", "tăng gió", "gió yếu quá", "gió nhỏ quá", "tăng quạt", "gió mạnh lên", "gió to lên", "quạt mạnh lên", "bật quạt mạnh lên", "gió mạnh hơn", "quạt mạnh hơn", "tăng mức gió", "tăng quạt gió", "gió lên", "tăng vọt"));
         all.add(new Command(Vehicle.stronger(-1), "Giảm gió", "giảm gió", "gió mạnh quá", "gió to quá", "giảm quạt", "gió nhỏ lại", "quạt nhỏ lại", "gió yếu lại", "quạt yếu lại", "gió nhẹ lại", "giảm mức gió", "giảm quạt gió", "bớt gió", "gió xuống", "giảm so"));
         all.add(new Command(Vehicle.insideAir(true), "Lấy gió trong", "lấy gió trong", "gió trong", "bật lấy gió trong", "chuyển sang gió trong"));
@@ -239,6 +239,9 @@ final class Phrases {
         if (UP_GLASS.matcher(String.join(" ", said)).matches()) said = words("đóng kính");
         Matcher cam = CAM.matcher(String.join(" ", said));
         if (cam.matches()) said = words(cam.group(1) + " camera");
+        Matcher turned = TURNED.matcher(String.join(" ", said)); // "điều hòa tắt đi"
+        if (turned.matches()) said = words((turned.group(1).equals("tat") ? "tắt" : "bật") + " điều hòa");
+        if (COLD.matcher(String.join(" ", said)).matches()) said = words("lạnh quá"); // "rét quá" nghe na ná "mệt quá"
         Command number = numbered(said);
         String plain = String.join(" ", said);
         // "Bật máy lạnh hai mươi bốn độ" là hai việc: chỉ để độ thì máy lạnh đang tắt vẫn tắt.
@@ -249,7 +252,7 @@ final class Phrases {
         if (TO_CLAUDE.matcher(plain).find()) for (Command c : commands) if (c.action.contains("anthropic.claude")) return c;
         if (OTHER_PARTS.matcher(plain).find()) return null;
         Command several = several(THEN.split(plain), commands);
-        if (several == null && VERB.matcher(said[0]).matches()) several = several(NEXT_VERB.split(plain), commands);
+        if (several == null && (VERB.matcher(said[0]).matches() || plain.contains(" gio muc "))) several = several(NEXT_VERB.split(plain), commands);
         if (several != null) return several;
         String first = THEN.split(plain)[0];
         // Hai việc mà chỉ nghe ra một: thà hỏi lại còn hơn làm nửa vời. "Mưa rồi, đóng cửa sổ" thì chỉ có một việc.
@@ -279,14 +282,16 @@ final class Phrases {
     private static final Pattern UP_GLASS = Pattern.compile("len (?:cua )?kinh(?: (?:di|lai|len|nha|nhe))?");
     private static final Pattern REASON_LAST = Pattern.compile("((?:bat|tat|mo|dong|ha|keo|giam|tang|lay) .*\\S)(?: di| nha| len| lai)? (?:nong|lanh|on|bui|nang|gio|mua|buon|chan|met) (?:qua|roi)(?: di)?");
     private static final Pattern CAM = Pattern.compile("(mo|bat|xem|tat|dong) cam(?: (?:di|len|lai|coi|nha|nhe))?");
+    private static final Pattern TURNED = Pattern.compile("(?:cai )?(?:dieu hoa|may lanh) (bat|tat|mo)(?: (?:di|len|lai|coi|nha|nhe|giup|gium))*"),
+            COLD = Pattern.compile("ret(?: (?:qua|the|ghe|roi|nhi|nha))*");
     private static final Pattern VERB = Pattern.compile("bat|tat|mo|dong|ha|keo|giam|tang|he|lay|de|chinh");
     private static final int MOST_REASON = 4;
 
     /** Những thứ của xe mà app không điều khiển: nghe ra mấy chữ này thì đừng đoán sang việc khác. */
-    private static final Pattern OTHER_PARTS = Pattern.compile("\\b(?:den|xi nhan|gat nuoc|gat mua|coi xe|cop|may xe|cua xe|cua sau|dong co|chuong|lam gi|tai sao|the nao)\\b");
+    private static final Pattern OTHER_PARTS = Pattern.compile("\\b(?:den|xi nhan|gat nuoc|gat mua|coi xe|cop|may xe|cua xe|cua sau|dong co|chuong|mo mat|giam can|lam gi|tai sao|the nao)\\b");
     private static final Pattern THEN = Pattern.compile(" (?:roi|va|xong|sau do|dong thoi)(?: (?:roi|thi))? ");
     /** Nói liền một mạch: "đóng hết kính bật điều hòa rồi để hai mươi bốn độ". */
-    private static final Pattern NEXT_VERB = Pattern.compile(" (?:(?:roi|va|xong) )?(?=(?:bat|tat|mo|dong|de|ha) )");
+    private static final Pattern NEXT_VERB = Pattern.compile(" (?:(?:roi|va|xong) )?(?=(?:bat|tat|mo|dong|de|ha|gio muc|quat muc) )");
     private static final int MOST = 3;
 
     /** "Đóng cửa sổ rồi bật điều hòa". Chỉ cho việc của xe, và phải hiểu hết từng việc mới làm. */
@@ -320,7 +325,7 @@ final class Phrases {
     }
 
     /** Câu cấm, câu hỏi, và những thứ của xe mà app không đụng tới. "Đừng mở" mà nghe thành "mở" thì nguy hiểm. */
-    private static final Pattern NOT_OPEN = Pattern.compile("^(?:tat|dong|khong|dung|giam|tang|ha) ");
+    private static final Pattern NOT_OPEN = Pattern.compile("^(?:tat|dong|khong|dung|giam|tang|ha) |\\btat\\b");
     private static final Pattern NOT_ORDER = Pattern.compile("^(?:vua|vua moi|dung|khong|khoan|chua|ai|sao|dau|co nen|dang|ngoai troi|hom qua|hom kia|hoi nay|luc nay) "
             + "|\\b(?:toc do|tang toc|giam ga|dap ga|phanh|thang|cop|cua xe|cua nha|mat kinh|deo kinh|khong|chua|vay|troi sao|hu roi|hong roi)\\b");
     private static final Pattern GLASS_VERB = Pattern.compile("\\b(?:mo|dong|ha|he|keo|quay|len|xuong|nang|ngua|nghieng|cup|khep)\\b");
@@ -369,7 +374,7 @@ final class Phrases {
         return new Command(Vehicle.partly(whole.action, percent), whole.title + " " + percent + "%");
     }
 
-    private static final Pattern FAVOUR = Pattern.compile(" (?:(?:giup|gium|ho)(?: (?:toi|minh|tao|em|anh|chi))?|(?:dum|dung|tum) (?:toi|minh|tao|em))?(?: cai)?(?= |$)"),
+    private static final Pattern FAVOUR = Pattern.compile(" (?:cho (?:toi|tao|minh|em|anh|chi)(?= cai)|(?:giup|gium|ho)(?: (?:toi|minh|tao|em|anh|chi))?|(?:dum|dung|tum) (?:toi|minh|tao|em))?(?: cai)?(?= |$)"),
             BEFORE = Pattern.compile("^(?:(?:cho|may(?! lanh)|e|nay|ne|ok|xe oi|trong xe|toi|tuoi|tao|minh|em|anh) )+"),
             AFTER = Pattern.compile("(?: (?:di|em|nha|nhe|voi|len|xuong|lai|ra|vao|mot chut|mot ti|mot xiu|mot it|mot nac|mot muc|chut|chut nua|ti|ti nua|nua|them|thoi|coi|ghe|the|the nhi|nhi|cho thoang|cho mat|cho toi|cho minh|a|cai|luon|muon chet|teo|qua troi|on qua|nghe|cho do buon))+$");
 
