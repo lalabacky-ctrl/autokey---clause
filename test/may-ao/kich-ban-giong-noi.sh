@@ -19,7 +19,8 @@ noi() { # tên, file tiếng, app phải hiện (rỗng là không xét), chuỗ
   # Máy ảo không có tăng tốc phần cứng thì hiểu một câu mất cả phút, nên chờ tới khi có kết quả.
   $ADB shell "settings put global test_tieng $NHA/tieng/$2.wav; $TRUOC
     logcat -c; cmd activity broadcast -a test.fakecar.KEY --ei prop $NOI --ei clicks 1 --ei hold 80 --ei gap 100 >/dev/null
-    for i in \$(seq 1 ${CHO:-100}); do logcat -d -v brief | grep -q 'Giọng nói:' && break; sleep 1; done; sleep 4"
+    for i in \$(seq 1 ${CHO:-100}); do logcat -d -v brief | grep -q 'Giọng nói:' && break; sleep 1; done; sleep 4
+    for i in \$(seq 1 20); do logcat -d -v brief | grep -qE '$4' && break; sleep 1; done"
   local o log loi=""
   o=$($ADB shell dumpsys activity activities | grep -m1 mResumedActivity)
   log=$($ADB logcat -d -v brief | grep -vE "Fatal signal.*\(cmd\)") # cmd là công cụ giả bấm nút, Android 9 đôi khi sập lúc nó thoát
