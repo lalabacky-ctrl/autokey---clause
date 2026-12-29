@@ -9,9 +9,9 @@ import java.util.List;
 
 /** Đoán lệnh từ câu nghe được. Các câu chệch âm ở đây là bộ nhận giọng nghe ra thật từ giọng đọc máy. */
 public class PhrasesTest {
-    private static final List<Phrases.Command> ALL = commands();
+    private static final List<Phrases.Command> ALL = commands(true);
 
-    private static List<Phrases.Command> commands() {
+    private static List<Phrases.Command> commands(boolean chat) {
         List<Phrases.Command> all = Phrases.builtIn();
         app(all, "com.google.android.youtube", "YouTube");
         app(all, "com.google.android.apps.maps", "Maps");
@@ -20,7 +20,9 @@ public class PhrasesTest {
         app(all, "com.spotify.music", "Spotify");
         app(all, "com.ss.android.ugc.trill", "TikTok");
         app(all, "com.android.settings", "Cài đặt");
-        app(all, "com.anthropic.claude", "Claude");
+        List<String> claude = Phrases.names("com.anthropic.claude", "Claude");
+        if (chat) claude.addAll(Phrases.chat());
+        all.add(Phrases.openApp("app:com.anthropic.claude", "Claude", claude));
         app(all, "ecarx.music", "Âm nhạc");
         return all;
     }
@@ -105,6 +107,13 @@ public class PhrasesTest {
         for (Phrases.Command c : ALL) assertEquals(c.title, c.title.contains("kính") || c.title.contains("cửa sổ trời"), Vehicle.needsConfirm(c.action));
     }
 
+    @Test public void khongTamSuThiVanRaLenhDuoc() {
+        List<Phrases.Command> plain = commands(false);
+        for (String s : new String[]{"tâm sự", "nói chuyện", "trò chuyện", "nói chuyện với nhau"}) assertNull(s, Phrases.match(s, plain));
+        assertEquals("app:com.anthropic.claude", Phrases.match("mở claude", plain).action);
+        assertEquals(Vehicle.power(true), Phrases.match("bật điều hòa", plain).action);
+    }
+
     @Test public void noiChuyenVoiClaude() {
         means("app:com.anthropic.claude", "nói chuyện với claude", "nói chuyện với cờ lốt", "nói chuyện", "tâm sự", "trò chuyện",
                 "tâm sự với cờ lốt", "mở claude", "nói chuyện với", "nói chuyện với nhau", "nói chuyện với clot", "theo truyện",
@@ -113,7 +122,7 @@ public class PhrasesTest {
 
     /** Máy có sẵn app tên Camera, Nhạc: nói "mở camera" vẫn là camera 360. */
     @Test public void lenhCoSanDuocUuTien() {
-        List<Phrases.Command> more = commands();
+        List<Phrases.Command> more = commands(true);
         app(more, "com.android.camera2", "Camera");
         app(more, "x", "Nhạc");
         assertEquals(Config.SAY_CAMERA_ON, Phrases.match("mở camera", more).action);
@@ -122,7 +131,7 @@ public class PhrasesTest {
     }
 
     @Test public void haiLenhNgangNhauThiThoi() {
-        List<Phrases.Command> two = commands();
+        List<Phrases.Command> two = commands(true);
         app(two, "a", "Nhạc Vàng");
         app(two, "b", "Nhạc Vàng");
         assertNull(Phrases.match("mở nhạc vàng", two));

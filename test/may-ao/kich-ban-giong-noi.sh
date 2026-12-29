@@ -60,6 +60,16 @@ hoi() { # tên, bấm đồng ý không (co / khong), chuỗi phải có, chuỗ
 }
 hoi "“mở cửa sổ trời” rồi không bấm gì: cửa sổ trời đứng yên" khong "" "gửi xe|FATAL"
 hoi "“mở cửa sổ trời” rồi bấm nút: mở" co "Xe: cửa sổ trời 100%" "FATAL|nghe: .*nghe: "
+
+# Chọn có / không tâm sự với Claude (app nói chuyện giả của app-noi/build.sh)
+if $ADB shell pm path com.anthropic.claude | grep -q package:; then
+  $ADB shell "settings delete global autokey_claude_noi_luon; settings delete global test_noi; am force-stop com.anthropic.claude" >/dev/null
+  noi "Chọn có, “tâm sự”: mở Claude và vào nói chuyện" tam-su com.anthropic.claude "Claude: đã chạm nút"
+  $ADB shell "settings put global autokey_claude_noi_luon 0; am force-stop com.anthropic.claude"
+  noi "Chọn không, “tâm sự”: không mở Claude" tam-su com.android.settings "Không rõ lệnh" "Claude"
+  noi "Chọn không, “bật máy lạnh”: vẫn làm" bat-may-lanh "" "Xe: điều hòa bật"
+  $ADB shell "settings delete global autokey_claude_noi_luon" >/dev/null
+fi
 noi "Nói chuyện bình thường: không làm gì" khong-phai-lenh com.android.settings "Không rõ lệnh" "Giọng nói: Mở"
 noi "Không nói gì: báo không nghe thấy" im-lang com.android.settings "Không nghe thấy gì|Không rõ lệnh" "Giọng nói: Mở"
 

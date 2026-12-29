@@ -58,7 +58,7 @@ Chạm ô **Nút trò chuyện** dưới hình vô lăng để gán, ví dụ b�
 ### Nói chuyện luôn với Claude
 
 Từ bản `2026122903`, bấm nút mở app Claude thì AutoKey chạm giùm nút nói chuyện (sóng âm) của nó, vào là nói được ngay.
-Tắt ở **Cài đặt** → **Mở Claude là nói chuyện luôn** (dòng này chỉ hiện khi máy có app Claude).
+Có hay không là tùy chọn ở **Cài đặt** → **Tâm sự với Claude**. Chọn **Không**, hay xe không có app Claude, thì ra lệnh cho xe vẫn chạy như thường.
 
 - Tìm theo tên nút, không chắc là nút nào thì không chạm. Chỉ đọc cửa sổ của Claude, không đọc nội dung trò chuyện.
 - Không ăn thì xem **Nhật ký**, dòng `Claude: …`. Dòng đó ghi tên các nút nó thấy, chụp gửi để sửa cho khớp.
@@ -80,7 +80,7 @@ Từ bản `2026122905`. Nói tiếng Việt, máy nghe và làm ngay trên xe, 
 | "tăng gió", "giảm gió", "gió mức ba", "lấy gió trong", "lấy gió ngoài" | Quạt và đường gió |
 | "mở cửa sổ trời", "đóng cửa sổ trời", "hé cửa sổ trời", "hạ kính", "hạ kính bên phụ", "đóng kính sau bên trái", "đóng hết kính" | Hiện câu hỏi lại, **bấm nút lần nữa trong 6 giây mới làm**. "Hạ kính" không nói rõ bên nào là kính lái |
 | "mở rèm", "đóng rèm" | Rèm che nắng. Cửa sổ trời còn mở thì không đóng rèm |
-| "nói chuyện với Claude", "tâm sự" | Mở app Claude và vào nói chuyện luôn. Xe phải cài app Claude, có mạng. Trong lúc đó Claude chỉ nói chuyện, không điều khiển xe được |
+| "nói chuyện với Claude", "tâm sự" | Mở app Claude và vào nói chuyện luôn. Xe phải cài app Claude, có mạng, và chọn **Có** ở **Tâm sự với Claude**. Trong lúc đó Claude chỉ nói chuyện, không điều khiển xe được |
 | "về app trước", "về màn hình chính" | Như tên gọi |
 | "bài kế", "bài trước", "dừng nhạc", "phát nhạc" | Như nút nhạc trên vô lăng |
 | "tăng âm lượng", "giảm âm lượng" | Mỗi lần nói đổi 3 nấc |

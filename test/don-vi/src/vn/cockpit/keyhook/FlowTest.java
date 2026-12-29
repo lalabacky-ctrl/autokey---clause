@@ -929,7 +929,7 @@ public class FlowTest {
         tap(root, "Cài đặt");
         List<String> all = texts(dialog());
         assertEquals(Arrays.asList("Cài đặt", "Nhịp bấm", "Nhanh  ›", "Cập nhật", "Bản " + Config.version(app) + "  ›",
-                "Ra lệnh giọng nói", "Chưa tải  ›", "Nhật ký", "›", "Thử mở / tắt camera 360", "", "Thông tin", "›", "Đóng"), all);
+                "Tâm sự với Claude", "Xe chưa có app Claude", "Ra lệnh giọng nói", "Chưa tải  ›", "Nhật ký", "›", "Thử mở / tắt camera 360", "", "Thông tin", "›", "Đóng"), all);
         tap(dialog(), "Thử mở / tắt camera 360"); // phần phím chưa chạy thì phải nói
         assertEquals("Phần xử lý phím chưa chạy", ShadowToast.getTextOfLatestToast());
         assertFalse(KeyHook.init(app));

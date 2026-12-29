@@ -180,10 +180,16 @@ final class Phrases {
         if (p.contains("facebook.katana")) add(names, "facebook", "phây búc", "phây");
         if (p.contains("netflix")) add(names, "netflix", "nét phờ lích", "nét phích");
         if (p.contains("carplay") || l.contains("carplay")) add(names, "carplay", "ca lây", "car play");
-        if (p.contains("anthropic.claude")) add(names, "claude", "cloud", "cờ lốt", "clốt", "cờ lau",
-                "nói chuyện", "nói chuyện với claude", "nói chuyện với cờ lốt", "nói chuyện với ai", "trò chuyện", "theo truyện", "nói chuyện với nhau", "tâm sự",
-                "tâm sự với claude", "tâm sự với cờ lốt", "tâm sự với ai");
+        if (p.contains("anthropic.claude")) add(names, "claude", "cloud", "cờ lốt", "clốt", "cờ lau");
         if (p.contains("settings") && l.contains("cai dat")) add(names, "cài đặt");
+        return names;
+    }
+
+    /** Các câu rủ Claude nói chuyện, chỉ nghe khi người lái chọn có tâm sự với Claude. */
+    static List<String> chat() {
+        List<String> names = new ArrayList<>();
+        add(names, "nói chuyện", "nói chuyện với claude", "nói chuyện với cờ lốt", "nói chuyện với ai", "trò chuyện", "theo truyện", "nói chuyện với nhau", "tâm sự",
+                "tâm sự với claude", "tâm sự với cờ lốt", "tâm sự với ai");
         return names;
     }
 

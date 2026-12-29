@@ -287,8 +287,9 @@ public class VoiceService extends Service {
             ActivityInfo a = r.activityInfo;
             if (a.packageName.equals(getPackageName())) continue;
             String label = r.loadLabel(pm).toString();
-            all.add(Phrases.openApp(Config.APP_PREFIX + a.packageName + "/" + a.name, label,
-                    Phrases.names(a.packageName, label)));
+            List<String> names = Phrases.names(a.packageName, label);
+            if (Talk.CLAUDE.equals(a.packageName) && Config.talks(this)) names.addAll(Phrases.chat());
+            all.add(Phrases.openApp(Config.APP_PREFIX + a.packageName + "/" + a.name, label, names));
         }
         return all;
     }

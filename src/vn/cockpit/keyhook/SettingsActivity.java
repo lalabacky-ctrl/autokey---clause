@@ -593,6 +593,21 @@ public class SettingsActivity extends Activity {
                 + slot.name().toLowerCase(Locale.ROOT), panes, 1080, null);
     }
 
+    /** Dòng chọn có tâm sự với Claude hay không. Không chọn, hay xe không có Claude, thì ra lệnh cho xe vẫn chạy như thường. */
+    private void chatChoice(LinearLayout list, final Runnable again) {
+        final boolean has = hasClaude(), on = has && Config.talks(this);
+        choice(list, "Tâm sự với Claude", on ? "Có" : has ? "Không" : "Xe chưa có app Claude", false, on ? OK : GHOST, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (!has) {
+                    KeyHook.say(getApplicationContext(), "Cài app Claude rồi mới chọn được. Ra lệnh cho xe thì không cần Claude");
+                    return;
+                }
+                Config.setTalks(SettingsActivity.this, !on);
+                again.run();
+            }
+        });
+    }
+
     /** Hộp các mục ít khi đụng tới, để thanh trên chỉ còn một nút. */
     private void showSettings(final Dialog dialog) {
         LinearLayout list = column();
@@ -603,15 +618,9 @@ public class SettingsActivity extends Activity {
                 Update.release == null ? GHOST : OK, new View.OnClickListener() {
             @Override public void onClick(View v) { openUpdate(dialog); }
         });
-        if (hasClaude()) {
-            final boolean on = Config.talks(this);
-            choice(list, "Mở Claude là nói chuyện luôn", on ? "Bật" : "Tắt", false, on ? OK : GHOST, new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    Config.setTalks(SettingsActivity.this, !on);
-                    showSettings(dialog);
-                }
-            });
-        }
+        chatChoice(list, new Runnable() {
+            @Override public void run() { showSettings(dialog); }
+        });
         choice(list, "Ra lệnh giọng nói", (Config.VOICE_READY.equals(Config.voiceState(this)) ? "Đã có" : "Chưa tải") + "  ›",
                 false, GHOST, new View.OnClickListener() {
             @Override public void onClick(View v) { showVoice(dialog); }
@@ -649,10 +658,13 @@ public class SettingsActivity extends Activity {
         voiceBody.setPadding(px(18), 0, px(18), px(14));
         voiceBody.setLineSpacing(px(3), 1);
         voiceBody.setMinLines(2);
+        chatChoice(box, new Runnable() {
+            @Override public void run() { showVoice(dialog); }
+        });
         fact(box, "Mở app", "“mở YouTube”, “mở bản đồ”, “vào Zalo”");
         fact(box, "Điều hòa, rèm", "“bật điều hòa”, “hai mươi bốn độ”, “nóng quá”, “tăng gió”, “gió mức ba”, “lấy gió trong”, “mở rèm”");
         fact(box, "Kính, cửa sổ trời (hỏi lại, bấm nút lần nữa mới làm)", "“mở cửa sổ trời”, “hạ kính”, “hạ kính bên phụ”, “đóng hết kính”");
-        fact(box, "Nói chuyện với Claude", "“nói chuyện với Claude”, “tâm sự” (xe phải có app Claude và có mạng)");
+        if (hasClaude() && Config.talks(this)) fact(box, "Tâm sự với Claude (cần mạng)", "“tâm sự”, “nói chuyện với Claude”");
         fact(box, "Camera và màn hình", "“mở camera”, “tắt camera”, “về app trước”, “về màn hình chính”");
         fact(box, "Nhạc", "“bài kế”, “bài trước”, “dừng nhạc”, “phát nhạc”, “tăng âm lượng”, “giảm âm lượng”");
         choice(box, "Dò chức năng xe", "›", false, GHOST, new View.OnClickListener() {

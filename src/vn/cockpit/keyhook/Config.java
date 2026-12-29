@@ -148,7 +148,7 @@ final class Config {
         Settings.Global.putInt(c.getContentResolver(), AUTO_UPDATE, on ? 1 : 0);
     }
 
-    /** Bấm nút mở Claude thì chạm giùm nút nói chuyện. Mặc định là có. */
+    /** Có tâm sự với Claude: mở Claude là vào nói chuyện luôn, và nghe các câu như “tâm sự”. Mặc định là có. */
     static boolean talks(Context c) {
         return Settings.Global.getInt(c.getContentResolver(), TALK, 1) != 0;
     }
