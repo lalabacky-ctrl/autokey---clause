@@ -155,7 +155,10 @@ public class VoiceService extends Service {
     // ---------------- nghe và hiểu ----------------
 
     private void listen() {
-        if (asking != null && SystemClock.uptimeMillis() - askedAt < READ_MS) return; // lỡ bấm dồn, chưa kịp đọc câu hỏi
+        if (asking != null && SystemClock.uptimeMillis() - askedAt < READ_MS) { // lỡ bấm dồn, chưa kịp đọc câu hỏi
+            Log.i(TAG, "bấm sớm quá, bỏ qua");
+            return;
+        }
         if (asking != null) { // đang hỏi lại mà bấm nút: đồng ý
             Phrases.Command yes = asking;
             asking = null;

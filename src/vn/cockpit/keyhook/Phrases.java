@@ -94,7 +94,7 @@ final class Phrases {
         glass(all, "kính sau phải", Vehicle.REAR_RIGHT, "kính sau phải", "kính sau bên phải", "kính phải phía sau");
         glass(all, "hết kính", Vehicle.WINDOWS, "hết kính", "tất cả kính", "tất cả cửa kính", "hết cửa kính", "bốn kính", "cả bốn kính", "cả bốn cửa kính", "hết cửa sổ", "toàn bộ kính", "toàn bộ cửa kính", "toàn bộ cửa sổ");
         all.add(new Command(Vehicle.power(true), "Bật điều hòa", "bật điều hòa", "mở điều hòa", "bật máy lạnh", "mở máy lạnh",
-                "chạy máy lạnh", "máy lạnh chạy", "chạy điều hòa", "điều hòa chạy", "cho máy lạnh chạy", "cái máy lạnh chạy"));
+                "cho máy lạnh chạy", "cái máy lạnh chạy"));
         all.add(new Command(Vehicle.power(false), "Tắt điều hòa", "tắt điều hòa", "các điều hòa", "cắt điều hòa", "tắt máy lạnh",
                 "các máy lạnh", "cắt máy lạnh", "tắt quạt", "phát điều hòa", "phát máy lạnh", "xét điều hòa", "sách điều hòa"));
         all.add(new Command(Vehicle.warmer(1), "Tăng 1 độ", "tăng nhiệt độ", "tăng một độ", "nóng lên", "ấm lên", "lạnh quá", "lạnh", "rét", "rét quá", "bớt lạnh", "đỡ lạnh"));
@@ -128,7 +128,7 @@ final class Phrases {
         for (String name : names) {
             for (String verb : new String[]{"mở ", "hạ "}) open.say(verb + name);
             for (String verb : new String[]{"đóng ", "kéo "}) close.say(verb + name);
-            close.say("kéo " + name + " lên").say("lên " + name).say("quay " + name + " lên");
+            close.say("kéo " + name + " lên").say("quay " + name + " lên");
             open.say("quay " + name + " xuống").say("kéo " + name + " xuống").say("kéo " + name + " ra");
         }
         all.add(open);
@@ -209,7 +209,7 @@ final class Phrases {
         if (p.contains("facebook.katana")) add(names, "facebook", "phây búc", "phây");
         if (p.contains("netflix")) add(names, "netflix", "nét phờ lích", "nét phích");
         if (p.contains("carplay") || l.contains("carplay")) add(names, "carplay", "ca lây", "car play");
-        if (p.contains("anthropic.claude")) add(names, "claude", "cloud", "cờ lốt", "clốt", "cờ lau");
+        if (p.contains("anthropic.claude")) add(names, "claude", "cloud", "cờ lốt", "clốt", "cờ lau", "lo");
         if (p.contains("settings") && l.contains("cai dat")) add(names, "cài đặt");
         return names;
     }
@@ -234,6 +234,8 @@ final class Phrases {
     static Command match(String heard, List<Command> commands) {
         String[] said = words(heard);
         if (said.length == 0) return null;
+        // Câu này ngắn quá, so gần giống thì "lên em" cũng dính: phải đúng từng chữ.
+        if (UP_GLASS.matcher(String.join(" ", said)).matches()) said = words("đóng kính");
         Command number = numbered(said);
         String plain = String.join(" ", said);
         // "Bật máy lạnh hai mươi bốn độ" là hai việc: chỉ để độ thì máy lạnh đang tắt vẫn tắt.
@@ -243,7 +245,8 @@ final class Phrases {
         if (BROKEN.matcher(plain).find()) return null;
         if (TO_CLAUDE.matcher(plain).find()) for (Command c : commands) if (c.action.contains("anthropic.claude")) return c;
         if (OTHER_PARTS.matcher(plain).find()) return null;
-        Command several = several(plain, commands);
+        Command several = several(THEN.split(plain), commands);
+        if (several == null && VERB.matcher(said[0]).matches()) several = several(NEXT_VERB.split(plain), commands);
         if (several != null) return several;
         String first = THEN.split(plain)[0];
         // Hai việc mà chỉ nghe ra một: thà hỏi lại còn hơn làm nửa vời. "Mưa rồi, đóng cửa sổ" thì chỉ có một việc.
@@ -263,18 +266,20 @@ final class Phrases {
 
     private static final Pattern AC_ON = Pattern.compile("^(?:\\w+ ){0,2}(?:bat|mo) (?:cai )?(?:dieu hoa|may lanh)\\b"),
             BROKEN = Pattern.compile("\\b(?:hu|hong|ket|rach) (?:roi|mat|qua)\\b|\\bkeu .*\\bkia$"),
-            TO_CLAUDE = Pattern.compile("^(?:hoi|keu|goi|nho|noi (?:chuyen )?voi|tam su voi) (?:claude|cloud|class|clot|clo|co lot|co lau|co lop)\\b");
+            TO_CLAUDE = Pattern.compile("^(?:hoi|keu|goi|nho|noi (?:chuyen )?voi|tam su voi) (?:claude|cloud|class|clot|clo|co lot|co lau|co lop)\\b|\\b(?:noi chuyen|tam su) voi lo$");
+    private static final Pattern UP_GLASS = Pattern.compile("len (?:cua )?kinh(?: (?:di|lai|len|nha|nhe))?");
     private static final Pattern VERB = Pattern.compile("bat|tat|mo|dong|ha|keo|giam|tang|he|lay|de|chinh");
     private static final int MOST_REASON = 4;
 
     /** Những thứ của xe mà app không điều khiển: nghe ra mấy chữ này thì đừng đoán sang việc khác. */
     private static final Pattern OTHER_PARTS = Pattern.compile("\\b(?:den|xi nhan|gat nuoc|gat mua|coi xe|cop|may xe|cua xe|cua sau|dong co|lam gi|tai sao|the nao)\\b");
     private static final Pattern THEN = Pattern.compile(" (?:roi|va|xong|sau do|dong thoi)(?: (?:roi|thi))? ");
+    /** Nói liền một mạch: "đóng hết kính bật điều hòa rồi để hai mươi bốn độ". */
+    private static final Pattern NEXT_VERB = Pattern.compile(" (?:(?:roi|va|xong) )?(?=(?:bat|tat|mo|dong|de|ha) )");
     private static final int MOST = 3;
 
     /** "Đóng cửa sổ rồi bật điều hòa". Chỉ cho việc của xe, và phải hiểu hết từng việc mới làm. */
-    private static Command several(String plain, List<Command> commands) {
-        String[] parts = THEN.split(plain);
+    private static Command several(String[] parts, List<Command> commands) {
         if (parts.length < 2 || parts.length > MOST) return null;
         List<String> actions = new ArrayList<>(), titles = new ArrayList<>();
         for (String part : parts) {
@@ -302,6 +307,7 @@ final class Phrases {
     /** Câu cấm, câu hỏi, và những thứ của xe mà app không đụng tới. "Đừng mở" mà nghe thành "mở" thì nguy hiểm. */
     private static final Pattern NOT_ORDER = Pattern.compile("^(?:vua|vua moi|dung|khong|khoan|chua|ai|sao|dau|co nen|dang|ngoai troi|hom qua|hom kia|hoi nay|luc nay) "
             + "|\\b(?:toc do|tang toc|giam ga|dap ga|phanh|thang|cop|cua xe|cua nha|mat kinh|deo kinh|khong|chua|vay|hu roi|hong roi)\\b");
+    private static final Pattern GLASS_VERB = Pattern.compile("\\b(?:mo|dong|ha|he|keo|quay|len|xuong|nang|ngua|nghieng|cup|khep)\\b");
     private static final String[] GLASS_WORDS = {"kinh", "so", "noc", "tran", "rem", "xem", "man", "troi"};
 
     private static boolean forVehicle(String plain, String action) {
@@ -309,6 +315,7 @@ final class Phrases {
         // "Tăng ... xuống", "giảm ... lên" là nghe nhầm một đầu, không biết đầu nào.
         if (Vehicle.raises(action) && plain.contains(" xuong") || Vehicle.lowers(action) && plain.contains(" len")) return false;
         if (!Vehicle.movesGlass(action)) return true;
+        if (!GLASS_VERB.matcher(plain).find() && !(action.equals(Vehicle.tilt()) && plain.matches("(?:het|the) .*"))) return false; // "nó kính bên phụ lại": đóng hay mở? Không đoán
         // "Mở cửa ra", "đóng cửa lại" là cửa nào cũng được: phải nghe ra kính, cửa sổ, nóc hay rèm.
         for (String word : plain.split(" ")) for (String glass : GLASS_WORDS) if (apart(word, glass) <= (glass.equals("noc") ? 0.1 : 0.42)) return true;
         return false;

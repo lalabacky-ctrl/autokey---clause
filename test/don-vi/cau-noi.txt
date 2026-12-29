@@ -447,3 +447,8 @@ khong|cài số đi
 claude|hỏi claude thời tiết hôm nay
 khong|đừng bật máy lạnh hai mươi bốn độ
 t24|máy lạnh hai mươi bốn độ
+khong|dương quỳnh
+khong|lên em
+k1360:0+bat+t24|đóng hết kính bật điều hòa rồi để hai mươi bốn độ
+khong|đừng đóng kính bật điều hòa
+khong|mãi dân chạy đi
