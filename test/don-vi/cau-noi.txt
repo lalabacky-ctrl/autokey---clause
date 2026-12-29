@@ -452,3 +452,76 @@ khong|lên em
 k1360:0+bat+t24|đóng hết kính bật điều hòa rồi để hai mươi bốn độ
 khong|đừng đóng kính bật điều hòa
 khong|mãi dân chạy đi
+bat|bật máy lạnh lên nha
+bat|mở máy lạnh đi nóng quá
+tat|tắt máy lạnh đi lạnh quá
+t-|nóng rồi nha
+t-|hạ xuống một độ
+t+|lạnh rồi tăng lên một độ đi
+t21|hai mươi mốt độ
+t27|lên hai mươi bảy độ
+g+|gió yếu quá
+g+|mạnh gió lên
+g-|gió nhẹ thôi
+g5|gió mức năm đi
+trong|lấy gió trong đi bụi quá
+ngoai|lấy gió ngoài cho thoáng
+k16:100|hạ kính bên tài
+k16:100|hạ cửa sổ xuống
+k16:0|nâng kính lên
+k16:0|đóng kính bên tài lại
+k64:100|mở cửa sổ bên phụ
+k64:0|đóng cửa sổ bên phụ
+k256:0|đóng kính sau bên trái
+k1024:0|đóng cửa sổ sau bên phải
+k1360:0|đóng tất cả cửa sổ
+k1360:100|mở hết bốn cửa sổ
+k65536:100|mở cửa sổ trời cho mát
+k65536:0|đóng cửa sổ trời lại giùm
+k65536:20|mở cửa sổ trời hai mươi phần trăm
+k16:50|hạ kính xuống một nửa
+k131072:100|mở rèm trần xe
+ghem0|tắt ghế mát đi
+ghes1|sưởi ghế lên
+ghesp1|bật sưởi ghế phụ
+tat+k16:100|tắt máy lạnh rồi hạ kính xuống
+k65536:0+bat|đóng cửa sổ trời bật máy lạnh
+map|chỉ đường đi
+claude|claude ơi
+claude|nói chuyện với claude một chút
+cam1|xem camera
+cam0|tắt cam đi
+bai+|bài kế đi
+bai+|sang bài khác
+bai-|trở lại bài trước
+phat|phát tiếp đi
+to|cho to lên
+nho|bớt tiếng lại
+nha|về trang chủ
+truoc|quay lại app hồi nãy
+khong|đi đâu đó
+khong|đóng tiền điện chưa
+khong|hạ sốt chưa con
+khong|kéo áo xuống
+khong|để đó đi
+khong|tăng lương chưa
+khong|nay mưa to ghê
+khong|gió lớn quá coi chừng
+khong|kính râm đâu rồi
+khong|tới ngã tư quẹo trái
+khong|bên phụ ngồi ai vậy
+khong|ghế sau có rác
+khong|mở cửa sau đi
+khong|đóng cửa xe lại
+khong|coi chừng xe máy
+khong|bật nhạc chuông
+khong|tắt điện thoại đi
+khong|gọi cho mẹ đi
+khong|nhắn tin cho vợ
+khong|mấy giờ rồi
+khong|bao nhiêu độ vậy
+khong|xe này mở cửa sổ trời sao
+khong|đóng kính hết chưa
+khong|khoan mở cửa sổ
+khong|đừng bật máy lạnh
+khong|không mở kính
