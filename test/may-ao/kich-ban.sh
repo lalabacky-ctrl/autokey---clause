@@ -40,6 +40,10 @@ nhat_ky() { # tên, kết quả gần nhất trong nhật ký phải có chữ n
   if [[ $dong == *"$2"* ]]; then echo "ĐẠT   $1"; else echo "HỎNG  $1 | nhật ký: $dong"; hong=$((hong + 1)); fi
 }
 
+nhat_ky_co() { # tên, nhật ký phải có dòng này
+  if $ADB shell settings get global autokey_nhat_ky | grep -qF "$2"; then echo "ĐẠT   $1"; else echo "HỎNG  $1"; hong=$((hong + 1)); fi
+}
+
 doi_icon() { # bật icon này, tắt icon kia
   $ADB shell "pm enable $ICON$1; pm disable $ICON$2" >/dev/null
 }
@@ -159,7 +163,25 @@ thu "Nút trò chuyện chỉ gán 2 lần, giữ lâu: như xe" $NOI 1 1500 120
 gan voice 2 -; gan voice giu $APP_CLOCK
 thu "Nút trò chuyện chỉ gán giữ, bấm ngắn: vẫn gọi trợ lý xe" $NOI 1 80 120 $SET "$TRO_LY" "handleLongPress"
 thu "Nút trò chuyện giữ: mở Đồng hồ" $NOI 1 1000 120 $CLOCK "Nút trò chuyện giữ → app:$CLOCK" "$TRO_LY"
-gan voice giu -; gan voice 1 $APP_CALC
+gan voice giu -
+if $ADB shell pm path com.anthropic.claude | grep -q package:; then # app nói chuyện giả của app-noi/build.sh
+  NOI_GIA=com.anthropic.claude; CHO_CU=$CHO; CHO=9
+  gan voice 1 "app:$NOI_GIA/test.noi.Main"
+  $ADB shell "settings delete global test_noi; settings delete global autokey_claude_noi_luon; am force-stop $NOI_GIA" >/dev/null
+  thu "Nút trò chuyện mở Claude: tự chạm đúng nút nói chuyện, một lần" $NOI 1 80 120 $NOI_GIA "bat noi chuyen" "cham nham|tat noi chuyen|không chạm được"
+  nhat_ky_co "   nhật ký ghi đã chạm nút nào" "Claude: đã chạm nút “Voice mode”"
+  thu "Claude đang nói chuyện dở, mở lại: để yên, không chạm gì" $NOI 1 80 120 $NOI_GIA "đang nói chuyện sẵn" "AppNoi"
+  $ADB shell "settings put global test_noi cham; am force-stop $NOI_GIA"
+  CHEN="sleep 4; input keyevent HOME;"
+  thu "Mở Claude rồi bỏ đi chỗ khác ngay: không chạm gì" $NOI 1 80 120 $NHA "bấm 1 lần → app:$NOI_GIA" "AppNoi"
+  CHEN=; $ADB shell "settings delete global test_noi >/dev/null; settings put global autokey_claude_noi_luon 0; am force-stop $NOI_GIA"
+  thu "Tắt nói chuyện luôn: chỉ mở Claude" $NOI 1 80 120 $NOI_GIA "bấm 1 lần → app:$NOI_GIA" "AppNoi|Claude: "
+  $ADB shell "settings delete global autokey_claude_noi_luon; settings put global test_noi thieu; am force-stop $NOI_GIA" >/dev/null
+  CHO=26
+  thu "Claude không có nút nói chuyện: không chạm bừa, ghi tên các nút" $NOI 1 80 120 $NOI_GIA "không thấy nút nói chuyện. Các nút đang có: Attach . Voice dictation" "AppNoi"
+  $ADB shell "settings delete global test_noi; am force-stop $NOI_GIA" >/dev/null; CHO=$CHO_CU
+fi
+gan voice 1 $APP_CALC
 gan mode 1 $APP_CALC; gan mode 2 app_truoc; gan home giu cam360
 $ADB shell "cmd activity broadcast -a test.fakecar.KEY --ei prop $CAN_SO --ei clicks 1 >/dev/null"
 thu "Đang lùi mà camera 360 chưa hiện: nút vẫn mở app như xe" $MODE 1 80 120 $CALC "MODE bấm 1 lần → app:$CALC"

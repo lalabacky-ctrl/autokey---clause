@@ -60,6 +60,7 @@ final class Config {
     private static final String WINDOW = "autokey_thoi_gian_cho";
     private static final String START_APP = "autokey_khoi_dong";
     private static final String AUTO_UPDATE = "autokey_tu_cap_nhat";
+    private static final String TALK = "autokey_claude_noi_luon";
     private static final String LOG = "autokey_nhat_ky";
     private static final int LOG_LINES = 40;
     private static final String STARTED = "Bắt đầu chạy";
@@ -138,6 +139,15 @@ final class Config {
 
     static void setAutoUpdate(Context c, boolean on) {
         Settings.Global.putInt(c.getContentResolver(), AUTO_UPDATE, on ? 1 : 0);
+    }
+
+    /** Bấm nút mở Claude thì chạm giùm nút nói chuyện. Mặc định là có. */
+    static boolean talks(Context c) {
+        return Settings.Global.getInt(c.getContentResolver(), TALK, 1) != 0;
+    }
+
+    static void setTalks(Context c, boolean on) {
+        Settings.Global.putInt(c.getContentResolver(), TALK, on ? 1 : 0);
     }
 
     /** Bản AutoKey đang cài trên máy. */

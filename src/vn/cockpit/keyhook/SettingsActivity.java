@@ -593,6 +593,15 @@ public class SettingsActivity extends Activity {
                 Update.release == null ? GHOST : OK, new View.OnClickListener() {
             @Override public void onClick(View v) { openUpdate(dialog); }
         });
+        if (hasClaude()) {
+            final boolean on = Config.talks(this);
+            choice(list, "Mở Claude là nói chuyện luôn", on ? "Bật" : "Tắt", false, on ? OK : GHOST, new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    Config.setTalks(SettingsActivity.this, !on);
+                    showSettings(dialog);
+                }
+            });
+        }
         choice(list, "Nhật ký", "›", false, GHOST, new View.OnClickListener() {
             @Override public void onClick(View v) { showLog(dialog); }
         });
@@ -606,6 +615,15 @@ public class SettingsActivity extends Activity {
             @Override public void onClick(View v) { showAbout(dialog); }
         });
         show(dialog, "Cài đặt", scrolling(list), 560, null);
+    }
+
+    private boolean hasClaude() {
+        try {
+            getPackageManager().getApplicationInfo(Talk.CLAUDE, 0);
+            return true;
+        } catch (PackageManager.NameNotFoundException e) {
+            return false;
+        }
     }
 
     /** App của ai, hỏi han ở đâu. */

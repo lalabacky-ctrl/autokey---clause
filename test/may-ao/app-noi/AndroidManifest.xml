@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App giả mang tên gói của Claude, CHỈ để thử trên máy ảo. Không có gì của app thật, đừng cài lên xe. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.anthropic.claude">
+    <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="28"/>
+    <application android:label="App nói giả">
+        <activity android:name="test.noi.Main" android:exported="true" android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

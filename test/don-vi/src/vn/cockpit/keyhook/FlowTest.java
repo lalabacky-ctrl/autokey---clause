@@ -99,6 +99,38 @@ public class FlowTest {
         assertTrue(Calls.LOG.isEmpty());
     }
 
+    @Test public void onlyTheTalkButtonOfClaudeIsRecognised() {
+        for (String yes : new String[]{"Voice mode", "Start voice mode", "Use voice mode", "Voice", "Talk to Claude", "Start voice chat",
+                "Chế độ giọng nói", "Bắt đầu chế độ thoại", "Nói chuyện với Claude", "Trò chuyện bằng giọng nói"})
+            assertTrue(yes, Talk.startsTalking(yes) && !Talk.endsTalking(yes));
+        for (String no : new String[]{"", "Send message", "Microphone", "Dictate", "Voice dictation", "Voice input", "Record voice note",
+                "Voice settings", "Choose a voice", "Invoice", "Attach", "Đọc chính tả bằng giọng nói", "Nhập bằng giọng nói", "Cài đặt giọng nói",
+                "Gửi", "End voice mode", "Exit voice mode", "Kết thúc chế độ giọng nói",
+                "voice " + new String(new char[60]).replace('\0', 'x')})
+            assertFalse(no, Talk.startsTalking(no));
+        for (String end : new String[]{"End voice mode", "Exit voice mode", "Stop voice", "Kết thúc chế độ giọng nói"})
+            assertTrue(end, Talk.endsTalking(end));
+        assertFalse(Talk.endsTalking("Stop recording"));
+        assertFalse(Talk.endsTalking("Close"));
+    }
+
+    @Test public void onlyOpeningClaudeStartsTalking() throws Exception {
+        java.lang.reflect.Field f = Talk.class.getDeclaredField("turn");
+        f.setAccessible(true);
+        install("com.anthropic.claude/com.anthropic.claude.Main");
+        set("voice", 1, "app:com.anthropic.claude/com.anthropic.claude.Main"); set("mode", 1, MAPS);
+        int before = f.getInt(null);
+        click("mode"); idle(4000);
+        assertEquals("app khác: chỉ hủy lượt cũ", before + 1, f.getInt(null));
+        click("voice"); idle(4000);
+        assertEquals("Claude: hủy rồi mở lượt mới", before + 3, f.getInt(null));
+        Config.setTalks(app, false);
+        set("home", 1, "app:com.anthropic.claude/com.anthropic.claude.Main");
+        click("home"); idle(4000);
+        assertEquals("đã tắt trong Cài đặt", before + 4, f.getInt(null));
+        Config.setTalks(app, true);
+    }
+
     @Test public void voiceKeyIsLeftToTheCarUntilAssigned() {
         click("voice"); idle(2000);
         assertEquals(Arrays.asList(false, false), claims);

@@ -301,6 +301,7 @@ public final class KeyHook {
         String line = Config.keyName(key)
                 + (slot == Config.HOLD ? " giữ" : longHold ? " giữ lâu" : " bấm " + slot + " lần");
         try {
+            Talk.cancel(); // lần bấm này có thể là bỏ đi chỗ khác
             String action = Config.get(app, key, slot);
             if (action.startsWith(Config.APP_PREFIX) || Config.LAST_APP.equals(action)) {
                 switchApp(app, key, line, action);
@@ -373,8 +374,10 @@ public final class KeyHook {
             say(app, "Chưa có app nào để về");
         } else if (back == null) {
             note(app, line, action);
-            if (open(app, action, user)) uncover();
-            else say(app, "App gán cho " + Config.keyName(key) + " đã gỡ. Mở AutoKey chọn app khác.");
+            if (open(app, action, user)) {
+                uncover();
+                if (Talk.CLAUDE.equals(Config.appOf(action)) && Config.talks(app)) Talk.start(app);
+            } else say(app, "App gán cho " + Config.keyName(key) + " đã gỡ. Mở AutoKey chọn app khác.");
         } else if (back.home) {
             note(app, line, Config.GO_HOME);
             replayDefault(app, Config.HOME);

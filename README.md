@@ -53,8 +53,16 @@ Chạm ô **Nút trò chuyện** dưới hình vô lăng để gán, ví dụ b�
 - Chưa gán ô nào thì bấm vẫn gọi trợ lý của xe, giữ lâu vẫn gọi trợ lý của CarPlay / Android Auto như cũ.
 - Muốn giữ lại trợ lý xe thì để trống ô **Bấm 1 lần** rồi gán app cho ô khác, hoặc gán ô **Giữ** là **Gọi trợ lý xe**.
 - Đang gọi điện thì nút này để xe xử lý, không mở app.
-- AutoKey chỉ mở app. Nói chuyện với app đó thì chạm nút micro của nó.
 - **Chưa thử trên xe thật.** Máy ảo chỉ biết xe có nhận lệnh gọi trợ lý, không có trợ lý để nghe trả lời.
+
+### Nói chuyện luôn với Claude
+
+Từ bản `2026122903`, bấm nút mở app Claude thì AutoKey chạm giùm nút nói chuyện (sóng âm) của nó, vào là nói được ngay.
+Tắt ở **Cài đặt** → **Mở Claude là nói chuyện luôn** (dòng này chỉ hiện khi máy có app Claude).
+
+- Tìm theo tên nút, không chắc là nút nào thì không chạm. Chỉ đọc cửa sổ của Claude, không đọc nội dung trò chuyện.
+- Không ăn thì xem **Nhật ký**, dòng `Claude: …`. Dòng đó ghi tên các nút nó thấy, chụp gửi để sửa cho khớp.
+- **Chưa thử với app Claude thật**, mới thử với một app giả có hàng nút tương tự. Claude đổi giao diện thì có thể phải sửa lại.
 
 ## Về app trước
 
@@ -190,7 +198,7 @@ Giả lập phải dùng khóa platform của AOSP thì mới cài được. M�
 đẩy mã lên.
 
 Chấm tự động trên máy ảo: cài thêm hai app nhạc giả, một cái đóng vai YouTube (có hai icon để thử đổi icon), một cái đóng vai
-app theo xe, rồi chạy kịch bản. `kich-ban.sh` thử MODE / GELLY / trò chuyện, cả lúc đang lùi xe. `kich-ban-nhac.sh` thử nút nhạc.
+app theo xe, thêm một app nói chuyện giả đóng vai Claude, rồi chạy kịch bản. `kich-ban.sh` thử MODE / GELLY / trò chuyện, cả lúc đang lùi xe. `kich-ban-nhac.sh` thử nút nhạc.
 `kich-ban-man-hinh.sh` chạm từng ô, từng mục trên màn hình AutoKey như người dùng. `kich-ban-may-len.sh` khởi động lại máy ảo
 để thử ô "Lúc máy lên":
 
@@ -200,6 +208,8 @@ adb shell am startservice -n com.flyme.auto.keyserver/.service.AutoKeyService
 bash test/may-ao/app-nhac/build.sh app-nhac-gia keys/platform.p12
 adb install -r app-nhac-gia/test.youtube.apk
 adb install -r app-nhac-gia/com.flyme.auto.testmusic.apk
+bash test/may-ao/app-noi/build.sh app-noi-gia.apk keys/platform.p12
+adb install -r app-noi-gia.apk
 bash test/may-ao/kich-ban.sh
 bash test/may-ao/kich-ban-nhac.sh
 bash test/may-ao/kich-ban-man-hinh.sh
