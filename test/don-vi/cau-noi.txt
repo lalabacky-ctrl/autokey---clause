@@ -356,3 +356,94 @@ khong|vừa mới đóng kính mà
 khong|con đừng có nghịch cửa sổ
 g3|trình quạt mức ba
 g3|gió mốc ba
+claude|hỏi claude đi
+claude|hỏi claude chút việc
+claude|cho gặp claude
+claude|kêu claude ra nói chuyện
+claude|mở claude lên
+claude|vào claude
+claude|tao muốn nói chuyện với claude
+claude|buồn quá nói chuyện đi
+claude|nói chuyện với tao đi
+claude|tâm sự chút đi
+bat|bật máy lạnh giùm tao
+bat|mày bật điều hòa lên đi
+tat|mày tắt máy lạnh đi
+tat|tắt máy lạnh giùm cái
+t-|nóng muốn chết
+t-|nóng quá trời
+t-|nực quá
+t+|lạnh teo luôn
+t+|lạnh muốn chết
+t+|rét quá
+t22|cho tao hai mươi hai độ
+t26|nhiệt độ hai mươi sáu
+t20|hai chục độ
+g+|gió to lên
+g-|gió bé lại
+g-|gió mạnh quá
+g1|gió mức một
+g7|gió mức bảy
+k16:100|mày mở cửa sổ ra
+k16:0|đóng cửa sổ vô
+k1360:0|đóng hết cửa sổ lại giùm tao
+k1360:0|trời mưa rồi đóng hết kính lại
+k65536:100|mở nóc ra coi
+k65536:0|mưa rồi đóng cửa sổ trời lại
+k65536:0|nắng quá đóng cửa sổ trời đi
+k131072:0|nắng quá đóng rèm lại
+k16:0|bụi quá đóng kính lại
+k16:0|ồn quá kéo kính lên
+ghem1|nóng lưng quá bật ghế mát đi
+bat+t24|bật máy lạnh hai mươi bốn độ
+bat+t24|bật điều hòa rồi để hai mươi bốn độ
+yt|mở youtube cho con coi
+yt|mở youtube giùm tao
+map|mở bản đồ lên coi
+bai+|đổi bài đi
+dung|tắt nhạc đi ồn quá
+dung|tắt nhạc giùm cái
+phat|mở nhạc đi
+phat|mở nhạc nghe cho đỡ buồn
+to|mở to lên
+nho|vặn nhỏ lại
+nho|nhỏ tiếng lại
+cam1|bật camera lên coi
+cam0|tắt camera giùm
+nha|về màn hình chính đi
+khong|buồn quá
+khong|chán ghê
+khong|trời hôm nay nóng nhỉ
+khong|hôm qua lạnh muốn chết
+khong|nhà bên kia mở nhạc ồn quá
+khong|đói bụng quá
+khong|mua cái cửa sổ mới cho nhà
+khong|bài này hay ghê
+khong|bài tập về nhà làm chưa
+khong|con gái đóng cửa phòng rồi
+khong|mẹ kêu mở cửa kìa
+khong|đang đi đường gọi lại sau nha
+khong|tới nơi rồi mở cốp giùm
+khong|mai rửa xe đi
+khong|hết xăng rồi
+khong|ai tắt điều hòa vậy
+khong|sao điều hòa không mát
+khong|điều hòa hư rồi
+khong|kính dơ quá
+khong|cửa sổ trời đẹp ghê
+khong|cửa sổ trời bị kẹt rồi
+khong|cái rèm này bị rách
+khong|mở cửa sổ ra là bụi bay vô
+khong|nói chuyện với vợ chưa
+khong|im đi
+khong|thôi khỏi
+khong|hai mươi bốn tuổi
+khong|đường này chạy sáu mươi
+khong|qua cầu rồi rẽ trái
+khong|bật đèn pha lên
+khong|kéo phanh tay lên
+khong|chuyển sang số lùi
+khong|cài số đi
+claude|hỏi claude thời tiết hôm nay
+khong|đừng bật máy lạnh hai mươi bốn độ
+t24|máy lạnh hai mươi bốn độ

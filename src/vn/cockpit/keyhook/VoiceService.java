@@ -392,6 +392,7 @@ public class VoiceService extends Service {
     }
 
     private void finish(String title, String more) {
+        Log.i(TAG, "giọng nói báo: " + title + (more.isEmpty() ? "" : ". " + more));
         show(title, more);
         main.postDelayed(hide, SHOW_MS);
     }
