@@ -1,6 +1,6 @@
 {
-  "versionCode": 2026122503,
+  "versionCode": 2026122902,
   "size": 5668104,
-  "sha256": "4483c05e27a47788bee871567a779816a66486f292f3c085bed05743914ee0f7",
-  "news": "Đang xem camera 360 mà bấm mở app hay về màn hình chính thì camera tự tắt, không còn che app."
+  "sha256": "ae274776036fbec13f621de7d24a55b00869df06cef25603a7f7a14e6088a67c",
+  "news": "Gán được thêm nút trò chuyện trên vô lăng: chạm ô mới ngay dưới hình vô lăng để chọn app."
 }
