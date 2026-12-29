@@ -48,7 +48,7 @@ xe_loi() {
   xet "Xe không có mục đó: báo rõ, không gửi gì" "báo: Xe này không bật tắt được điều hòa" "gửi xe"
   $ADB shell "settings put global test_xe im; logcat -c"; noi 24-do; cho "Xe: |báo: "; sleep 1
   xet "Xe nhận mà không làm: phải nói ra, không báo là xong" "báo: Xe chưa làm" "FATAL"
-  $ADB shell "settings put global test_xe treo; logcat -c"; noi bat-may-lanh; cho "$XE" 40; $ADB shell "sleep 1; cmd activity broadcast -a test.fakecar.KEY --ei prop 1090650624 --ei clicks 1 --ei hold 80 >/dev/null"; cho "nhan lenh 10|nhan: bai ke" 16
+  $ADB shell "settings put global test_xe treo; cmd activity force-stop test.youtube; cmd activity broadcast -a test.fakecar.NHAC --ei state 1 >/dev/null; sleep 1; logcat -c"; noi bat-may-lanh; cho "app ghi 0x15200510"; $ADB shell "sleep 1; cmd activity broadcast -a test.fakecar.KEY --ei prop 1090650624 --ei clicks 1 --ei hold 80 >/dev/null"; cho "nhan lenh 10|nhan: bai ke" 16
   xet "Xe 30 giây mới trả lời: nút vô lăng vẫn chạy ngay" "nhan lenh 10|nhan: bai ke" "ANR"
   sleep 60; $ADB shell "settings delete global test_xe; logcat -c" >/dev/null; noi nong-qua; cho "Xe: nhiệt độ"; sleep 1
   xet "Xe hết treo: ra lệnh lại được" "Xe: nhiệt độ" ""

@@ -13,9 +13,9 @@ class Sound implements Closeable {
     static final int RATE = 16_000;
     private static final int STEP = RATE / 20; // 50 ms
     /** Nghe lâu nhất chừng này, và chờ người ta mở miệng chừng này. */
-    private static final int MAX_MS = 7_000, WAIT_MS = 4_000;
-    /** Im chừng này là nói xong. */
-    private static final int QUIET_MS = 700;
+    private static final int MAX_MS = 8_000, WAIT_MS = 4_500;
+    /** Im chừng này là nói xong. Mới nghe vài tiếng thì chờ lâu hơn: người ta hay ngập ngừng, "mở... cửa sổ trời". */
+    private static final int QUIET_MS = 800, QUIET_EARLY_MS = 1_100, EARLY_MS = 1_200;
     /** Mấy nhịp đầu còn dính tiếng bíp. */
     private static final int SKIP_MS = 200;
     /** To gấp mấy lần tiếng ồn nền thì coi là đang nói, và ít nhất phải to chừng này. */
@@ -52,7 +52,7 @@ class Sound implements Closeable {
         short[] buffer = new short[STEP];
         int length = 0;
         double floor = 1;
-        long begun = SystemClock.elapsedRealtime(), lastVoice = 0;
+        long begun = SystemClock.elapsedRealtime(), firstVoice = 0, lastVoice = 0;
         int loud = 0;
         while (!stopped) {
             int n = read(buffer);
@@ -75,11 +75,14 @@ class Sound implements Closeable {
             floor = now < floor ? now : floor * 1.01;
             level.at((float) Math.min(1, now * 8));
             if (now > Math.max(MIN_LEVEL, floor * LOUDER)) {
-                if (++loud >= 2) lastVoice = ms;
+                if (++loud >= 2) {
+                    lastVoice = ms;
+                    if (firstVoice == 0) firstVoice = ms;
+                }
             } else {
                 loud = 0;
             }
-            if (lastVoice == 0 ? ms >= WAIT_MS : ms - lastVoice >= QUIET_MS || ms >= MAX_MS) break;
+            if (lastVoice == 0 ? ms >= WAIT_MS : ms - lastVoice >= (lastVoice - firstVoice < EARLY_MS ? QUIET_EARLY_MS : QUIET_MS) || ms >= MAX_MS) break;
         }
         float[] said = new float[length];
         System.arraycopy(all, 0, said, 0, length);
