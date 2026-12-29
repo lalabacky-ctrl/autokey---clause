@@ -95,7 +95,7 @@ oai() { # những chuyện oái oăm
   $ADB logcat -c; noi nong-qua; cho "Xe: |báo: "; sleep 1
   xet "Bật màn hình lại: ra lệnh được liền" "Xe: nhiệt độ" ""
   $ADB shell "mv $NHA/giong-noi $NHA/cat; kill \$(pidof $APP:autokey_noi); sleep 3; logcat -c"; noi bat-may-lanh; sleep 12
-  xet "Mất bộ nghe: báo rõ, nút không hỏng" "giọng nói báo: Chưa tải giọng nói" "gửi xe"
+  xet "Mất bộ nghe: báo rõ, nút không hỏng" "thẻ giọng nói: Chưa tải giọng nói" "gửi xe"
   $ADB shell "rm -rf $NHA/giong-noi; mv $NHA/cat $NHA/giong-noi; settings put global autokey_giong_noi xong; logcat -c"; noi bat-may-lanh; cho "$XE"; sleep 1
   xet "Có lại bộ nghe: chạy lại bình thường" "$XE" ""
   $ADB shell "settings delete global autokey_voice_1; logcat -c"; noi bat-may-lanh; sleep 5
