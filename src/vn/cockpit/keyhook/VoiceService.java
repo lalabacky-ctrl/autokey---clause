@@ -16,6 +16,7 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.Process;
+import android.os.SystemClock;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -43,6 +44,8 @@ public class VoiceService extends Service {
     private static final long SHOW_MS = 2_500;
     /** Chờ đồng ý chừng này. */
     private static final long ASK_MS = 6_000;
+    /** Sớm hơn chừng này thì chưa ai kịp đọc câu hỏi. */
+    private static final long READ_MS = 700;
     private static final int TEXT = 0xFFF2F4F8, MUTED = 0xFF8C96AB, ACCENT = 0xFFB18CFF;
 
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -54,6 +57,7 @@ public class VoiceService extends Service {
 
     /** Lệnh đang chờ người lái bấm nút đồng ý. */
     private Phrases.Command asking;
+    private long askedAt;
     private final Runnable forget = new Runnable() {
         @Override public void run() {
             main.removeCallbacks(this);
@@ -151,6 +155,7 @@ public class VoiceService extends Service {
     // ---------------- nghe và hiểu ----------------
 
     private void listen() {
+        if (asking != null && SystemClock.uptimeMillis() - askedAt < READ_MS) return; // lỡ bấm dồn, chưa kịp đọc câu hỏi
         if (asking != null) { // đang hỏi lại mà bấm nút: đồng ý
             Phrases.Command yes = asking;
             asking = null;
@@ -272,6 +277,7 @@ public class VoiceService extends Service {
             @Override public void run() {
                 sound = null;
                 asking = command;
+                askedAt = SystemClock.uptimeMillis();
                 Log.i(TAG, "hỏi lại: " + command.title);
                 show(command.title + "?", "Bấm nút lần nữa để làm. Không bấm là thôi.");
                 main.removeCallbacks(forget);

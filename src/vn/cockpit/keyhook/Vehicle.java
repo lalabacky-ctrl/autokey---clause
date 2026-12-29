@@ -136,7 +136,7 @@ final class Vehicle {
                     // Lệnh trước bị xe ngâm lâu. Người lái tưởng là không ăn rồi, để một lúc sau kính tự chạy thì nguy hiểm.
                     if (SystemClock.elapsedRealtime() - asked > STALE_MS) throw new Refused("Xe trả lời chậm quá, đã bỏ lệnh vừa rồi");
                     List<String> all = new ArrayList<>();
-                    for (String one : action.split("\\" + AND)) all.add(perform(c, one));
+                    for (String one : action.split("\\" + AND)) all.add(performSurely(c, one));
                     done = "Xe: " + String.join("; ", all);
                 } catch (Throwable t) {
                     manager = null; // lần sau nối lại
@@ -154,6 +154,19 @@ final class Vehicle {
     private static final class Refused extends Exception {
         Refused(String message) {
             super(message);
+        }
+    }
+
+    /** Dịch vụ xe mới chết rồi sống lại thì đường nối cũ hỏng: nối lại, làm lại một lần. */
+    private static String performSurely(Context c, String action) throws Exception {
+        try {
+            return perform(c, action);
+        } catch (InvocationTargetException e) {
+            String why = String.valueOf(e.getCause());
+            if (!why.contains("NotConnected") && !why.contains("DeadObject")) throw e;
+            Log.w("AutoKey", "đường nối vào xe đã đứt, nối lại", e);
+            manager = null;
+            return perform(c, action);
         }
     }
 

@@ -234,3 +234,123 @@ khong|còn hai mươi ki lô mét
 khong|ờ
 khong|ừ được rồi
 khong|a lô
+bat|bật giúp mình cái điều hòa
+bat|cho cái máy lạnh chạy đi
+bat|làm ơn bật máy lạnh lên giùm
+bat|ê bật điều hòa coi
+tat|thôi tắt máy lạnh đi
+tat|tắt hộ tôi cái điều hòa
+tat|tắt điều hòa cho tôi nhé
+t-|nóng thế nhỉ
+t-|nóng ghê
+t-|hạ nhiệt độ xuống giùm
+t-|giảm nhiệt độ đi
+t-|cho mát thêm tí nữa
+t+|lạnh ghê
+t+|lạnh thế
+t+|tăng nhiệt độ lên tí
+t+|cho đỡ lạnh đi
+t23|để máy lạnh hai mươi ba độ
+t23|chỉnh máy lạnh xuống hai mươi ba độ
+t24|hai tư độ
+t25|cho lên hai mươi lăm độ
+t25|để hai lăm độ thôi
+t19|mười chín độ đi
+t28|điều hòa hai mươi tám độ nhé
+g+|cho quạt mạnh lên
+g+|thổi mạnh lên
+g-|cho quạt nhỏ lại
+g-|bớt gió đi
+g4|gió mức bốn
+g3|chỉnh quạt mức ba
+trong|bật lấy gió trong
+ngoai|cho gió ngoài vào
+k16:100|hạ cửa kính xuống
+k16:100|mở cửa kính ra cho thoáng
+k16:100|quay kính xuống
+k16:100|mở hộ cái cửa sổ
+k16:0|đóng cửa kính lại
+k16:0|đóng hộ cái cửa sổ
+k16:0|lên kính
+k16:0|kéo cửa kính lên giùm
+k1360:0|đóng hết các cửa kính
+k1360:0|đóng cả bốn cửa kính lại
+k1360:0|kéo hết cửa kính lên
+k1360:100|hạ tất cả kính xuống
+k1360:100|mở hết cửa kính ra
+k64:100|mở kính ghế phụ
+k64:100|hạ kính bên ghế phụ
+k64:0|kéo kính ghế phụ lên
+k256:100|mở kính sau trái
+k1024:100|hạ kính sau phải
+k65536:100|mở cửa trời
+k65536:100|mở cửa nóc ra
+k65536:0|đóng cửa nóc lại
+k65536:0|đóng cửa trời
+k65536:50|mở cửa sổ trời nửa thôi
+k16:50|mở nửa kính thôi
+k16:15|mở kính một chút thôi
+he|mở hé cửa sổ trời
+k131072:100|kéo rèm ra
+k131072:0|đóng rèm che nắng lại
+ghem1|bật quạt ghế
+ghem1|bật ghế mát lên giùm
+ghes1|bật sưởi ghế lên
+ghemp1|bật ghế mát ghế phụ
+k1360:0+bat|đóng hết cửa sổ rồi bật máy lạnh lên
+bat+g3|bật điều hòa và để gió mức ba
+t22+g5|hai mươi hai độ và gió mức năm
+k16:0+t24|đóng kính lại rồi để hai mươi bốn độ
+cam1|mở camera quan sát
+cam1|cho xem camera ba trăm sáu mươi
+cam0|đóng camera lại
+bai+|chuyển bài khác đi
+bai+|bài kế tiếp
+bai+|qua bài
+bai-|về bài trước
+dung|dừng bài hát
+dung|tạm dừng
+dung|ngưng nhạc
+phat|tiếp tục phát nhạc
+phat|bật nhạc lên
+to|to nữa lên
+to|tăng âm lượng thêm
+nho|nhỏ lại chút
+nho|giảm âm lượng đi
+nha|ra màn hình chính
+truoc|quay lại ứng dụng trước
+claude|gọi claude đi
+claude|tâm sự với claude
+claude|nói chuyện chút đi
+claude|trò chuyện với tôi
+yt|vào youtube
+yt|bật youtube lên
+map|mở google map
+map|bật bản đồ
+zalo|vào zalo
+khong|mở nhạc làm gì
+khong|cửa sổ nhà mình đóng chưa
+khong|thời tiết hôm nay thế nào
+khong|lát ghé mua cà phê
+khong|có ai ở nhà không
+khong|ngủ đi con
+khong|mở cửa cho mẹ
+khong|đóng cửa phòng lại
+khong|kính áp tròng của em đâu
+khong|đèn đỏ kìa
+khong|dừng xe lại đi
+khong|quẹo phải đi anh
+khong|bật xi nhan phải
+khong|mở khóa cửa
+khong|thắt dây an toàn vào
+khong|chạy tám mươi thôi
+khong|tắt máy đi
+khong|gạt mưa đi
+khong|hai mươi phút nữa tới
+khong|cái ghế này êm ghê
+khong|đừng có mở kính
+khong|đừng hạ kính xuống
+khong|không cần bật điều hòa đâu
+khong|có nên mở cửa sổ trời không
+khong|vừa mới đóng kính mà
+khong|con đừng có nghịch cửa sổ

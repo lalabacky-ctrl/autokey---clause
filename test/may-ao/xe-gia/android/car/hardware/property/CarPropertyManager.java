@@ -82,7 +82,9 @@ public class CarPropertyManager {
     }
     public CarPropertyValue getProperty(Class c, int p, int a) { return getProperty(p, a); }
     public boolean isPropertyAvailable(int p, int a) { return false; }
-    /** Xe trở chứng, theo cài đặt test_xe: tuchoi (không cho), im (nhận mà không làm), khongco (không có mục đó), treo (30 giây mới trả lời). */
+    private static boolean cut;
+
+    /** Xe trở chứng, theo cài đặt test_xe: dut (đứt đường nối đang có), tuchoi (không cho), im (nhận mà không làm), khongco (không có mục đó), treo (30 giây mới trả lời). */
     private static String mood() {
         try {
             android.app.Application app = (android.app.Application) Class.forName("android.app.ActivityThread").getMethod("currentApplication").invoke(null);
@@ -103,6 +105,11 @@ public class CarPropertyManager {
         Log.i("FakeCar", "app ghi 0x" + Integer.toHexString(p) + " = " + v + (CAR.containsKey(p) ? " vùng " + a : ""));
         if (!CAR.containsKey(p)) return;
         String mood = mood();
+        if (!mood.equals("dut")) cut = false;
+        else if (!cut) { // hỏng đúng một lần, nối lại thì được
+            cut = true;
+            throw new IllegalStateException("CarNotConnectedException");
+        }
         if (mood.equals("tuchoi")) throw new SecurityException("khong co quyen");
         if (mood.equals("treo")) android.os.SystemClock.sleep(30_000);
         if (mood.equals("im")) return;

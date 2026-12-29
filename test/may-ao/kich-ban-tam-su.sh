@@ -53,6 +53,27 @@ xe_loi() {
   sleep 60; $ADB shell "settings delete global test_xe; logcat -c" >/dev/null; noi nong-qua; cho "Xe: nhiệt độ"; sleep 1
   xet "Xe hết treo: ra lệnh lại được" "Xe: nhiệt độ" ""
 }
-for p in ${@:3}; do $p; done; [ $# -lt 3 ] && { nhom2; xe_loi; }
-$ADB shell "rm -r $NHA/tieng; am force-stop $CL; for k in test_tieng test_noi test_xe autokey_voice_1; do settings delete global \$k; done" >/dev/null
+CAI="cmd activity start-activity -W -a android.settings.SETTINGS >/dev/null 2>&1; sleep 1"
+khac() {
+  $ADB shell "am force-stop $CL; cmd activity force-stop test.youtube; settings put global test_xe dut; $CAI; logcat -c"; noi 24-do; cho "Xe: |báo: "; sleep 1
+  xet "Dịch vụ xe vừa chết: tự nối lại rồi làm" "đường nối vào xe đã đứt@Xe: nhiệt độ 24" "báo: "
+  $ADB shell "settings delete global test_xe >/dev/null; logcat -c"; noi dung-mo; cho "Không rõ lệnh"; sleep 2
+  xet "“Đừng mở cửa sổ trời”: đứng yên" "Không rõ lệnh" "hỏi lại|gửi xe"
+  $ADB logcat -c; noi hai-viec; cho "hỏi lại: "; sleep 1; $ADB shell "$K >/dev/null"; cho "Xe: " 60; sleep 1
+  xet "Hai việc một câu, có cửa sổ trời: hỏi một lần rồi làm cả hai" "hỏi lại: Đóng cửa sổ trời, Bật điều hòa@gửi xe 0x13400bc0 vùng 65536 = 0@$XE@Xe: cửa sổ trời .*điều hòa bật" ""
+  $ADB logcat -c; noi mo-noc; cho "hỏi lại: Mở cửa sổ trời"; $ADB shell "sleep 8; settings put global test_tieng $NHA/tieng/im-lang.wav; $K >/dev/null; sleep 3; $K >/dev/null; sleep 3"
+  xet "Hết giờ hỏi rồi mới bấm: là nghe lệnh mới, không mở cửa sổ trời" "hỏi lại: Mở" "gửi xe"
+  $ADB shell "cmd activity start-service -n test.youtube/test.nhac.Player -a phat >/dev/null; sleep 2; logcat -c"; noi 24-do; cho "Xe: nhiệt độ"; sleep 2
+  xet "Đang nghe nhạc mà ra lệnh: làm được, nhạc không bị tắt hẳn" "Xe: nhiệt độ 24" "nhan: dung|FATAL"
+  $ADB emu gsm call 5550100 >/dev/null; sleep 3; $ADB emu gsm accept 5550100 >/dev/null; sleep 2; $ADB logcat -c; noi bat-may-lanh; sleep 6
+  xet "Đang gọi điện: nút trò chuyện để xe xử lý, không nghe lệnh" "để xe xử lý .đang gọi điện" "gửi xe|nghe: |nghe_lenh"; $ADB emu gsm cancel 5550100 >/dev/null; sleep 2
+  $ADB shell "logcat -c; for v in 1 2; do cmd activity broadcast -a test.fakecar.KEY --ei prop 289408001 --ei clicks 1 --ei hold 100 >/dev/null; done; sleep 1; $CAI; settings put global autokey_home_giu cam360; cmd activity broadcast -a test.fakecar.KEY --ei prop 1090719232 --ei clicks 1 --ei hold 1000 >/dev/null; sleep 3"; noi youtube; cho "Giọng nói: "; sleep 3
+  xet "Đang lùi nhìn camera 360, “mở YouTube”: không che màn hình" "camera 360 mo@báo: Đang lùi xe" "START u0 .*test.youtube" com.android.settings
+  $ADB logcat -c; noi 24-do; cho "Xe: |báo: "; sleep 1
+  xet "Đang lùi xe vẫn chỉnh điều hòa được" "Xe: nhiệt độ 24" ""
+  $ADB shell "for v in 1; do kill \$(pidof $APP); done; sleep 8; am startservice -n $APP/.service.AutoKeyService >/dev/null; sleep 5; logcat -c"; noi nong-qua; cho "Xe: |báo: "; sleep 1
+  xet "Phần phím vừa bị khởi động lại: ra lệnh được liền" "Xe: nhiệt độ" ""
+}
+for p in ${@:3}; do $p; done; [ $# -lt 3 ] && { nhom2; xe_loi; khac; }
+$ADB shell "rm -r $NHA/tieng; am force-stop $CL; for k in test_tieng test_noi test_xe autokey_voice_1 autokey_home_giu; do settings delete global \$k; done" >/dev/null
 [ $hong = 0 ] && echo "Tất cả đều đạt." || { echo "$hong tình huống hỏng."; exit 1; }

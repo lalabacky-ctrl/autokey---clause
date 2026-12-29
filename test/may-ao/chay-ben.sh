@@ -5,6 +5,8 @@ $ADB shell "setprop ctl.stop goldfish-logcat; mkdir -p $NHA/giong-noi $NHA/tieng
 $ADB shell "chown -R system:system $NHA/giong-noi $NHA/tieng; restorecon -R $NHA; settings put global autokey_giong_noi xong; settings put global autokey_voice_1 nghe_lenh
   settings put global autokey_home_2 app:com.android.settings/com.android.settings.Settings; settings put global autokey_mode_3 cam360; logcat -G 16M; logcat -c"
 bo_nho() { $ADB shell "dumpsys meminfo \$(pidof $APP)" 2>/dev/null | awk '/TOTAL/{print int($2/1024); exit}'; }
+# Vừa cài xong thì Android còn biên dịch, xong lại tắt mở app một lần: chờ qua đoạn đó.
+$ADB shell "for i in \$(seq 1 90); do [ -z \"\$(pidof dex2oat)\" ] && break; sleep 2; done; sleep 8"
 dau=$($ADB shell pidof $APP); truoc=$(bo_nho); echo "bắt đầu $(date +%T), tiến trình phím $dau, $truoc MB"
 tieng=($(ls "$3" | grep wav$)); nut=(1090719744 1090719232 1090651392 1090650624 1090651136 1090652160); lan=0; loi=0; het=$((SECONDS + $1 * 60))
 while [ $SECONDS -lt $het ]; do
