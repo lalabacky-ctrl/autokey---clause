@@ -95,7 +95,7 @@ mới hỏi Gemini, cần có mạng. Là lệnh thì xe làm. Là chuyện phi�
 - Gemini không lên mạng tra cứu, không biết xe đang ở đâu: hỏi thời tiết, giá xăng, kẹt xe thì nó nói không biết. Chuyện nó kể có thể sai.
 - Mỗi người tự lấy mã khóa của mình ở [aistudio.google.com/apikey](https://aistudio.google.com/apikey) rồi dán vào. Google yêu cầu từ 18 tuổi,
   và điều khoản của họ ghi API này cho người làm phần mềm, không phải cho người tiêu dùng. Gói miễn phí hiện cho 500 câu một ngày, 15 câu một phút;
-  hết thì câu quen vẫn chạy trên máy, tới chừng 3 giờ chiều là có lại.
+  hết hay lúc Google quá tải thì AutoKey tự hỏi một mẫu Gemini dự phòng, cũng miễn phí, có lượt riêng. Tới chừng 3 giờ chiều là có lượt mới.
 - Chỉ gửi **chữ** của câu đó, giờ hiện tại, tên, vai và văn phong bạn đặt, mấy câu ngay trước (tối đa 10 lượt, rảnh 5 phút là quên), không gửi tiếng nói, không gửi gì về xe.
   Dùng gói miễn phí thì người của Google có thể đọc câu đã gửi.
 - Gemini chỉ được chọn trong danh sách lệnh có sẵn, AutoKey soát lại, lạ là bỏ. Kính và cửa sổ trời vẫn phải bấm nút đồng ý.

@@ -36,8 +36,17 @@ noi khong-phai-lenh "Mở cốp"; cho "Không rõ"; sleep 1
 xet "Gemini bịa ra lệnh không có: bỏ" "Không rõ lệnh" "gửi xe|hỏi lại"
 noi khong-phai-lenh cham; cho "nghe: "; $ADB shell "sleep 1; $K >/dev/null; sleep 8"
 xet "Đang chờ Gemini mà bấm thôi: không làm gì" "thẻ giọng nói: Đã thôi" "gửi xe"
-noi khong-phai-lenh 429; cho "Không rõ"; sleep 1
-xet "Hết lượt miễn phí: báo rõ" "Không rõ lệnh. Gemini hết lượt" "gửi xe"
+moi() { $ADB shell "kill \$(pidof $APP:autokey_noi); sleep 2"; } # quên mẫu nào đang hết lượt
+noi khong-phai-lenh "503|Giảm 1 độ"; cho "Xe: |Không rõ"; sleep 1
+xet "Mẫu chính quá tải: hỏi mẫu dự phòng" "hỏi lại gemini-3.1@Gemini: .Giảm 1 độ@Xe: nhiệt độ" ""
+noi khong-phai-lenh "429|Giảm 1 độ"; cho "Xe: |Không rõ"; sleep 1
+xet "Mẫu chính hết lượt: hỏi mẫu dự phòng" "hỏi lại gemini-3.1@Gemini: .Giảm 1 độ@Xe: nhiệt độ" ""
+noi khong-phai-lenh "Giảm 1 độ"; cho "Xe: |Không rõ"; sleep 1
+xet "...câu sau hỏi thẳng mẫu dự phòng, khỏi chờ" "Gemini: .Giảm 1 độ@Xe: nhiệt độ" "hỏi lại gemini"
+moi; noi khong-phai-lenh 429; cho "Không rõ"; sleep 1
+xet "Cả hai mẫu hết lượt: báo rõ" "hỏi lại gemini-3.1@Không rõ lệnh. Gemini hết lượt" "gửi xe"
+noi khong-phai-lenh "Giảm 1 độ"; cho "Không rõ"; sleep 1
+xet "...câu sau báo liền, không hỏi nữa" "Không rõ lệnh. Gemini hết lượt" "Gemini: |gửi xe"; moi
 noi khong-phai-lenh 403; cho "Không rõ"; sleep 1
 xet "Mã khóa hỏng: báo rõ" "Mã khóa Gemini không dùng được" "gửi xe"
 [[ $($ADB shell settings get global autokey_gemini) == loi:* ]] && echo "ĐẠT   ...và Cài đặt ghi là bị lỗi" || { echo "HỎNG  ...Cài đặt không ghi lỗi"; hong=$((hong + 1)); }

@@ -19,6 +19,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
@@ -44,6 +45,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.view.WindowManager;
 import android.widget.AdapterView;
 import android.widget.BaseAdapter;
 import android.widget.FrameLayout;
@@ -1299,7 +1301,19 @@ public class SettingsActivity extends Activity {
     private void show(final Dialog dialog, String title, View content, int maxWidth, LinearLayout actions) {
         Window window = dialog.getWindow();
         if (!dialog.isShowing()) window.requestFeature(Window.FEATURE_NO_TITLE);
-        LinearLayout panel = column();
+        LinearLayout panel = new LinearLayout(this) {
+            private final Rect free = new Rect();
+
+            /** Bàn phím hiện lên thì Android cắt hộp ngay mép bàn phím. Co hộp vừa chỗ còn lại, kẻo nút Lưu nằm trong phần bị cắt. */
+            @Override protected void onMeasure(int width, int height) {
+                if (MeasureSpec.getMode(height) == MeasureSpec.EXACTLY) { // còn lúc tính cỡ thì cứ tính cho đủ, bàn phím cất là hộp nở ra
+                    getWindowVisibleDisplayFrame(free);
+                    if (free.height() > 0) height = MeasureSpec.makeMeasureSpec(Math.min(free.height(), MeasureSpec.getSize(height)), MeasureSpec.EXACTLY);
+                }
+                super.onMeasure(width, height);
+            }
+        };
+        panel.setOrientation(LinearLayout.VERTICAL);
         panel.setBackground(rounded(PANEL, 24, 0x24FFFFFF));
         panel.setPadding(px(20), px(20), px(20), px(16));
 
@@ -1325,6 +1339,7 @@ public class SettingsActivity extends Activity {
         panel.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(screen.getHeight() - px(40), View.MeasureSpec.AT_MOST));
         window.setLayout(width, panel.getMeasuredHeight());
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         window.setDimAmount(0.7f);
         dialog.show();

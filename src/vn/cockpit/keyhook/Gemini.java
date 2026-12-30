@@ -21,6 +21,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
@@ -36,12 +37,13 @@ import java.util.regex.Pattern;
 final class Gemini {
     private static final String TAG = "AutoKey";
     private static final String WHERE = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
-    private static final String MODEL = "gemini-3.5-flash-lite";
+    /** Mẫu chính và mẫu dự phòng, đều miễn phí, mỗi mẫu có lượt riêng: mẫu chính hết lượt hay quá tải thì hỏi mẫu kia. */
+    static final String[] MODELS = {"gemini-3.5-flash-lite", "gemini-3.1-flash-lite"};
     private static final int CONNECT_MS = 3_000, READ_MS = 6_000, CHAT_READ_MS = 12_000, MOST_BYTES = 64 * 1024, MOST_WORDS = 40, CHAT_WORDS = 120;
     /** Nhớ chừng này lượt gần nhất. */
     static final int MOST_TURNS = 10;
-    /** Hết lượt thì nghỉ chừng này, kẻo câu nào cũng phải chờ để rồi bị từ chối. */
-    private static final long REST_MS = 60_000, AGAIN_MS = 700;
+    /** Mẫu nào hết lượt của phút, hết lượt của ngày hay không còn nữa thì cho nghỉ chừng này, kẻo câu nào cũng phải chờ nó từ chối rồi mới hỏi mẫu kia. */
+    private static final long REST_MS = 60_000, LONG_REST_MS = 3_600_000, AGAIN_MS = 700;
 
     /** Gemini trả lời: hoặc là các lệnh, hoặc là lời để đọc lên. */
     static final class Answer {
@@ -83,22 +85,26 @@ final class Gemini {
         final boolean badKey;
         /** Máy chủ đang bận: hỏi lại liền có khi được. */
         final boolean busy;
+        /** Đừng hỏi mẫu này nữa cho tới lúc đó, 0 là hỏi lúc nào cũng được. */
+        final long until;
 
         Refused(String message, boolean badKey) {
-            this(message, badKey, false);
+            this(message, badKey, false, 0);
         }
 
-        Refused(String message, boolean badKey, boolean busy) {
+        Refused(String message, boolean badKey, boolean busy, long restMs) {
             super(message);
             this.badKey = badKey;
             this.busy = busy;
+            until = restMs == 0 ? 0 : System.currentTimeMillis() + restMs;
         }
     }
 
     private static volatile HttpURLConnection calling;
     /** Người lái đã bấm thôi: đừng hỏi lại nữa. */
     private static volatile boolean dropped;
-    private static long restUntil;
+    /** Lần từ chối gần nhất của từng mẫu. */
+    private static final Refused[] refused = new Refused[MODELS.length];
 
     private Gemini() {
     }
@@ -117,7 +123,7 @@ final class Gemini {
     }
 
     static void save(Context c, String key) throws IOException {
-        restUntil = 0;
+        Arrays.fill(refused, null);
         if (key == null) Files.deleteIfExists(file(c).toPath());
         else Files.write(file(c).toPath(), key.getBytes(StandardCharsets.US_ASCII));
     }
@@ -142,16 +148,26 @@ final class Gemini {
     /** @param before các lượt trò chuyện trước đó, null là chỉ hiểu lệnh, không trò chuyện */
     static Answer ask(Context c, String heard, List<Turn> before) throws Refused, IOException, JSONException {
         dropped = false;
+        int model = resting(0) ? 1 : 0;
+        if (resting(model)) throw refused[refused[0].until < refused[1].until ? 0 : 1]; // cả hai cùng nghỉ: báo cái nào có lại trước
         for (int left = before == null ? 1 : 2; ; left--) {
             try {
-                Answer answer = askOnce(c, heard, before);
+                Answer answer = askOnce(c, model, heard, before);
                 if (left == 0 || dropped || !unmarked(answer.words)) return answer;
                 Log.w(TAG, "Gemini viết không dấu, hỏi lại");
             } catch (Refused e) {
-                if (e.busy && left > 0) SystemClock.sleep(AGAIN_MS); // gói miễn phí hay bị quá tải chốc lát
-                if (!e.busy || left == 0 || dropped) throw e;
+                refused[model] = e;
+                boolean other = !resting(1 - model);
+                if (left == 0 || dropped || !e.busy && (e.until == 0 || !other)) throw e;
+                if (other) model = 1 - model;
+                else SystemClock.sleep(AGAIN_MS); // gói miễn phí hay bị quá tải chốc lát
+                Log.w(TAG, "Gemini từ chối, hỏi lại " + MODELS[model]);
             }
         }
+    }
+
+    private static boolean resting(int model) {
+        return refused[model] != null && System.currentTimeMillis() < refused[model].until;
     }
 
     /** Lâu lâu nó viết tiếng Việt không dấu, đọc lên không ai hiểu. */
@@ -159,11 +175,10 @@ final class Gemini {
         return words.split(" ").length > 2 && StandardCharsets.US_ASCII.newEncoder().canEncode(words);
     }
 
-    private static Answer askOnce(Context c, String heard, List<Turn> before) throws Refused, IOException, JSONException {
-        if (System.currentTimeMillis() < restUntil) throw new Refused("Gemini đang hết lượt, chờ chút", false);
+    private static Answer askOnce(Context c, int model, String heard, List<Turn> before) throws Refused, IOException, JSONException {
         String key = key(c);
         if (key == null) throw new Refused("Chưa có mã khóa Gemini", true);
-        byte[] body = question(heard, before, new Date(), Config.geminiName(c), Config.geminiRole(c), Config.geminiStyle(c)).getBytes(StandardCharsets.UTF_8);
+        byte[] body = question(MODELS[model], heard, before, new Date(), Config.geminiName(c), Config.geminiRole(c), Config.geminiStyle(c)).getBytes(StandardCharsets.UTF_8);
         String fake = fake(heard);
         if (fake != null) return answer(fake);
         HttpURLConnection http = (HttpURLConnection) new URL(WHERE).openConnection();
@@ -186,7 +201,6 @@ final class Gemini {
             if (code == 200) return answer(read(http.getInputStream()));
             String why = read(http.getErrorStream());
             Log.w(TAG, "Gemini trả lời " + code + ": " + why.substring(0, Math.min(300, why.length())).replaceAll("\\s+", " "));
-            if (code == 429) restUntil = System.currentTimeMillis() + REST_MS;
             throw refusal(code, why);
         } finally {
             calling = null;
@@ -215,21 +229,23 @@ final class Gemini {
     static Refused refusal(int code, String body) {
         if (code == 401 || code == 403 || code == 400 && body.toLowerCase().contains("api key")) return new Refused("Mã khóa Gemini không dùng được", true);
         // Gói miễn phí có hạn mỗi phút và hạn mỗi ngày. Hạn ngày tính lại lúc nửa đêm ở California, là 14 hay 15 giờ Việt Nam tùy mùa.
-        if (code == 429) return new Refused(body.contains("PerDay") ? "Gemini hết lượt miễn phí hôm nay, chừng 3 giờ chiều có lại" : "Gemini hết lượt miễn phí, chờ chút", false);
+        if (code == 429 && body.contains("PerDay")) return new Refused("Gemini hết lượt miễn phí hôm nay, chừng 3 giờ chiều có lại", false, false, LONG_REST_MS);
+        if (code == 429) return new Refused("Gemini hết lượt miễn phí, chờ chút", false, false, REST_MS);
         if (code == 400 && body.toLowerCase().contains("location")) return new Refused("Gemini chưa dùng được ở vùng này", false);
-        if (code == 404) return new Refused("Gemini đã đổi, cần cập nhật AutoKey", false);
-        return new Refused(code >= 500 ? "Gemini đang quá tải" : "Gemini trả lời lỗi " + code, false, code >= 500);
+        if (code == 404) return new Refused("Gemini đã đổi, cần cập nhật AutoKey", false, false, LONG_REST_MS);
+        return new Refused(code >= 500 ? "Gemini đang quá tải" : "Gemini trả lời lỗi " + code, false, code >= 500, 0);
     }
 
     /**
+     * @param model hỏi mẫu nào trong MODELS
      * @param name  tên chủ xe đặt cho nó, rỗng là chưa đặt
      * @param role  vai chủ xe giao, rỗng là chưa giao
      * @param style tên văn phong trong STYLES, rỗng là chưa chọn
      */
-    static String question(String heard, List<Turn> before, Date now, String name, String role, String style) throws JSONException {
+    static String question(String model, String heard, List<Turn> before, Date now, String name, String role, String style) throws JSONException {
         boolean chat = before != null;
         String[] words = heard.trim().split("\\s+");
-        String said = String.join(" ", java.util.Arrays.copyOf(words, Math.min(chat ? CHAT_WORDS : MOST_WORDS, words.length)));
+        String said = String.join(" ", Arrays.copyOf(words, Math.min(chat ? CHAT_WORDS : MOST_WORDS, words.length)));
         JSONObject fields = new JSONObject().put("y", new JSONObject().put("type", "string")).put("lenh", new JSONObject().put("type", "array").put("items", new JSONObject().put("type", "string")));
         JSONArray required = new JSONArray().put("y").put("lenh");
         if (chat) for (String field : new String[]{"ten", "vai", "giong", "noi"}) {
@@ -244,7 +260,7 @@ final class Gemini {
             messages.put(message("assistant", new JSONObject().put("y", t.answer.wish).put("lenh", new JSONArray(t.answer.titles))
                     .put("ten", t.answer.name).put("vai", t.answer.role).put("giong", t.answer.style).put("noi", t.answer.words).toString()));
         }
-        return new JSONObject().put("model", MODEL).put("messages", messages.put(message("user", said)))
+        return new JSONObject().put("model", model).put("messages", messages.put(message("user", said)))
                 .put("response_format", new JSONObject().put("type", "json_schema")
                         .put("json_schema", new JSONObject().put("name", "lenh").put("strict", true).put("schema", schema)))
                 .put("temperature", 0.3) // để mặc định thì lâu lâu nó chọn bừa

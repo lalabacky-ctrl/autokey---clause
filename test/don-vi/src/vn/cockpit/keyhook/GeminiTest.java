@@ -100,12 +100,12 @@ public class GeminiTest {
     }
 
     @Test public void cauHoiGuiDi() throws Exception {
-        JSONObject o = new JSONObject(Gemini.question("nực \"quá\" trời", null, new Date(0), "", "", ""));
+        JSONObject o = new JSONObject(Gemini.question(Gemini.MODELS[0], "nực \"quá\" trời", null, new Date(0), "", "", ""));
         assertEquals("nực \"quá\" trời", input(o));
         assertTrue(o.getJSONArray("messages").getJSONObject(0).getString("content").contains("Mở cửa sổ trời"));
         StringBuilder far = new StringBuilder();
         for (int i = 0; i < 200; i++) far.append("a ");
-        assertEquals("câu dài thì cắt", 40, input(new JSONObject(Gemini.question(far.toString(), null, new Date(0), "", "", ""))).split(" ").length);
+        assertEquals("câu dài thì cắt", 40, input(new JSONObject(Gemini.question(Gemini.MODELS[0], far.toString(), null, new Date(0), "", "", ""))).split(" ").length);
     }
 
     private static String says(String text) throws Exception {
@@ -151,7 +151,7 @@ public class GeminiTest {
     }
 
     private static String rules(List<Gemini.Turn> before, String name, String role) throws Exception {
-        return new JSONObject(Gemini.question("chào", before, new Date(0), name, role, "")).getJSONArray("messages").getJSONObject(0).getString("content");
+        return new JSONObject(Gemini.question(Gemini.MODELS[0], "chào", before, new Date(0), name, role, "")).getJSONArray("messages").getJSONObject(0).getString("content");
     }
 
     /** Tên và vai chủ xe đặt phải nằm trong lời dặn, và chỉ khi trò chuyện. */
@@ -181,20 +181,20 @@ public class GeminiTest {
         for (String s : new String[]{"hôm nay buồn quá", "kể chuyện vui đi", "bống dễ thương ghê"}) assertNull(s, Gemini.told(s, "Bống"));
         assertNull("nó không ghi gì thì giữ nguyên", Gemini.told("từ giờ em tên là bống nha", ""));
         for (String s : new String[]{"bỏ", "Bỏ", "bo"}) assertEquals("thôi không dùng tên nữa", "", Gemini.told("bỏ tên đi", s));
-        String asked = Gemini.question("chào", Collections.singletonList(new Gemini.Turn("từ giờ em tên là bống", a)), new Date(0), "Bống", "", "");
+        String asked = Gemini.question(Gemini.MODELS[0], "chào", Collections.singletonList(new Gemini.Turn("từ giờ em tên là bống", a)), new Date(0), "Bống", "", "");
         assertTrue(asked.contains("\\\"ten\\\":\\\"Bống"));
-        assertFalse("chỉ hiểu lệnh thì không hỏi tên", Gemini.question("chào", null, new Date(0), "", "", "").contains("\"vai\""));
+        assertFalse("chỉ hiểu lệnh thì không hỏi tên", Gemini.question(Gemini.MODELS[0], "chào", null, new Date(0), "", "", "").contains("\"vai\""));
     }
 
     @Test public void vanPhong() throws Exception {
         assertEquals(4, Gemini.STYLES.length);
         for (String[] one : Gemini.STYLES) {
-            String asked = new JSONObject(Gemini.question("chào", Collections.<Gemini.Turn>emptyList(), new Date(0), "", "bác tài già", one[0])).getJSONArray("messages").getJSONObject(0).getString("content");
+            String asked = new JSONObject(Gemini.question(Gemini.MODELS[0], "chào", Collections.<Gemini.Turn>emptyList(), new Date(0), "", "bác tài già", one[0])).getJSONArray("messages").getJSONObject(0).getString("content");
             assertTrue(one[0], asked.contains("Văn phong chủ xe chọn: " + one[1] + " Xưng hô: vai có dặn thì theo vai, vai không dặn thì " + one[2] + "."));
             for (String[] other : Gemini.STYLES) if (other != one) assertFalse(asked.contains(other[1]));
             assertTrue("vai vẫn còn", asked.contains("bác tài già"));
             assertEquals(one[0], Gemini.style(one[0].toUpperCase(java.util.Locale.ROOT)));
-            assertFalse("chỉ hiểu lệnh thì khỏi gửi", Gemini.question("chào", null, new Date(0), "", "", one[0]).contains(one[1]));
+            assertFalse("chỉ hiểu lệnh thì khỏi gửi", Gemini.question(Gemini.MODELS[0], "chào", null, new Date(0), "", "", one[0]).contains(one[1]));
         }
         for (String s : new String[]{"", "vui vẻ", "bỏ"}) assertEquals("", Gemini.style(s));
         assertFalse(rules(Collections.<Gemini.Turn>emptyList(), "", "").contains("Văn phong chủ xe chọn"));
@@ -225,6 +225,10 @@ public class GeminiTest {
         assertTrue(Gemini.refusal(503, "").busy);
         assertFalse(Gemini.refusal(429, "").busy);
         assertFalse(Gemini.refusal(400, "User location is not supported").badKey);
+        long now = System.currentTimeMillis();
+        assertEquals("lỗi khác thì lần sau vẫn hỏi mẫu đó", 0, Gemini.refusal(503, "").until + Gemini.refusal(403, "").until + Gemini.refusal(400, "").until);
+        assertTrue("hết lượt của phút thì nghỉ một phút", Gemini.refusal(429, "").until - now <= 61_000);
+        assertTrue("hết lượt của ngày hay mẫu không còn thì nghỉ lâu", Math.min(Gemini.refusal(429, "PerDay").until, Gemini.refusal(404, "").until) - now > 3_000_000);
         assertEquals("Gemini hết lượt miễn phí, chờ chút", Gemini.refusal(429, "").getMessage());
         assertEquals("Gemini hết lượt miễn phí hôm nay, chừng 3 giờ chiều có lại", Gemini.refusal(429, "\"quotaId\": \"GenerateRequestsPerDayPerProjectPerModel-FreeTier\"").getMessage());
     }
@@ -232,7 +236,7 @@ public class GeminiTest {
     @Test public void cauGuiLucTroChuyen() throws Exception {
         List<Gemini.Turn> before = Arrays.asList(new Gemini.Turn("chào", new Gemini.Answer("chào", Collections.<String>emptyList(), "Chào bạn")),
                 new Gemini.Turn("nóng", new Gemini.Answer("muốn mát", Collections.singletonList("Giảm 1 độ"), "")));
-        JSONObject o = new JSONObject(Gemini.question("kể chuyện đi", before, new Date(0), "", "", ""));
+        JSONObject o = new JSONObject(Gemini.question(Gemini.MODELS[0], "kể chuyện đi", before, new Date(0), "", "", ""));
         org.json.JSONArray all = o.getJSONArray("messages");
         assertEquals("luật, hai lượt cũ, câu mới", 6, all.length());
         assertEquals("Chào bạn", new JSONObject(all.getJSONObject(2).getString("content")).getString("noi"));
@@ -240,7 +244,7 @@ public class GeminiTest {
         assertEquals("kể chuyện đi", all.getJSONObject(5).getString("content"));
         assertTrue(all.getJSONObject(0).getString("content").contains("ngày"));
         assertTrue(o.toString().contains("\"noi\""));
-        assertFalse("không trò chuyện thì không hỏi lời", Gemini.question("kể chuyện đi", null, new Date(0), "", "", "").contains("noi\\\""));
+        assertFalse("không trò chuyện thì không hỏi lời", Gemini.question(Gemini.MODELS[0], "kể chuyện đi", null, new Date(0), "", "", "").contains("noi\\\""));
         Gemini.Answer a = Gemini.answer(says("{\"lenh\":[],\"noi\":\" Có ngay! \"}"));
         assertEquals("Có ngay!", a.words);
         assertTrue(a.titles.isEmpty());
