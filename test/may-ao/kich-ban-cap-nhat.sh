@@ -79,7 +79,7 @@ bat_dau "" 1; day_may 3; hen; sleep 8; cho 300 "[ ! -f $KHO/dang-tai ]"; sleep 2
 $ADB shell rm /data/local/tmp/chiem-cho
 cho 300 "[ -f $KHO/$MOI.apk ]"; cham "Có chỗ lại thì tự tải" $? "đang có: $(co)"
 day_may 3; phim=$($ADB shell pidof $APP); may_len
-cho 30 "settings get global autokey_nhat_ky | grep -q 'Không cài được bản $MOI'"; cham "Máy hết chỗ lúc cài: nhật ký ghi lại" $? "$(nhat_ky | tail -1)"
+cho 30 "settings get global autokey_nhat_ky | grep -q 'Không cài được bản $MOI: máy hết chỗ trống'"; cham "Máy hết chỗ lúc cài: nhật ký ghi lại, nói rõ lý do" $? "$(nhat_ky | tail -1)"
 $ADB shell rm /data/local/tmp/chiem-cho
 [ "$(ban)" = "$CU" ] && [ "$phim" = "$($ADB shell pidof $APP)" ]; cham "Hết chỗ thì phần phím vẫn chạy như không có gì" $? "bản $(ban)"
 may_len; cho 60 "dumpsys package $APP | grep -q versionCode=$MOI"; cham "Có chỗ lại thì lần máy lên sau cài được" $? "bản $(ban), $(nhat_ky | tail -1)"
@@ -110,7 +110,7 @@ cham "Chạm lần nữa: bật lại, có hẹn giờ" $? "đang là $($ADB she
 
 dua la; bat_dau "" 1; hen; cho 300 "[ -f $KHO/$MOI.apk ]"
 phim=$($ADB shell pidof $APP); may_len
-cho 30 "settings get global autokey_nhat_ky | grep -q 'Không cài được bản $MOI'"; cham "File ký bằng khóa lạ: Android không cho cài, nhật ký ghi lại" $? "$(nhat_ky | tail -1)"
+cho 30 "settings get global autokey_nhat_ky | grep -qE 'Không cài được bản $MOI: (file cài bị hỏng hoặc sai khóa ký|bản này không hợp với bản đang có trên máy)'"; cham "File ký bằng khóa lạ: Android không cho cài, nhật ký nói rõ lý do" $? "$(nhat_ky | tail -1)"
 [ "$(ban)" = "$CU" ] && [ "$phim" = "$($ADB shell pidof $APP)" ]; cham "Cài không được thì phần phím vẫn chạy như không có gì" $? "bản $(ban)"
 
 bat_dau hong 1

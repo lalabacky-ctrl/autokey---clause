@@ -39,6 +39,10 @@ xet "Đang chờ Gemini mà bấm thôi: không làm gì" "thẻ giọng nói: �
 moi() { $ADB shell "kill \$(pidof $APP:autokey_noi); sleep 2"; } # quên mẫu nào đang hết lượt
 noi khong-phai-lenh "503|Giảm 1 độ"; cho "Xe: |Không rõ"; sleep 1
 xet "Mẫu chính quá tải: hỏi mẫu dự phòng" "hỏi lại gemini-3.1@Gemini: .Giảm 1 độ@Xe: nhiệt độ" ""
+noi khong-phai-lenh "im|Giảm 1 độ"; cho "Xe: |Không rõ"; sleep 1
+xet "Google im luôn: không bỏ cuộc, hỏi lại mẫu kia" "im quá lâu, hỏi lại gemini-3.1@Gemini: .Giảm 1 độ@Xe: nhiệt độ" ""
+noi khong-phai-lenh "im|im"; cho "Không rõ"; sleep 1
+xet "...im cả hai lần: báo rõ rồi thôi" "im quá lâu, hỏi lại@Không rõ lệnh. Gemini không trả lời" "gửi xe"
 noi khong-phai-lenh "429|Giảm 1 độ"; cho "Xe: |Không rõ"; sleep 1
 xet "Mẫu chính hết lượt: hỏi mẫu dự phòng" "hỏi lại gemini-3.1@Gemini: .Giảm 1 độ@Xe: nhiệt độ" ""
 noi khong-phai-lenh "Giảm 1 độ"; cho "Xe: |Không rõ"; sleep 1

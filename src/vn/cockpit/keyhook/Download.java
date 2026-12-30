@@ -35,7 +35,7 @@ final class Download {
             http.setRequestProperty("User-Agent", "AutoKey"); // để mặc định thì Android khai cả tên đầu máy
             if (accept != null) http.setRequestProperty("Accept", accept);
             http.setRequestProperty("Accept-Encoding", "identity");
-            if (http.getResponseCode() != 200) throw new IOException("Máy chủ trả lời " + http.getResponseCode());
+            if (http.getResponseCode() != 200) throw new Plain.Told("máy chủ trả lời " + http.getResponseCode());
             String sha256;
             try (InputStream in = http.getInputStream(); FileOutputStream to = new FileOutputStream(out)) {
                 sha256 = copy(in, to, max, progress);
@@ -59,7 +59,7 @@ final class Download {
         long total = 0;
         for (int n; (n = in.read(buffer)) > 0; ) {
             total += n;
-            if (total > max) throw new IOException("file tải về dài hơn khai báo");
+            if (total > max) throw new Plain.Told("file tải về không đúng");
             digest.update(buffer, 0, n);
             out.write(buffer, 0, n);
             if (progress != null) progress.at(total);

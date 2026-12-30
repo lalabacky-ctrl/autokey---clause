@@ -110,7 +110,7 @@ final class Update {
                     job.run();
                 } catch (Throwable t) {
                     Log.w(TAG, "lỗi khi cập nhật", t);
-                    set(Step.UNKNOWN, t.toString());
+                    set(Step.UNKNOWN, "Chưa xem được: " + Plain.why(t) + ".");
                 }
             }
         });
@@ -275,12 +275,13 @@ final class Update {
         try {
             get(INFO, fresh, null);
             Release latest = new Release(new String(Files.readAllBytes(fresh.toPath()), StandardCharsets.UTF_8));
-            if (!fresh.renameTo(file(c, INFO))) throw new IOException("không ghi được " + INFO);
+            if (!fresh.renameTo(file(c, INFO))) throw new Plain.Told("không ghi được file");
             know(c, latest);
             rest(c, Step.NEWEST, null);
             return true;
         } catch (IOException | JSONException e) {
-            rest(c, Step.UNKNOWN, "Không hỏi được GitHub, xem lại mạng, giờ và chỗ trống trên máy.\n" + reason(e));
+            Log.w(TAG, "không hỏi được bản mới", e);
+            rest(c, Step.UNKNOWN, "Không hỏi được GitHub: " + Plain.why(e) + ".");
             return false;
         }
     }
@@ -291,12 +292,12 @@ final class Update {
         File part = file(c, "dang-tai");
         try {
             get(APK, part, release);
-            if (!part.renameTo(apk(c))) throw new IOException("không ghi được file");
+            if (!part.renameTo(apk(c))) throw new Plain.Told("không ghi được file");
             set(Step.READY, null);
             return true;
         } catch (IOException e) {
             if (!part.delete()) Log.w(TAG, "không xóa được " + part);
-            rest(c, Step.UNKNOWN, "Chưa tải được, xem lại mạng và chỗ trống trên máy.\n" + reason(e));
+            rest(c, Step.UNKNOWN, "Chưa tải được: " + Plain.why(e) + ".");
             return false;
         }
     }
@@ -313,7 +314,7 @@ final class Update {
                 // Accept: chỗ sau đưa thẳng nội dung file.
                 String sha256 = Download.get(source + name, "application/vnd.github.raw+json", out,
                         expected == null ? MAX_INFO_BYTES : expected.size, expected == null ? null : progress(expected.size));
-                if (expected != null && !sha256.equals(expected.sha256)) throw new IOException("file tải về không đúng");
+                if (expected != null && !sha256.equals(expected.sha256)) throw new Plain.Told("file tải về không đúng");
                 return;
             } catch (IOException e) {
                 Log.w(TAG, "không tải được " + source + name, e);
@@ -367,7 +368,7 @@ final class Update {
                 }
                 if (!sha256.equals(r.sha256)) {
                     if (!apk(c).delete()) Log.w(TAG, "không xóa được file hỏng");
-                    throw new IOException("file đã tải bị hỏng");
+                    throw new Plain.Told("file đã tải bị hỏng");
                 }
                 // Tin gấp: lúc máy vừa lên, tin thường phải xếp hàng sau tin "máy đã lên" gửi cho mọi app.
                 Intent report = new Intent(RESULT).setClass(c, WakeReceiver.class).addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
@@ -376,7 +377,7 @@ final class Update {
         } catch (Exception e) {
             Log.w(TAG, "không cài được bản mới", e);
             if (id != 0) installer.abandonSession(id);
-            failed(c, reason(e));
+            failed(c, Plain.why(e), e instanceof Plain.Told ? null : e.toString());
         }
     }
 
@@ -393,18 +394,26 @@ final class Update {
             c.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             return;
         }
-        String message = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
-        final String why = status == PackageInstaller.STATUS_PENDING_USER_ACTION ? "máy đòi bấm xác nhận"
-                : message == null ? "Android báo lỗi " + status : message;
+        final String message = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE), why;
+        switch (status) {
+            case PackageInstaller.STATUS_PENDING_USER_ACTION: why = "máy đòi bấm xác nhận"; break;
+            case PackageInstaller.STATUS_FAILURE_STORAGE: why = "máy hết chỗ trống"; break;
+            case PackageInstaller.STATUS_FAILURE_CONFLICT:
+            case PackageInstaller.STATUS_FAILURE_INCOMPATIBLE: why = "bản này không hợp với bản đang có trên máy"; break;
+            case PackageInstaller.STATUS_FAILURE_INVALID: why = "file cài bị hỏng hoặc sai khóa ký"; break;
+            case PackageInstaller.STATUS_FAILURE_BLOCKED: why = "máy không cho cài"; break;
+            default: why = "Android báo lỗi " + status;
+        }
         work(new Runnable() {
-            @Override public void run() { failed(c, why); }
+            @Override public void run() { failed(c, why, message); }
         });
     }
 
-    private static void failed(Context c, String why) {
+    /** @param android câu gốc của Android, chỉ ghi vào nhật ký cho người sửa app đọc */
+    private static void failed(Context c, String why, String android) {
         String line = "Không cài được bản " + memo(c).getInt("ban", 0) + ": " + why;
         memo(c).edit().putString("loi", line).commit();
-        Config.log(c, Config.logLine(System.currentTimeMillis(), line));
+        Config.log(c, Config.logLine(System.currentTimeMillis(), android == null ? line : line + " (" + android.split("\n")[0] + ")"));
         rest(c, Step.UNKNOWN, line);
         schedule(c, auto(c)); // hẹn lại, thay cho cái đang chờ cài
     }
@@ -418,10 +427,6 @@ final class Update {
     private static void changed() {
         MAIN.removeCallbacks(TELL);
         MAIN.post(TELL);
-    }
-
-    private static String reason(Throwable t) {
-        return t.getClass() == IOException.class ? t.getMessage() : t.toString();
     }
 
     private static boolean downloaded(Context c) {

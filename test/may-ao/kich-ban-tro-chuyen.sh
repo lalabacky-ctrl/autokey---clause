@@ -36,6 +36,8 @@ co_ban() {
   xet "Nói qua nói lại hai lượt" "đọc: Chào@nghe: @đọc: Ừ, vậy@$XONG" "gửi xe"
   noi "$LOI" $CHUYEN nong-qua -; cho "$XONG"; sleep 1
   xet "Đang trò chuyện mà ra lệnh cho xe: làm rồi nghe tiếp" "đọc: @Xe: nhiệt độ@$XONG" ""
+  noi "$LOI|Thôi" $CHUYEN $CHUYEN; cho "$XONG"; sleep 5
+  xet "Đang trò chuyện, Gemini hiểu là người ta không muốn nói nữa: thôi" "đọc: @Gemini: .Thôi@$XONG" "gửi xe"; dem "...không tự nghe tiếp" "^nghe: " 2
   noi "$LOI|Bật điều hòa" $CHUYEN $CHUYEN -; cho "$XONG"; sleep 1
   xet "Đang trò chuyện, Gemini hiểu câu sau là lệnh: làm rồi nghe tiếp" "đọc: @Gemini: .Bật điều hòa@Xe: điều hòa bật@$XONG" ""
   noi "$LOI" $CHUYEN mo-noc -; cho "$XONG"; sleep 1
@@ -81,6 +83,9 @@ ten() { # đặt tên, giao vai, đổi văn phong bằng lời
   xet "“Từ giờ nói xéo xắt nha”: đổi văn phong" "~báo: Đã đổi văn phong xéo xắt@đọc: Rồi@$XONG" ""; nho "...lưu lại, tên và vai còn nguyên" "Bống|Xưng em gọi anh|Xéo xắt"
   noi "ten:Bống;giong:Xéo xắt;noi:Ừ, thì đang xéo đây." xeo-xat -; cho "$XONG"; sleep 1
   xet "Dặn lại y cái đang dùng: không báo đổi gì" "đọc: Ừ@$XONG" "báo: Đã"
+  $ADB shell "settings put global autokey_gemini_vai 'Em gái miền Tây, xưng em gọi anh, hay chọc cười'" >/dev/null
+  noi "vai:xưng con gọi ba;noi:Dạ, con nghe ba." dat-ten -; cho "$XONG"; sleep 1
+  xet "Chỉ dặn lại cách xưng hô: đổi đúng chỗ đó" "~báo: Đã nhớ vai mới@đọc: Dạ@$XONG" ""; nho "...phần kia của vai còn nguyên" "Bống|Em gái miền Tây, xưng con gọi ba, hay chọc cười|Xéo xắt"
   noi "ten:bỏ;vai:bỏ;noi:Dạ, bỏ rồi nha." bo-ten -; cho "$XONG"; sleep 1
   xet "“Bỏ cái tên đó đi”: bỏ" "~báo: Đã bỏ tên, bỏ vai@đọc: Dạ@$XONG" ""; nho "...không còn tên và vai, văn phong thì còn" "||Xéo xắt"; $ADB shell settings delete global autokey_gemini_giong >/dev/null
 }

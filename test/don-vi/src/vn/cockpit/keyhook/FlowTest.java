@@ -293,7 +293,7 @@ public class FlowTest {
         assertEquals(Arrays.asList("mode:1", "mode:2"), Calls.LOG);
     }
 
-    @Test public void longHoldOfGellyStillGoesHome() {
+    @Test public void longHoldOfGeelyStillGoesHome() {
         Config.set(app, "home", 2, "cam360");
         event("home", 1); idle(2000); event("home", 2); idle(2000);
         assertEquals(Arrays.asList("home:1"), Calls.LOG);
@@ -426,7 +426,7 @@ public class FlowTest {
         useIcon(2);
         assertEquals(".Icon2", openedByDoublePress());
         String log = Config.readLog(app);
-        assertTrue(log, log.trim().contains("Nút GELLY bấm 2 lần → Mở Tube Icon2"));
+        assertTrue(log, log.trim().contains("Nút GEELY bấm 2 lần → Mở Tube Icon2"));
         assertFalse(log, log.contains("App đã gỡ") || log.contains("lỗi"));
         useIcon(1); // đổi lại icon cũ
         assertEquals(".Icon1", openedByDoublePress());
@@ -466,9 +466,9 @@ public class FlowTest {
 
     @Test public void rawLinesAreToldApartFromResults() {
         for (String raw : new String[]{"11:20:59 Nút MODE nhấn", "11:20:59 Nút MODE nhả", "11:20:59 Nút MODE (4)",
-                "1 Nút GELLY nhả — để xe xử lý", "1 Nút GELLY (4) — để xe xử lý"})
+                "1 Nút GEELY nhả — để xe xử lý", "1 Nút GEELY (4) — để xe xử lý"})
             assertTrue(raw, Config.isRaw(raw));
-        for (String result : new String[]{"1 Nút GELLY nhấn — để xe xử lý", "1 Nút MODE bấm 1 lần → Mở App (2)",
+        for (String result : new String[]{"1 Nút GEELY nhấn — để xe xử lý", "1 Nút MODE bấm 1 lần → Mở App (2)",
                 "1 Nút MODE giữ lâu → không làm gì (như xe)", "1 Nút bài kế → YouTube ReVanced",
                 "1 Nút bài kế → để xe xử lý (app khác nhấn)", "1 lỗi: java.lang.X: nhả rồi", ""})
             assertFalse(result, Config.isRaw(result));
@@ -592,6 +592,8 @@ public class FlowTest {
             SCREEN_STARTED.add(i.getAction() + " " + i.getComponent().getClassName() + " u" + user.hashCode());
             return null;
         }
+
+        @Override boolean canListen() { return true; } // máy thử không có thư viện nghe giọng
     }
 
     /** Mở màn hình, chờ luồng phụ đọc xong cho tới khi thấy chữ cần tìm. */
@@ -661,7 +663,7 @@ public class FlowTest {
         List<String> once = Arrays.asList("com.geely.action.BOOT_KET_SERVICE_APP com.flyme.auto.keyserver.service.AutoKeyService u0");
         assertEquals(once, SCREEN_STARTED);
         idle(15_000); // không dậy nổi thì mới bảo khởi động lại, và không gọi thêm lần nào
-        assertTrue(texts(a.getWindow().getDecorView()).contains("●  Chưa chạy — khởi động lại đầu máy"));
+        assertTrue(texts(a.getWindow().getDecorView()).contains("●  Chưa chạy, khởi động lại đầu máy"));
         assertEquals(once, SCREEN_STARTED);
         assertFalse(KeyHook.init(app)); // phần phím chạy rồi
         idle(3_000);
@@ -744,12 +746,12 @@ public class FlowTest {
         assertEquals("cam360", Config.get(app, "mode", 1));
         waitFor(root, "Mở / tắt camera 360");
 
-        tap(root, "Về màn hình chính"); // thẻ GELLY bấm 1 lần
-        List<String> gelly = texts(dialog());
-        assertTrue(gelly.toString(), gelly.containsAll(Arrays.asList("Về màn hình chính (như xe)", "Về app trước")));
-        assertFalse(gelly.toString(), gelly.contains("Về màn hình chính"));
+        tap(root, "Về màn hình chính"); // thẻ GEELY bấm 1 lần
+        List<String> geely = texts(dialog());
+        assertTrue(geely.toString(), geely.containsAll(Arrays.asList("Về màn hình chính (như xe)", "Về app trước")));
+        assertFalse(geely.toString(), geely.contains("Về màn hình chính"));
 
-        tap(root, "Chưa gán"); // thẻ GELLY bấm 2 lần
+        tap(root, "Chưa gán"); // thẻ GEELY bấm 2 lần
         List<String> twice = texts(dialog());
         assertTrue(twice.toString(), twice.contains("Không gán") && !twice.contains("Không làm gì"));
         assertFalse(twice.toString(), twice.toString().contains("như xe")); // xe không có việc riêng cho bấm 2 lần
@@ -759,7 +761,7 @@ public class FlowTest {
         assertEquals(2, java.util.Collections.frequency(texts(root), "Về màn hình chính"));
     }
 
-    @Test public void oldGoHomeSettingOnGellyShowsAsTheCarsOwnJob() {
+    @Test public void oldGoHomeSettingOnGeelyShowsAsTheCarsOwnJob() {
         Config.set(app, "home", 1, "man_hinh_chinh");
         android.view.View root = open("Về màn hình chính").getWindow().getDecorView();
         tap(root, "Về màn hình chính");
@@ -805,7 +807,7 @@ public class FlowTest {
         a.onWindowFocusChanged(true); // màn hình hiện ra là đọc sẵn danh sách app
         for (int i = 0; i < 200 && ((List<?>) field(a, "apps")).isEmpty(); i++) { Thread.sleep(20); idle(20); }
         android.view.View root = a.getWindow().getDecorView();
-        tap(root, "Chưa gán"); // GELLY bấm 2 lần
+        tap(root, "Chưa gán"); // GEELY bấm 2 lần
         assertEquals(Arrays.asList("Âm nhạc", "Bản đồ", "Zalo"), cells());
         assertFalse(texts(dialog()).toString(), texts(dialog()).contains("Đang đọc danh sách ứng dụng…"));
         grid(dialog()).performItemClick(null, 1, 1);
@@ -896,8 +898,8 @@ public class FlowTest {
         android.view.View root = open("Cài đặt").getWindow().getDecorView();
         tap(root, "Cài đặt");
         List<String> all = texts(dialog());
-        assertEquals(Arrays.asList("Cài đặt", "Nhịp bấm", "Nhanh  ›", "Cập nhật", "Bản " + Config.version(app) + "  ›",
-                "Ra lệnh giọng nói", "Chưa tải  ›", "Nhật ký", "›", "Thử mở / tắt camera 360", "", "Thông tin", "›", "Đóng"), all);
+        assertEquals(Arrays.asList("Cài đặt", "Ra lệnh giọng nói", "Chưa tải  ›", "Nhịp bấm", "Nhanh  ›", "Cập nhật", "Bản " + Config.version(app) + "  ›",
+                "Nhật ký", "›", "Thử mở / tắt camera 360", "", "Thông tin", "›", "Đóng"), all);
         tap(dialog(), "Thử mở / tắt camera 360"); // phần phím chưa chạy thì phải nói
         assertEquals("Phần xử lý phím chưa chạy", ShadowToast.getTextOfLatestToast());
         assertFalse(KeyHook.init(app));
@@ -911,10 +913,83 @@ public class FlowTest {
     @Test public void aboutBoxNamesTheOwnersAndTheirGroup() {
         tap(open("Cài đặt").getWindow().getDecorView(), "Cài đặt");
         tap(dialog(), "Thông tin");
-        assertEquals(Arrays.asList("Thông tin", "Chủ sở hữu và phát triển", "Tống Thanh Tâm + Lê Trung Lực",
+        assertEquals(Arrays.asList("‹", "Thông tin", "Chủ sở hữu và phát triển", "Tống Thanh Tâm + Lê Trung Lực",
                 "Nhóm Zalo", "Hội chủ xe Coolray Geely Culy hội", "Phiên bản", "" + Config.version(app),
                 "Phần nghe giọng nói", "sherpa-onnx (Apache 2.0)  ·  mô hình Zipformer-30M-RNNT-6000h của hynt (CC BY-NC-ND 4.0)",
                 "Giọng đọc", "Piper vais1000 (CC BY 4.0)  ·  espeak-ng (GPL 3.0)", "Đóng"), texts(dialog()));
+    }
+
+    private static List<android.widget.EditText> fields(android.view.View v) {
+        List<android.widget.EditText> all = new java.util.ArrayList<>();
+        if (v instanceof android.widget.EditText) all.add((android.widget.EditText) v);
+        if (v instanceof android.view.ViewGroup) for (int i = 0; i < ((android.view.ViewGroup) v).getChildCount(); i++) all.addAll(fields(((android.view.ViewGroup) v).getChildAt(i)));
+        return all;
+    }
+
+    @Test public void backGoesUpOneScreenAndClosesOnlyFromTheFirst() {
+        android.view.View root = open("Cài đặt").getWindow().getDecorView();
+        tap(root, "Cài đặt");
+        android.app.Dialog box = org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        tap(dialog(), "Ra lệnh giọng nói"); tap(dialog(), "Gemini: hiểu câu lạ, trò chuyện"); tap(dialog(), "Tên, vai, văn phong");
+        assertEquals(Arrays.asList("‹", "Tên, vai, văn phong"), texts(dialog()).subList(0, 2));
+        tap(dialog(), "‹");
+        assertEquals(Arrays.asList("‹", "Gemini"), texts(dialog()).subList(0, 2));
+        box.onBackPressed(); // phím quay lại cũng vậy
+        assertEquals(Arrays.asList("‹", "Ra lệnh giọng nói"), texts(dialog()).subList(0, 2));
+        tap(dialog(), "Ghi lại lúc bấm tay"); box.onBackPressed(); tap(dialog(), "Dò chức năng xe"); box.onBackPressed();
+        assertEquals(Arrays.asList("‹", "Ra lệnh giọng nói"), texts(dialog()).subList(0, 2));
+        tap(dialog(), "‹");
+        for (String page : new String[]{"Nhịp bấm", "Nhật ký", "Thông tin", "Cập nhật"}) {
+            assertEquals("Cài đặt", texts(dialog()).get(0));
+            tap(dialog(), page);
+            assertTrue(texts(dialog()).get(1), texts(dialog()).get(1).startsWith(page));
+            tap(dialog(), "‹");
+        }
+        tap(dialog(), "Ra lệnh giọng nói"); tap(dialog(), "Gemini: hiểu câu lạ, trò chuyện"); tap(dialog(), "Tên, vai, văn phong");
+        List<android.widget.EditText> fields = fields(dialog());
+        assertEquals(2, fields.size());
+        for (android.widget.EditText f : fields) assertFalse("chạm vào chữ tiếng Việt thì bung bảng sửa chính tả tiếng Anh", f.isSuggestionsEnabled());
+        for (int i = 0; i < 3; i++) box.onBackPressed();
+        assertTrue(box.isShowing());
+        assertEquals("chỉ một hộp, không chồng lên nhau", box, org.robolectric.shadows.ShadowDialog.getLatestDialog());
+        box.onBackPressed();
+        assertFalse(box.isShowing());
+    }
+
+    @Test public void talkButtonIsOfferedOnceTheVoiceIsReady() {
+        android.view.View root = open("Cài đặt").getWindow().getDecorView();
+        tap(root, "Cài đặt"); tap(dialog(), "Ra lệnh giọng nói");
+        assertTrue(texts(dialog()).toString(), texts(dialog()).contains("Tải về"));
+        Config.setVoiceState(app, Config.VOICE_LOADING + 35); idle(10);
+        assertTrue(texts(dialog()).toString(), texts(dialog()).contains("Đang tải  ·  35%"));
+        Config.setVoiceState(app, Config.VOICE_FAILED + "không có mạng"); idle(10);
+        assertTrue(texts(dialog()).toString(), texts(dialog()).containsAll(Arrays.asList("Chưa tải được", "Không có mạng.", "Tải lại")));
+        Config.setVoiceState(app, Config.VOICE_READY); idle(10);
+        tap(dialog(), "Gán cho nút trò chuyện");
+        assertEquals(Config.LISTEN, Config.get(app, Config.VOICE, 1));
+        assertTrue(texts(dialog()).toString(), texts(dialog()).containsAll(Arrays.asList("Bấm nút trò chuyện 1 lần, chờ tiếng bíp rồi nói.", "Nghe thử")));
+        Config.set(app, Config.VOICE, 1, "cam360"); Config.set(app, Config.MODE, Config.HOLD, Config.LISTEN);
+        tap(dialog(), "‹"); tap(dialog(), "Ra lệnh giọng nói");
+        assertTrue(texts(dialog()).toString(), texts(dialog()).containsAll(Arrays.asList("Giữ nút MODE, chờ tiếng bíp rồi nói.", "Nghe thử")));
+        Config.set(app, Config.MODE, Config.HOLD, Config.NONE); // nút trò chuyện đang làm việc khác: không giành
+        tap(dialog(), "‹"); tap(dialog(), "Ra lệnh giọng nói");
+        assertTrue(texts(dialog()).toString(), texts(dialog()).containsAll(Arrays.asList("Gán “Ra lệnh giọng nói” cho một nút, bấm nút đó, chờ tiếng bíp rồi nói.", "Nghe thử")));
+    }
+
+    @Test public void marksInTheListsFollowWhatIsGoingOn() {
+        android.view.View root = open("Cài đặt").getWindow().getDecorView();
+        tap(root, "Cài đặt");
+        assertTrue(texts(dialog()).toString(), texts(dialog()).contains("Chưa tải  ›"));
+        for (String[] one : new String[][]{{Config.VOICE_LOADING + 40, "Đang tải 40%  ›"}, {Config.VOICE_FAILED + "không có mạng", "Chưa tải được  ›"}, {Config.VOICE_READY, "Đã sẵn sàng  ›"}}) {
+            Config.setVoiceState(app, one[0]); idle(10);
+            assertTrue(texts(dialog()).toString(), texts(dialog()).contains(one[1]));
+        }
+        tap(dialog(), "Ra lệnh giọng nói");
+        assertTrue(texts(dialog()).toString(), texts(dialog()).contains("Đang tắt  ›"));
+        for (String[] one : new String[][]{{Config.GEMINI_TRYING, "Đang thử  ›"}, {Config.GEMINI_FAILED + "Mã khóa sai", "Bị lỗi  ›"}, {Config.GEMINI_ON, "Đang bật  ›"}}) {
+            Config.setGeminiState(app, one[0]); idle(10);
+            assertTrue(texts(dialog()).toString(), texts(dialog()).contains(one[1]));
+        }
     }
 
     @Test public void rhythmIsPickedFromAList() {
@@ -942,7 +1017,7 @@ public class FlowTest {
         click("home"); idle(1000); flushLog(); idle(6000);
         String text = "";
         for (String t : texts(dialog())) if (t.contains("Nút MODE")) text = t;
-        assertTrue(text, text.indexOf("Nút GELLY nhấn") >= 0 && text.indexOf("Nút GELLY nhấn") < text.indexOf("Nút MODE"));
+        assertTrue(text, text.indexOf("Nút GEELY nhấn") >= 0 && text.indexOf("Nút GEELY nhấn") < text.indexOf("Nút MODE"));
         org.robolectric.shadows.ShadowDialog.getLatestDialog().dismiss(); idle(100);
         click("mode"); idle(1000); flushLog(); idle(6000); // hộp đã đóng: không được sập
         boolean found = false;
@@ -1398,7 +1473,7 @@ public class FlowTest {
         click("mode"); click("mode"); idle(5000);
         assertEquals(Arrays.asList("home:1", "avm"), Calls.LOG);
         Calls.LOG.clear();
-        click("home"); idle(5000); // như xe, vì GELLY có gán ô khác
+        click("home"); idle(5000); // như xe, vì GEELY có gán ô khác
         assertEquals(Arrays.asList("home:1", "avm"), Calls.LOG);
         Calls.LOG.clear();
         Calls.canStart = false; // đang lùi: phải thấy camera
@@ -1792,9 +1867,9 @@ public class FlowTest {
 
     @Test public void holdIsChosenOnTheScreen() {
         android.view.View root = open("Giữ nút").getWindow().getDecorView();
-        tap(root, "Giữ nút"); // thẻ đầu tiên là của GELLY
+        tap(root, "Giữ nút"); // thẻ đầu tiên là của GEELY
         List<String> shown = texts(dialog());
-        assertTrue(shown.toString(), shown.containsAll(Arrays.asList("Nút GELLY  ·  giữ nút", "Không gán",
+        assertTrue(shown.toString(), shown.containsAll(Arrays.asList("Nút GEELY  ·  giữ nút", "Không gán",
                 "Giữ 0,7 giây. Gán ô này thì bấm 1 lần phải nhả tay ra mới làm.")));
         tap(dialog(), "Mở / tắt camera 360");
         assertEquals("cam360", Config.get(app, "home", HOLD));

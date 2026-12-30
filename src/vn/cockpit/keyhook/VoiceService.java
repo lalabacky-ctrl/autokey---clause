@@ -142,7 +142,7 @@ public class VoiceService extends Service {
             else if (intent != null && Voice.GEMINI.equals(intent.getAction())) setGemini(intent.getStringExtra("ma"));
         } catch (Throwable t) {
             Log.w(TAG, "lỗi phần giọng nói", t);
-            finish(VoiceCard.FAIL, "Giọng nói bị lỗi", String.valueOf(t.getMessage()));
+            finish(VoiceCard.FAIL, "Giọng nói bị lỗi", Plain.sentence(Plain.why(t)));
         }
         rest();
         return START_NOT_STICKY;
@@ -204,7 +204,7 @@ public class VoiceService extends Service {
         Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
         String end;
         try {
-            if (!Voice.possible(this)) throw new IllegalStateException("loại chip này không chạy được");
+            if (!Voice.possible(this)) throw new Plain.Told("loại chip này không chạy được");
             kit.load(this, new Voice.Progress() {
                 private int last;
 
@@ -219,9 +219,13 @@ public class VoiceService extends Service {
             end = Config.VOICE_READY;
         } catch (Throwable t) {
             Log.w(TAG, "không chuẩn bị được giọng nói", t);
-            end = Config.VOICE_FAILED + (t.getMessage() == null ? t.toString() : t.getMessage());
+            end = Config.VOICE_FAILED + Plain.why(t);
         }
         state.set(end);
+        final String told = (kit == Voice.EAR ? "Phần nghe giọng nói: " : "Giọng đọc: ") + (Config.VOICE_READY.equals(end) ? "đã tải xong" : "chưa tải được, " + end.substring(Config.VOICE_FAILED.length()));
+        main.post(new Runnable() { // tải lâu, người ta có thể đã qua app khác
+            @Override public void run() { KeyHook.toast(VoiceService.this, told); }
+        });
         Process.setThreadPriority(Process.THREAD_PRIORITY_DEFAULT);
     }
 
@@ -437,7 +441,7 @@ public class VoiceService extends Service {
         } catch (Throwable t) {
             Log.w(TAG, "không thu được tiếng", t);
             String holder = Voice.listener(VoiceService.this);
-            problem = holder == null ? "Không nghe được: " + t.getMessage() : "Micro đang bị " + holder + " giữ";
+            problem = holder == null ? "Không nghe được: " + Plain.why(t) : "Micro đang bị " + holder + " giữ";
         } finally {
             from.close();
             if (!talks) free(); // có thể Gemini sắp trả lời: khoan cho nhạc phát lại
@@ -473,7 +477,7 @@ public class VoiceService extends Service {
                     else understand(from, heard);
                 } catch (Throwable t) {
                     Log.w(TAG, "không nhận được giọng", t);
-                    result(null, "Giọng nói bị lỗi", String.valueOf(t.getMessage()));
+                    result(null, "Giọng nói bị lỗi", Plain.sentence(Plain.why(t)));
                 }
             }
         });
@@ -530,9 +534,8 @@ public class VoiceService extends Service {
 
     /** "Từ giờ em tên là Bống nha": nhớ luôn cho những lần sau. */
     private boolean keep(String heard, Gemini.Answer answer) {
-        String name = changed(Gemini.told(heard, answer.name), Config.geminiName(this)), role = changed(Gemini.told(heard, answer.role), Config.geminiRole(this)),
-                style = changed(Gemini.told(heard, answer.style), Config.geminiStyle(this));
-        if (style != null && !style.isEmpty() && (style = Gemini.style(style)).isEmpty()) style = null; // không phải một trong bốn văn phong
+        String[] told = Gemini.told(heard, answer, Config.geminiName(this), Config.geminiRole(this), Config.geminiStyle(this));
+        String name = told[0], role = told[1], style = told[2];
         if (name == null && role == null && style == null) return false;
         Config.setGeminiRole(this, name == null ? Config.geminiName(this) : name, role == null ? Config.geminiRole(this) : role, style == null ? Config.geminiStyle(this) : style);
         turnsRole = role(); // vẫn là cuộc trò chuyện này, đừng quên mấy câu vừa nói
@@ -545,11 +548,6 @@ public class VoiceService extends Service {
             @Override public void run() { KeyHook.say(getApplicationContext(), done); }
         });
         return true;
-    }
-
-    /** Có khi nó chép lại y cái đang dùng: vậy là không đổi gì. */
-    private static String changed(String said, String now) {
-        return said == null || Phrases.bare(said).equals(Phrases.bare(now)) ? null : said;
     }
 
     private String role() {
@@ -582,7 +580,7 @@ public class VoiceService extends Service {
                     if (e.badKey) state = Config.GEMINI_FAILED + e.getMessage(); // hết lượt hay quá tải thì mã khóa vẫn tốt
                 } catch (Exception e) {
                     Log.w(TAG, "không thử được Gemini", e);
-                    state = Config.GEMINI_FAILED + "Chưa thử được, xem lại mạng";
+                    state = Config.GEMINI_FAILED + "Chưa thử được mã khóa: " + Plain.why(e);
                 }
                 Config.setGeminiState(VoiceService.this, state);
             }
@@ -634,7 +632,7 @@ public class VoiceService extends Service {
                     finish(command != null ? VoiceCard.DONE : "Đã thôi".equals(title) || OVER.equals(title) ? VoiceCard.INFO : VoiceCard.FAIL, title, more);
                     if (chatting) next(NEXT_MS);
                 }
-                Intent i = KeyHook.command(VoiceService.this, "noi").putExtra("nghe", more.isEmpty() ? title : title + " " + more);
+                Intent i = KeyHook.command(VoiceService.this, "noi").putExtra("nghe", more.isEmpty() ? title : title + (more.startsWith("“") ? " " : ". ") + more);
                 if (command != null) i.putExtra("viec", command.action);
                 sendBroadcast(i);
             }

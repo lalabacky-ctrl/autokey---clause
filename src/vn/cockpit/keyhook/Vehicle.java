@@ -179,7 +179,7 @@ final class Vehicle {
             need(ROOF_TILT, "Xe này không hé được cửa sổ trời bằng lệnh");
             write("setBooleanProperty", boolean.class, ROOF_TILT, ROOF, true);
             Thread.sleep(GLASS_MS);
-            return "hé cửa sổ trời, đang ở " + read(WINDOW_POS, ROOF) + "%";
+            return "hé cửa sổ trời, đang ở " + shown(read(WINDOW_POS, ROOF), "%");
         }
         if (action.startsWith(POWER)) {
             need(HVAC_POWER, "Xe này không bật tắt được điều hòa bằng lệnh");
@@ -197,7 +197,7 @@ final class Vehicle {
             to = Math.max(COOLEST, Math.min(WARMEST, to));
             write("setFloatProperty", float.class, HVAC_TEMP, TEMP_AREA, to);
             Thread.sleep(CLIMATE_MS);
-            return "nhiệt độ " + did(to, read(HVAC_TEMP, TEMP_AREA)) + "°";
+            return "nhiệt độ " + shown(did(to, read(HVAC_TEMP, TEMP_AREA)), "°");
         }
         if (action.startsWith(FAN)) {
             need(HVAC_FAN, "Xe này không chỉnh được gió bằng lệnh");
@@ -206,7 +206,7 @@ final class Vehicle {
             int level = Math.max(1, Math.min(maxFan(), (int) to));
             write("setIntProperty", int.class, HVAC_FAN, FAN_AREA, level);
             Thread.sleep(CLIMATE_MS);
-            return "gió mức " + did(level, read(HVAC_FAN, FAN_AREA));
+            return "gió mức " + shown(did(level, read(HVAC_FAN, FAN_AREA)), "");
         }
         if (action.startsWith(INSIDE_AIR)) {
             need(HVAC_RECIRC, "Xe này không đổi được gió trong / ngoài bằng lệnh");
@@ -226,7 +226,7 @@ final class Vehicle {
             if (now instanceof Integer && (Integer) now > 0) write("setIntProperty", int.class, other, area, 0);
             write("setIntProperty", int.class, id, area, level);
             Thread.sleep(CLIMATE_MS);
-            return name + " mức " + did(level, read(id, area));
+            return name + " mức " + shown(did(level, read(id, area)), "");
         }
         if (AUTO.equals(action)) {
             need(HVAC_AUTO, "Xe này không có điều hòa tự động");
@@ -269,7 +269,7 @@ final class Vehicle {
             Object at = read(WINDOW_POS, area), was = before.get(i++);
             // Kính chạy lâu, chưa tới nơi cũng được. Không nhúc nhích mới là xe không làm.
             if (!(at instanceof Integer) || (Integer) at == percent || !at.equals(was)) stuck = false;
-            now.append(now.length() == 0 ? "" : ", ").append(name(area)).append(' ').append(at).append('%');
+            now.append(now.length() == 0 ? "" : ", ").append(name(area)).append(' ').append(shown(at, "%"));
         }
         if (stuck) throw new Refused("Xe chưa làm: " + now);
         return now.toString();
@@ -302,8 +302,15 @@ final class Vehicle {
     private static Object did(Object wanted, Object now) throws Refused {
         boolean same = now == null || (now instanceof Number && wanted instanceof Number
                 ? Math.abs(((Number) now).floatValue() - ((Number) wanted).floatValue()) < 0.3f : now.equals(wanted));
-        if (!same) throw new Refused("Xe chưa làm, đang là " + (now instanceof Boolean ? onOff(now) : now));
+        if (!same) throw new Refused("Xe chưa làm, đang là " + (now instanceof Boolean ? onOff(now) : shown(now, "")));
         return now;
+    }
+
+    /** 24.0 thì ghi 24, 24.5 thì ghi 24,5. Xe không trả lời thì nói là không rõ. */
+    private static String shown(Object value, String unit) {
+        if (!(value instanceof Number)) return "không rõ";
+        float n = ((Number) value).floatValue();
+        return (n == Math.round(n) ? String.valueOf(Math.round(n)) : String.valueOf(n).replace('.', ',')) + unit;
     }
 
     private static String onOff(Object value) {

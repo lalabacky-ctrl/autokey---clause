@@ -44,7 +44,7 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Phần thêm vào AutoKeyServer: đếm số lần bấm MODE / GELLY / trò chuyện và làm việc đã gán.
+ * Phần thêm vào AutoKeyServer: đếm số lần bấm MODE / GEELY / trò chuyện và làm việc đã gán.
  *
  * Mọi hàm được AutoKeyServer gọi đều bắt lỗi: nó giữ toàn bộ phím vô lăng nên không được phép sập.
  */
@@ -208,7 +208,7 @@ public final class KeyHook {
     }
 
     /**
-     * Gọi cho mỗi sự kiện của nút MODE / GELLY / trò chuyện.
+     * Gọi cho mỗi sự kiện của nút MODE / GEELY / trò chuyện.
      *
      * @return false = chưa gán gì cho nút này, AutoKeyServer làm việc mặc định như cũ
      */
@@ -335,7 +335,7 @@ public final class KeyHook {
                 return;
             }
             lastApp = null;
-            // Xe: giữ lâu MODE thì không đổi nguồn âm. GELLY thì về màn hình chính như thường.
+            // Xe: giữ lâu MODE thì không đổi nguồn âm. GEELY thì về màn hình chính như thường.
             if (longHold && Config.DEFAULT.equals(action) && Config.MODE.equals(key)) {
                 note(app, line + " → không làm gì (như xe)", null);
                 return;

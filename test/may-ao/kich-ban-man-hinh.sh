@@ -1,34 +1,10 @@
 #!/bin/bash
 # Chạm từng ô, từng mục trên màn hình AutoKey như người dùng, rồi bấm nút xem có chạy đúng cái vừa chọn không.
 # Máy ảo phải cài bản xe giả, đã adb root. Dùng: kich-ban-man-hinh.sh
-ADB=$ANDROID_HOME/platform-tools/adb
-APP=com.flyme.auto.keyserver; MAN_HINH=$APP/vn.cockpit.keyhook.SettingsActivity
-MODE=1090719744; GELLY=1090719232; NOI=1090651392 # NOI là nút trò chuyện
+source "$(dirname "$0")/tay.sh"
 CALC=com.android.calculator2/com.android.calculator2.Calculator; CLOCK=com.android.deskclock/com.android.deskclock.DeskClock
-hong=0
-cham() { if [ "$2" = 0 ]; then echo "ĐẠT   $1"; else echo "HỎNG  $1 | $3"; hong=$((hong + 1)); fi; }
 
-# Dựng Tay.java, chạy sẵn trong máy ảo, nói chuyện với nó qua đường ống.
-TAM=$(mktemp -d); JAR=$ANDROID_HOME/platforms/android-34/android.jar
-trap 'kill $TAY_PID 2>/dev/null; rm -rf "$TAM"; $ADB shell rm -f /data/local/tmp/tay.jar' EXIT
-javac -nowarn -encoding utf-8 -source 8 -target 8 -cp "$JAR" -d "$TAM" "$(dirname "$0")/Tay.java" 2>/dev/null \
-  && "$ANDROID_HOME/build-tools/34.0.0/d8" --min-api 28 --lib "$JAR" --output "$TAM/tay.jar" "$TAM"/*.class 2>/dev/null \
-  && $ADB push -q "$TAM/tay.jar" /data/local/tmp/tay.jar || { echo "Không dựng được Tay.java"; exit 1; }
-coproc TAY { $ADB shell "CLASSPATH=/system/framework/uiautomator.jar:/data/local/tmp/tay.jar exec app_process /system/bin Tay"; }
-read -r -t 60 dong <&"${TAY[0]}"; [ "$dong" = "san sang" ] || { echo "Tay.java không chạy được: $dong"; exit 1; }
-hoi() { local dong=; echo "$1|$2|$3" >&"${TAY[1]}"; read -r -t 60 dong <&"${TAY[0]}"; [ "$dong" = co ]; }
-thay() { hoi thay 1 "$1"; }        # chữ (mẫu) phải hiện trên màn hình
-an() { hoi cham "${2:-1}" "$1"; }  # chạm vào chữ này, cái thứ mấy
-an_lai() { hoi lai; }              # chạm lại chỗ vừa rồi
-go() { hoi go "" "$1"; }           # thay hết chữ trong ô đang gõ
-phim() { hoi phim; }               # bàn phím ảo phải đang hiện
-gia_tri() { $ADB shell settings get global "autokey_$1"; }
-dang_o() { $ADB shell dumpsys activity activities | grep -m1 mResumedActivity; }
-bam() { # nút, số lần, giữ (ms)
-  $ADB shell "cmd activity broadcast -a test.fakecar.KEY --ei prop $1 --ei clicks $2 --ei hold ${3:-80} --ei gap 120 >/dev/null"
-}
-sap() { $ADB shell logcat -d -v brief | grep -E "FATAL EXCEPTION|ANR in com.flyme"; }
-chon() { # tên ô, cột (1 GELLY, 2 MODE), tựa hộp, chữ để chạm trong hộp, tên cài đặt, giá trị phải thành, chữ phải hiện trên thẻ
+chon() { # tên ô, cột (1 GEELY, 2 MODE), tựa hộp, chữ để chạm trong hộp, tên cài đặt, giá trị phải thành, chữ phải hiện trên thẻ
   an "$1" "$2" && thay "$3" && an "$4" && thay "Cài đặt" && thay "$7" && [ "$(gia_tri "$5")" = "$6" ]
   cham "$3: chọn $4" $? "giá trị: $(gia_tri "$5")"
 }
@@ -41,10 +17,10 @@ $ADB shell "for k in mode home voice; do for n in 1 2 3 giu; do settings delete 
 thay "●  Đang chạy từ [0-9:]+"; cham "Mở AutoKey: báo phần phím đang chạy" $?
 thay "Bấm thử nút trên vô lăng để kiểm tra"; cham "Chưa bấm gì: nhắc bấm thử" $?
 
-chon "Bấm 1 lần.*" 1 "Nút GELLY  ·  bấm 1 lần" "Về app trước" home_1 app_truoc "Về app trước"
-chon "Bấm 2 lần" 1 "Nút GELLY  ·  bấm 2 lần" "Mở / tắt camera 360" home_2 cam360 "Mở / tắt camera 360"
-chon "Bấm 3 lần" 1 "Nút GELLY  ·  bấm 3 lần" "Clock" home_3 "app:$CLOCK" "Mở Clock"
-chon "Giữ nút" 1 "Nút GELLY  ·  giữ nút" "Về màn hình chính" home_giu mac_dinh "Về màn hình chính"
+chon "Bấm 1 lần.*" 1 "Nút GEELY  ·  bấm 1 lần" "Về app trước" home_1 app_truoc "Về app trước"
+chon "Bấm 2 lần" 1 "Nút GEELY  ·  bấm 2 lần" "Mở / tắt camera 360" home_2 cam360 "Mở / tắt camera 360"
+chon "Bấm 3 lần" 1 "Nút GEELY  ·  bấm 3 lần" "Clock" home_3 "app:$CLOCK" "Mở Clock"
+chon "Giữ nút" 1 "Nút GEELY  ·  giữ nút" "Về màn hình chính" home_giu mac_dinh "Về màn hình chính"
 chon "Bấm 1 lần.*" 2 "Nút MODE  ·  bấm 1 lần" "Calculator" mode_1 "app:$CALC" "Mở Calculator"
 chon "Bấm 2 lần" 2 "Nút MODE  ·  bấm 2 lần" "Về màn hình chính" mode_2 man_hinh_chinh "Về màn hình chính"
 chon "Bấm 3 lần" 2 "Nút MODE  ·  bấm 3 lần" "Đổi nguồn nhạc" mode_3 mac_dinh "Đổi nguồn nhạc"
@@ -70,19 +46,19 @@ thu() { # tên, nút, số lần, giữ, app phải hiện, dòng "Gần nhất"
   $ADB shell am start -W -n $MAN_HINH >/dev/null; thay "Gần nhất  .*$6"; cham "   và ghi đúng việc vừa làm" $? "nhật ký: $(gia_tri nhat_ky | tail -2 | head -1)"
 }
 thu "Bấm thử nút: MODE 1 lần ra Máy tính" $MODE 1 80 calculator2 "Nút MODE bấm 1 lần → Mở Calculator"
-thu "Bấm thử nút: GELLY 3 lần ra Đồng hồ" $GELLY 3 80 deskclock "Nút GELLY bấm 3 lần → Mở Clock"
+thu "Bấm thử nút: GEELY 3 lần ra Đồng hồ" $GEELY 3 80 deskclock "Nút GEELY bấm 3 lần → Mở Clock"
 thu "Bấm thử nút: MODE 2 lần về màn hình chính" $MODE 2 80 launcher3 "Nút MODE bấm 2 lần → Về màn hình chính"
-thu "Bấm thử nút: GELLY giữ về màn hình chính" $GELLY 1 1000 launcher3 "Nút GELLY giữ → Như xe"
+thu "Bấm thử nút: GEELY giữ về màn hình chính" $GEELY 1 1000 launcher3 "Nút GEELY giữ → Như xe"
 thu "Bấm thử nút: trò chuyện 1 lần ra Máy tính" $NOI 1 80 calculator2 "Nút trò chuyện bấm 1 lần → Mở Calculator"
 
-chon "Bấm 1 lần.*" 1 "Nút GELLY  ·  bấm 1 lần" "Về màn hình chính .như xe." home_1 mac_dinh "Bấm 1 lần  ·  như xe"
+chon "Bấm 1 lần.*" 1 "Nút GEELY  ·  bấm 1 lần" "Về màn hình chính .như xe." home_1 mac_dinh "Bấm 1 lần  ·  như xe"
 chon "Bấm 1 lần.*" 2 "Nút MODE  ·  bấm 1 lần" "Không làm gì" mode_1 khong "Không làm gì"
 chon "Bấm 2 lần" 2 "Nút MODE  ·  bấm 2 lần" "Không gán" mode_2 khong "Chưa gán"
 chon "Lúc máy lên" 1 "Lúc máy lên" "Không mở gì" khoi_dong khong "Không mở gì"
 
-an "Bấm 3 lần" 1 && thay "Nút GELLY  ·  bấm 3 lần" && an "Đóng" && thay "Cài đặt" && [ "$(gia_tri home_3)" = "app:$CLOCK" ]
+an "Bấm 3 lần" 1 && thay "Nút GEELY  ·  bấm 3 lần" && an "Đóng" && thay "Cài đặt" && [ "$(gia_tri home_3)" = "app:$CLOCK" ]
 cham "Mở hộp chọn rồi bấm Đóng: không đổi gì" $? "giá trị: $(gia_tri home_3)"
-an "Bấm 3 lần" 1 && thay "Nút GELLY  ·  bấm 3 lần" && $ADB shell input keyevent BACK && thay "Cài đặt" && [ "$(gia_tri home_3)" = "app:$CLOCK" ] \
+an "Bấm 3 lần" 1 && thay "Nút GEELY  ·  bấm 3 lần" && $ADB shell input keyevent BACK && thay "Cài đặt" && [ "$(gia_tri home_3)" = "app:$CLOCK" ] \
   && [[ $(dang_o) == *SettingsActivity* ]]
 cham "Mở hộp chọn rồi bấm phím quay lại: chỉ đóng hộp" $? "giá trị: $(gia_tri home_3), $(dang_o)"
 
@@ -98,11 +74,11 @@ $ADB shell logcat -c; an "Thử mở / tắt camera 360"; sleep 1; an_lai; sleep
 cham "Thử mở / tắt camera 360: mở rồi tắt" $? "$($ADB shell logcat -d -v brief -s FakeCar | tail -2)"
 an "Nhật ký" && thay "Bấm nút trên vô lăng là hiện thêm ngay ở đây."; cham "Mở Nhật ký" $?
 bam $MODE 3; thay ".*Nút MODE bấm 3 lần → Như xe.*Nút MODE nhấn.*"; cham "Đang xem nhật ký mà bấm nút: hiện thêm ngay, có cả lúc nhấn nhả" $?
-an "Đóng" && an "Cài đặt" && an "Thông tin" && thay "Tống Thanh Tâm . Lê Trung Lực" && thay "Hội chủ xe Coolray Geely Culy hội"
+an "‹" && an "Thông tin" && thay "Tống Thanh Tâm . Lê Trung Lực" && thay "Hội chủ xe Coolray Geely Culy hội"
 cham "Mở Thông tin: có tên chủ sở hữu và nhóm Zalo" $?
-an "Đóng" && an "Cài đặt" && an "Cập nhật" && thay "Đang chạy bản [0-9]+.*|Có bản mới [0-9]+|Không hỏi được GitHub.*"
+$ADB shell input keyevent BACK; an "Cập nhật" && thay "Đang chạy bản [0-9]+.*|Có bản mới [0-9]+|Không hỏi được GitHub.*"
 cham "Mở Cập nhật: có bản đang chạy, bản mới hoặc lý do chưa hỏi được" $?
-an "Đóng" && thay "Nút GELLY"; cham "Đóng hộp Cập nhật" $?
+an "Đóng" && thay "Nút GEELY"; cham "Đóng hộp Cập nhật" $?
 
 DAN="Bạn thân lâu năm, xưng tao gọi mày, nói thẳng, hay chọc ghẹo."; toi_vai() { an "Đóng"; an "Cài đặt" && an "Ra lệnh giọng nói" && an "Gemini: hiểu câu lạ, trò chuyện"; }
 an "Cài đặt" && an "Ra lệnh giọng nói" && an "Gemini: hiểu câu lạ, trò chuyện" && thay "Chưa đặt  ›" && an "Tên, vai, văn phong" && thay "Vai có sẵn, chạm để dùng"
@@ -113,14 +89,16 @@ an "Lưu" && thay "Bống ơi  ›" && [ "$(gia_tri gemini_ten)" = "Bống ơi" 
 cham "Bấm Lưu: nhớ tên và vai, bỏ dấu ngoặc" $? "$(gia_tri gemini_ten) | $(gia_tri gemini_vai)"
 toi_vai && an "Tên, vai, văn phong" && thay "Bống ơi" && an "$DAN" && go "Em gái miền Tây, xưng em gọi anh Hai" && an "Đóng" && [ "$(gia_tri gemini_vai)" = "$DAN" ]
 cham "Mở lại: còn nguyên. Sửa vai rồi bấm Đóng: không đổi gì" $? "$(gia_tri gemini_vai)"
-an "Cài đặt" && an "Ra lệnh giọng nói" && an "Gemini: hiểu câu lạ, trò chuyện" && an "Tên, vai, văn phong" && an "Bống ơi" && go "" && an "Lưu" && thay "Đã đặt  ›" && [ -z "$(gia_tri gemini_ten)" ]
+an "Cài đặt" && an "Ra lệnh giọng nói" && an "Gemini: hiểu câu lạ, trò chuyện" && an "Tên, vai, văn phong" && sleep 3 && an "Bống ơi" && sleep 1 && an "Bống ơi" && sleep 1 && thay "Lưu"
+cham "Chạm vào tên tiếng Việt: không bung bảng sửa chính tả tiếng Anh che hộp" $?
+go "" && an "Lưu" && thay "Đã đặt  ›" && [ -z "$(gia_tri gemini_ten)" ]
 cham "Xóa tên, còn vai: báo đã đặt" $? "$(gia_tri gemini_ten)"
 an "Tên, vai, văn phong" && an "$DAN" && go "" && an "Lưu" && thay "Chưa đặt  ›" && [ -z "$(gia_tri gemini_vai)" ]; cham "Xóa hết: về như chưa đặt" $? "$(gia_tri gemini_vai)"
 an "Tên, vai, văn phong" && an "Lịch sự" && an "Xéo xắt" && an "Lưu" && thay "Đã đặt  ›" && [ "$(gia_tri gemini_giong)" = "Xéo xắt" ]; cham "Chọn văn phong: chạm cái sau thì bỏ cái trước, Lưu là nhớ" $? "$(gia_tri gemini_giong)"
 an "Tên, vai, văn phong" && an "Xéo xắt" && an "Lưu" && thay "Chưa đặt  ›" && [ -z "$(gia_tri gemini_giong)" ]; cham "Chạm lại văn phong đang chọn: thôi chọn" $? "$(gia_tri gemini_giong)"
 an "Dán hoặc gõ mã khóa vào đây" && phim && thay "Dán hoặc gõ mã khóa vào đây" && thay "Lưu và thử" && thay "Đóng"; cham "Dán mã khóa: bàn phím không che ô mã, nút Lưu và thử, Đóng" $?
 $ADB shell input keyevent BACK; thay "Tên, vai, văn phong" && thay "Lưu và thử"; cham "Cất bàn phím: hộp nở lại như cũ" $?
-an "Đóng" && thay "Nút GELLY"; cham "Đóng hộp Gemini" $?
+an "Đóng" && thay "Nút GEELY"; cham "Đóng hộp Gemini" $?
 ! sap; cham "Hết bài vẫn không sập, không treo" $?
 
 $ADB shell "for k in mode home voice; do for n in 1 2 3 giu; do settings delete global autokey_\${k}_\$n; done; done >/dev/null"

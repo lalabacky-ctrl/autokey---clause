@@ -325,7 +325,8 @@ final class Phrases {
     private static final String[][] MEANS = {{"len (?:cua )?kinh", "đóng kính"}, {"ret(?: the| ghe)?", "lạnh quá"},
             {"tat (?:quat )?gio", "tắt điều hòa"}, {"(?:mo|bat) (?:quat gio|quat|gio)", "bật điều hòa"}, {"tat (?:tieng|loa|am luong|am thanh)", "tắt nhạc"},
             {"(?:lanh them|them lanh|tang (?:them |do |muc )?lanh)", "lạnh hơn"}, {"giam (?:bot |do |muc )?lanh", "bớt lạnh"},
-            {"tang do", "tăng nhiệt độ"}, {"(?:giam|ha) do", "giảm nhiệt độ"}};
+            {"tang do", "tăng nhiệt độ"}, {"(?:giam|ha) do", "giảm nhiệt độ"},
+            {"(?:thoi )?(?:im|tiem|tien) di|(?:thoi|phoi) khoi|thoi (?:duoc|du) roi|(?:noi )?du roi|(?:de|cho) (?:tao|toi|tui|minh|anh|chi|em) yen", "thôi"}}; // "im đi" nghe ra "tiêm đi", "thôi khỏi" nghe ra "phơi khỏi"
     private static final Pattern[] EXACT = new Pattern[MEANS.length];
 
     static {
@@ -534,12 +535,14 @@ final class Phrases {
         boolean forbids = FORBIDS.matcher(bare(heard)).find();
         for (String title : titles) {
             Command c = titled(title, commands);
+            if (c != null && Config.NONE.equals(c.action) && titles.size() > 1) continue; // "thôi tắt nhạc đi": việc kia mới đáng kể
             if (c == null || forbids && c.action.startsWith(Vehicle.PREFIX) && Vehicle.needsConfirm(c.action)) return null;
             if (actions.contains(c.action)) continue;
             picked.add(c);
             actions.add(c.action);
             names.add(c.title);
         }
+        if (picked.isEmpty()) return null;
         if (picked.size() == 1) return picked.get(0);
         // Cửa sổ trời còn mở thì xe không cho đóng rèm, mà một việc hỏng là các việc sau bỏ hết: để rèm làm sau cùng.
         String shade = Vehicle.glass(Vehicle.SHADE, 0);
@@ -554,7 +557,7 @@ final class Phrases {
 
     private static Command titled(String title, List<Command> commands) {
         String plain = bare(title);
-        for (Command c : commands) if (bare(c.title).equals(plain) && !Config.NONE.equals(c.action)) return c;
+        for (Command c : commands) if (bare(c.title).equals(plain)) return c;
         Matcher m = TITLE_DEGREES.matcher(plain);
         if (m.matches()) {
             int n = Integer.parseInt(m.group(1));

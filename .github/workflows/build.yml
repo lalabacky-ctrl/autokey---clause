@@ -75,6 +75,8 @@ jobs:
           - {ten: Nút vô lăng, nhom: nut}
           - {ten: Nút nhạc, nhom: nhac}
           - {ten: Màn hình cài đặt, nhom: man-hinh}
+          - {ten: Soát mọi màn ở bốn cỡ màn hình, nhom: soat}
+          - {ten: Đo độ nhanh và độ mượt, nhom: do-muot}
           - {ten: Khởi động lại máy, nhom: may-len}
           - {ten: Tự cập nhật, nhom: cap-nhat}
           - {ten: Nói ra lệnh, nhom: noi}

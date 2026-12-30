@@ -407,18 +407,18 @@ public class UpdateTest {
         }
         assertEquals(3, committed.size());
         assertEquals(Update.Step.READY, Update.step);
-        assertEquals("Không cài được bản 200: INSTALL_FAILED_UPDATE_INCOMPATIBLE", Update.problem);
+        assertEquals("Không cài được bản 200: bản này không hợp với bản đang có trên máy", Update.problem);
         assertTrue(check()); // hỏi lại vẫn nhắc lý do cũ
-        assertEquals("Không cài được bản 200: INSTALL_FAILED_UPDATE_INCOMPATIBLE", Update.problem);
+        assertEquals("Không cài được bản 200: bản này không hợp với bản đang có trên máy", Update.problem);
         String log = Config.readLog(app);
-        assertTrue(log, log.contains("Không cài được bản 200: INSTALL_FAILED_UPDATE_INCOMPATIBLE"));
+        assertTrue(log, log.contains("Không cài được bản 200: bản này không hợp với bản đang có trên máy (INSTALL_FAILED_UPDATE_INCOMPATIBLE)"));
         Update.installNow(app); settle(); // người bấm thì vẫn thử
         assertEquals(4, committed.size());
         assertNull("đang cài thì không hỏi, việc hẹn giờ cứ để dở", check());
         assertEquals(Update.Step.INSTALLING, Update.step);
         Update.refused(app, new Intent(Update.RESULT).putExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE_STORAGE));
         settle();
-        assertEquals("Không cài được bản 200: Android báo lỗi 6", Update.problem);
+        assertEquals("Không cài được bản 200: máy hết chỗ trống", Update.problem);
         byte[] fixed = publish("1", 201, ""); // có bản khác thì đếm lại từ đầu
         assertTrue(check());
         assertNull(Update.problem);
@@ -454,7 +454,8 @@ public class UpdateTest {
         commitThrows = true;
         boot();
         assertEquals(Update.Step.READY, Update.step);
-        assertTrue(Update.problem, Update.problem.contains("Android không nhận"));
+        assertEquals("Không cài được bản 200: lỗi lạ (IllegalStateException), thử lại sau", Update.problem);
+        assertTrue(Config.readLog(app), Config.readLog(app).contains("Android không nhận")); // câu gốc để trong nhật ký
         assertTrue(app.getPackageManager().getPackageInstaller().getMySessions().isEmpty());
     }
 
@@ -493,7 +494,7 @@ public class UpdateTest {
         FlowTest.tap(root, "Cài đặt");
         FlowTest.tap(FlowTest.dialog(), "Cập nhật"); settle();
         String text = FlowTest.texts(FlowTest.dialog()).toString();
-        assertTrue(text, text.contains("Đang dùng bản mới nhất") && text.contains("Đang chạy bản 100, cài lúc ") && text.contains("Tự cập nhật, ✓")
+        assertTrue(text, text.contains("Đang dùng bản mới nhất") && text.contains("Đang chạy bản 100, cài lúc ") && text.contains("Tự cập nhật, Đang bật")
                 && text.contains("Có mạng là tự tải về, lần máy lên sau tự cài.") && text.contains("Kiểm tra lại, Đóng"));
 
         FlowTest.tap(FlowTest.dialog(), "Tự cập nhật"); settle();
@@ -512,16 +513,16 @@ public class UpdateTest {
         assertTrue(text, text.contains("Đang cài bản mới…, Nút vô lăng ngưng chừng 20 giây. Màn hình này tắt đi, cài xong tự mở lại, máy chậm thì chừng một phút.,"));
         assertEquals(Arrays.asList(sha(apk)), committed);
 
-        Update.refused(app, new Intent(Update.RESULT).putExtra(PackageInstaller.EXTRA_STATUS, 1).putExtra(PackageInstaller.EXTRA_STATUS_MESSAGE, "hết chỗ"));
+        Update.refused(app, new Intent(Update.RESULT).putExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE_STORAGE).putExtra(PackageInstaller.EXTRA_STATUS_MESSAGE, "INSTALL_FAILED_INSUFFICIENT_STORAGE"));
         settle();
         text = FlowTest.texts(FlowTest.dialog()).toString();
-        assertTrue(text, text.contains("Không cài được bản 200: hết chỗ") && text.contains("Cài ngay, Đóng"));
+        assertTrue(text, text.contains("Không cài được bản 200: máy hết chỗ trống, ") && !text.contains("INSTALL_FAILED") && text.contains("Cài ngay, Đóng"));
 
         first.stop(0); second.stop(0); installed(200); // như vừa lên bản mới, rồi mất mạng
         FlowTest.dialog();
         Update.check(app, null); settle();
         text = FlowTest.texts(FlowTest.dialog()).toString();
-        assertTrue(text, text.contains("Không hỏi được GitHub, xem lại mạng, giờ và chỗ trống trên máy."));
+        assertTrue(text, text.contains("Không hỏi được GitHub: không có mạng."));
     }
 
     /** Android hết chỗ nhận việc hẹn giờ. */

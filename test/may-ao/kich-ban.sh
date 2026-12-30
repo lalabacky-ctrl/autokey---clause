@@ -6,7 +6,7 @@ ADB=$ANDROID_HOME/platform-tools/adb
 # Máy ảo có sẵn một tiến trình đọc nhật ký liên tục, nó làm "logcat -c" chừa lại 3 giây cuối nên chấm sai. Tắt nó đi.
 $ADB shell "setprop ctl.stop goldfish-logcat" || echo "Chưa có quyền root: chạy adb root trước, không thì chấm có thể sai"
 APP=com.flyme.auto.keyserver
-MODE=1090719744; GELLY=1090719232; NOI=1090651392 # NOI là nút trò chuyện
+MODE=1090719744; GEELY=1090719232; NOI=1090651392 # NOI là nút trò chuyện
 CAN_SO=289408001 # tín hiệu cần số: xe giả gửi 1 rồi 2, dừng ở 2 là số lùi. Khởi động lại phần phím mới hết lùi
 APP_CALC="app:com.android.calculator2/com.android.calculator2.Calculator"
 APP_CLOCK="app:com.android.deskclock/com.android.deskclock.DeskClock"
@@ -78,7 +78,7 @@ DANG_O=; CHEN=
 
 for k in mode home voice; do for n in 1 2 3 giu; do gan $k $n -; done; done
 $ADB shell settings delete global autokey_khoi_dong >/dev/null
-thu "GELLY chưa gán, bấm 1 lần: về màn hình chính như xe" $GELLY 1 80 120 $NHA "GELLY nhấn — để xe xử lý"
+thu "GEELY chưa gán, bấm 1 lần: về màn hình chính như xe" $GEELY 1 80 120 $NHA "GEELY nhấn — để xe xử lý"
 thu "MODE chưa gán, bấm 1 lần: đổi nguồn âm như xe" $MODE 1 80 120 $SET "$DOI_NGUON"
 gan mode 2 cam360
 thu "MODE gán 2 lần = camera, bấm 1 lần: đổi nguồn âm như xe" $MODE 1 80 120 $SET "$DOI_NGUON" $CAMERA
@@ -95,12 +95,12 @@ thu "MODE lỡ tay bấm 3 lần: chỉ mở camera 360, cái dư bỏ qua" $MOD
 thu "MODE lỡ tay bấm 4 lần: chỉ tắt camera 360, hai cái dư bỏ qua" $MODE 4 80 120 $SET "camera 360 tat" "$DOI_NGUON|camera 360 mo"
 thu "MODE giữ 1,5 giây: không làm gì, như xe" $MODE 1 1500 120 $SET "giữ lâu → không làm gì" "$DOI_NGUON|$CAMERA"
 gan home 2 $APP_CLOCK; gan home 3 $APP_CALC
-thu "GELLY bấm 3 lần: mở Máy tính" $GELLY 3 80 120 com.android.calculator2 "GELLY bấm 3 lần"
-thu "GELLY bấm 2 lần: mở Đồng hồ" $GELLY 2 80 120 com.android.deskclock "GELLY bấm 2 lần"
-thu "GELLY bấm 1 lần: về màn hình chính" $GELLY 1 80 120 $NHA "GELLY bấm 1 lần"
+thu "GEELY bấm 3 lần: mở Máy tính" $GEELY 3 80 120 com.android.calculator2 "GEELY bấm 3 lần"
+thu "GEELY bấm 2 lần: mở Đồng hồ" $GEELY 2 80 120 com.android.deskclock "GEELY bấm 2 lần"
+thu "GEELY bấm 1 lần: về màn hình chính" $GEELY 1 80 120 $NHA "GEELY bấm 1 lần"
 CHEN="cmd activity broadcast -a test.fakecar.KEY --ei prop $MODE --ei clicks 2 --ei hold 80 --ei gap 120 >/dev/null;"
-thu "GELLY bấm 3 lần, MODE bấm 2 lần chen vào: nút nào đếm riêng nút nấy" $GELLY 3 80 120 com.android.calculator2 "GELLY bấm 3 lần" "GELLY bấm [12] lần|MODE bấm 1 lần"
-thu "Chen như vậy lần nữa: MODE vẫn đếm đủ 2 lần" $GELLY 3 80 120 com.android.calculator2 "MODE bấm 2 lần → cam360" "GELLY bấm [12] lần|MODE bấm 1 lần"
+thu "GEELY bấm 3 lần, MODE bấm 2 lần chen vào: nút nào đếm riêng nút nấy" $GEELY 3 80 120 com.android.calculator2 "GEELY bấm 3 lần" "GEELY bấm [12] lần|MODE bấm 1 lần"
+thu "Chen như vậy lần nữa: MODE vẫn đếm đủ 2 lần" $GEELY 3 80 120 com.android.calculator2 "MODE bấm 2 lần → cam360" "GEELY bấm [12] lần|MODE bấm 1 lần"
 CHEN=; gan mode 1 man_hinh_chinh; gan mode 2 -
 thu "MODE gán về màn hình chính" $MODE 1 80 120 $NHA "MODE bấm 1 lần → man_hinh_chinh" "$DOI_NGUON"
 gan mode 1 $APP_CALC
@@ -128,18 +128,18 @@ thu "MODE giữ: mở Đồng hồ" $MODE 1 1000 120 $CLOCK "MODE giữ → app:
 gan mode giu app_truoc; DANG_O=$MO_CALC
 thu "MODE giữ gán Về app trước" $MODE 1 1000 120 $SET "MODE giữ → ve:$SET" "MODE bấm"
 gan mode giu -; gan home giu cam360; DANG_O=
-thu "GELLY chỉ gán giữ, bấm ngắn: về màn hình chính như xe" $GELLY 1 80 120 $NHA "GELLY bấm 1 lần → mac_dinh" $CAMERA
-thu "GELLY giữ: mở camera 360" $GELLY 1 1000 120 $SET "camera 360 mo" "GELLY bấm"
+thu "GEELY chỉ gán giữ, bấm ngắn: về màn hình chính như xe" $GEELY 1 80 120 $NHA "GEELY bấm 1 lần → mac_dinh" $CAMERA
+thu "GEELY giữ: mở camera 360" $GEELY 1 1000 120 $SET "camera 360 mo" "GEELY bấm"
 DANG_O=$MO_CALC
 thu "Camera 360 đang phủ lên app, bấm nút của app: tắt camera, app vẫn ở đó" $MODE 1 80 120 $CALC "camera 360 tat" "→ ve:|camera 360 mo"
 DANG_O=
 thu "Camera đã tắt, bấm mở app: không bật camera lên" $MODE 1 80 120 $CALC "MODE bấm 1 lần → app:$CALC" "camera 360"
-thu "GELLY giữ: mở lại camera 360" $GELLY 1 1000 120 $SET "camera 360 mo"
+thu "GEELY giữ: mở lại camera 360" $GEELY 1 1000 120 $SET "camera 360 mo"
 thu "Đang xem camera 360, bấm mở app khác: tắt camera, app hiện ra" $MODE 1 80 120 $CALC "camera 360 tat" "camera 360 mo"
-thu "GELLY giữ lần nữa: mở camera 360" $GELLY 1 1000 120 $SET "camera 360 mo"
-thu "Đang xem camera 360, bấm về màn hình chính: tắt camera" $GELLY 1 80 120 $NHA "camera 360 tat" "camera 360 mo"
-thu "Bật camera 360 để tắt bằng nút" $GELLY 1 1000 120 $SET "camera 360 mo"
-thu "GELLY giữ lần nữa: tắt camera 360" $GELLY 1 1000 120 $SET "camera 360 tat"
+thu "GEELY giữ lần nữa: mở camera 360" $GEELY 1 1000 120 $SET "camera 360 mo"
+thu "Đang xem camera 360, bấm về màn hình chính: tắt camera" $GEELY 1 80 120 $NHA "camera 360 tat" "camera 360 mo"
+thu "Bật camera 360 để tắt bằng nút" $GEELY 1 1000 120 $SET "camera 360 mo"
+thu "GEELY giữ lần nữa: tắt camera 360" $GEELY 1 1000 120 $SET "camera 360 tat"
 gan home giu -
 gan mode 1 app:khong.co/khong.co.App
 thu "MODE gán app đã gỡ: báo lên màn hình, không sập" $MODE 1 80 120 $SET "báo: App gán cho Nút MODE đã gỡ" "$DOI_NGUON|$CAMERA"
@@ -168,7 +168,7 @@ gan voice 1 $APP_CALC
 gan mode 1 $APP_CALC; gan mode 2 app_truoc; gan home giu cam360
 $ADB shell "cmd activity broadcast -a test.fakecar.KEY --ei prop $CAN_SO --ei clicks 1 >/dev/null"
 thu "Đang lùi mà camera 360 chưa hiện: nút vẫn mở app như xe" $MODE 1 80 120 $CALC "MODE bấm 1 lần → app:$CALC"
-thu "Đang lùi: giữ GELLY vẫn mở được camera 360" $GELLY 1 1000 120 $SET "camera 360 mo"
+thu "Đang lùi: giữ GEELY vẫn mở được camera 360" $GEELY 1 1000 120 $SET "camera 360 mo"
 thu "Đang lùi nhìn camera 360, bấm nút mở app: không mở gì đè lên" $MODE 1 80 120 $SET "đang lùi xe, không mở app" "START u0 .*$CALC"
 thu "Đang lùi nhìn camera 360, bấm nút trò chuyện: không mở gì đè lên" $NOI 1 80 120 $SET "đang lùi xe, không mở app" "START u0 .*$CALC"
 thu "Đang lùi nhìn camera 360, bấm về app trước: đứng yên" $MODE 2 80 120 $SET "đang lùi xe, không mở app" "→ ve:|camera 360 tat"

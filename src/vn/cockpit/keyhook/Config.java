@@ -26,7 +26,7 @@ import java.util.regex.Pattern;
  */
 final class Config {
     static final String MODE = "mode";
-    /** Nút GELLY: AutoKeyServer gọi là "home". */
+    /** Nút GEELY: AutoKeyServer gọi là "home". */
     static final String HOME = "home";
     /** Nút trò chuyện (hình người nói): xe dùng để gọi trợ lý. */
     static final String VOICE = "voice";
@@ -83,7 +83,7 @@ final class Config {
     static String keyName(String key) {
         switch (key) {
             case MODE: return "Nút MODE";
-            case HOME: return "Nút GELLY";
+            case HOME: return "Nút GEELY";
             case VOICE: return "Nút trò chuyện";
             case NEXT: return "Nút bài kế";
             case PREVIOUS: return "Nút bài trước";

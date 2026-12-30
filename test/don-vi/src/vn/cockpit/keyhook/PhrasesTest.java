@@ -144,6 +144,14 @@ public class PhrasesTest {
         means(null, "tâm sự", "nói chuyện", "trò chuyện", "nói chuyện với nhau", "tâm sự với tao đi", "kể chuyện vui đi", "buồn quá nói chuyện đi");
     }
 
+    /** Mấy câu này nghe chệch riết một kiểu: "im đi" ra "tiêm đi", "thôi khỏi" ra "phơi khỏi". */
+    @Test public void thoiKhongNoiNua() {
+        means(Config.NONE, "thôi", "thôi khỏi", "phơi khỏi", "im đi", "tiêm đi", "tiên đi nha", "thôi im đi", "tạm biệt", "tạm biệt nha",
+                "thôi được rồi", "thôi được rồi nha", "thôi đủ rồi", "đủ rồi", "nói đủ rồi nha",
+                "để tao yên", "để tao yên một chút", "cho anh yên đi");
+        for (String s : new String[]{"tiêm vắc xin đi", "để anh yên tâm lái xe", "tiên đi chợ chưa về", "thôi được rồi kể tiếp đi", "thôi chết quên mang bóp rồi", "thôi kể chuyện khác đi", "ăn đủ no rồi"}) assertNull(s, Phrases.match(s, commands()));
+    }
+
     /** Máy có sẵn app tên Camera, Nhạc: nói "mở camera" vẫn là camera 360. */
     @Test public void lenhCoSanDuocUuTien() {
         List<Phrases.Command> more = commands();

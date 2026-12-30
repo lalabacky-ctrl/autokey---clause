@@ -111,9 +111,9 @@ final class Voice {
                     String sha256 = Download.get((p.source == null ? source : p.source) + p.name, null, part, p.size, new Download.Progress() {
                         @Override public void at(long bytes) { progress.at((int) ((before + bytes) * 100 / all)); }
                     });
-                    if (!sha256.equals(p.sha256)) throw new IOException("file tải về không đúng");
+                    if (!sha256.equals(p.sha256)) throw new Plain.Told("file tải về không đúng");
                     p.fit(part);
-                    if (!part.renameTo(in(c, p.name))) throw new IOException("không ghi được file");
+                    if (!part.renameTo(in(c, p.name))) throw new Plain.Told("không ghi được file");
                     return;
                 } catch (IOException e) {
                     Log.w(TAG, "không tải được " + p.name + ", lần " + n, e);
@@ -254,7 +254,7 @@ final class Voice {
     static OfflineRecognizer open(Context c) throws IOException {
         if (EAR.broken(c)) {
             Config.setVoiceState(c, "");
-            throw new IOException("Bộ nghe bị hỏng. Vào AutoKey, Cài đặt, tải lại.");
+            throw new Plain.Told("Bộ nghe bị hỏng. Vào AutoKey, Cài đặt, tải lại.");
         }
         library(c);
         OfflineRecognizer opened = new OfflineRecognizer(EAR.in(c, ENCODER).getPath(), EAR.in(c, DECODER).getPath(), EAR.in(c, JOINER).getPath(),
@@ -270,11 +270,11 @@ final class Voice {
     static Speaker.Reader openReader(Context c) throws IOException {
         if (READER.broken(c)) {
             Config.setReaderState(c, "");
-            throw new IOException("Giọng đọc bị hỏng. Vào AutoKey, Cài đặt, tải lại.");
+            throw new Plain.Told("Giọng đọc bị hỏng. Vào AutoKey, Cài đặt, tải lại.");
         }
         library(c);
         final OfflineTts opened = new OfflineTts(READER.in(c, VOICE).getPath(), READER.in(c, SOUNDS).getPath(), READER.in(c, DATA).getPath(), SLOWER, 2);
-        if (opened.read("ừ").length == 0) throw new IOException("giọng đọc không ra tiếng");
+        if (opened.read("ừ").length == 0) throw new Plain.Told("giọng đọc không ra tiếng");
         READER.opened(c);
         return new Speaker.Reader() {
             @Override public int rate() { return opened.rate(); }

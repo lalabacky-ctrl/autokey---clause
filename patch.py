@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Vá AutoKeyServer: gán nút MODE / GELLY bấm 1/2/3 lần, nút nhạc điều khiển thẳng app đang phát, thêm màn hình "AutoKey".
+"""Vá AutoKeyServer: gán nút MODE / GEELY bấm 1/2/3 lần, nút nhạc điều khiển thẳng app đang phát, thêm màn hình "AutoKey".
 
 Đầu vào: bản AutoKeyServer đã vá cho Coon, lấy từ kho g-e-n-v/coon-hub (kiểm tra SHA-256).
 Đầu ra:  AutoKey.apk (vẫn là com.flyme.auto.keyserver), ký bằng khóa platform (keys/platform.p12).
@@ -29,7 +29,7 @@ BASE_URL = ("https://github.com/g-e-n-v/coon-hub/releases/download/hub-2026.11.1
             "com.flyme.auto.keyserver-2026111301.apk")
 BASE_SHA256 = "ee25be338fe0ded4b1a8981d42e44c0d14a17fcff7a72195215b4a6c20ce65aa"
 BASE_VERSION = 2026111301
-NEW_VERSION = 2026122908
+NEW_VERSION = 2026122909
 # Bản này có gì mới: hiện trong hộp "Cập nhật" trên xe.
 NEWS = ("Ra lệnh bằng giọng nói tiếng Việt, không cần mạng: gán cho một nút rồi nói “mở YouTube”, “bật điều hòa”, “hạ kính một nửa”... "
         "Có mã khóa Gemini miễn phí thì nói tự nhiên, trò chuyện thành tiếng, đặt tên, giao vai, chọn văn phong cho nó được. "
@@ -190,7 +190,7 @@ def main():
         run(build_tools / "d8", "--min-api", "28", "--lib", android_jar, "--classpath", stubs,
             "--output", dex, *sorted(hook.rglob("*.class")))
 
-        # 2. Sửa vài chỗ trong classes.dex: lúc khởi động, nút MODE / GELLY / trò chuyện, nút nhạc
+        # 2. Sửa vài chỗ trong classes.dex: lúc khởi động, nút MODE / GEELY / trò chuyện, nút nhạc
         with zipfile.ZipFile(base) as z:
             if "classes3.dex" in z.namelist():
                 sys.exit("APK gốc đã có classes3.dex. Bản gốc đã khác.")

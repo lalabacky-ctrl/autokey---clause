@@ -16,6 +16,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
+import java.net.SocketTimeoutException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -40,7 +41,7 @@ final class Gemini {
     private static final String WHERE = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
     /** Mẫu chính và mẫu dự phòng, đều miễn phí, mỗi mẫu có lượt riêng: mẫu chính hết lượt hay quá tải thì hỏi mẫu kia. */
     static final String[] MODELS = {"gemini-3.5-flash-lite", "gemini-3.1-flash-lite"};
-    private static final int CONNECT_MS = 3_000, READ_MS = 6_000, CHAT_READ_MS = 12_000, MOST_BYTES = 64 * 1024, MOST_WORDS = 40, CHAT_WORDS = 120;
+    private static final int CONNECT_MS = 3_000, READ_MS = 6_000, CHAT_READ_MS = 8_000, MOST_BYTES = 64 * 1024, MOST_WORDS = 40, CHAT_WORDS = 120;
     /** Nhớ chừng này lượt gần nhất. */
     static final int MOST_TURNS = 10;
     /** Mẫu nào hết lượt của phút, hết lượt của ngày hay không còn nữa thì cho nghỉ chừng này, kẻo câu nào cũng phải chờ nó từ chối rồi mới hỏi mẫu kia. */
@@ -163,8 +164,18 @@ final class Gemini {
                 if (other) model = 1 - model;
                 else SystemClock.sleep(AGAIN_MS); // gói miễn phí hay bị quá tải chốc lát
                 Log.w(TAG, "Gemini từ chối, hỏi lại " + MODELS[model]);
+            } catch (Slow e) {
+                if (left == 0 || dropped) throw e;
+                if (!resting(1 - model)) model = 1 - model;
+                left = 1; // chờ hai lần là đủ lâu rồi
+                Log.w(TAG, "Gemini im quá lâu, hỏi lại " + MODELS[model]);
             }
         }
+    }
+
+    /** Gửi được rồi mà nó im. Đo 326 câu: 99 câu trong 100 trả lời trong 8 giây, câu nào quá chừng đó thì gần như im luôn, mà hỏi lại thì được liền. */
+    private static final class Slow extends IOException {
+        Slow(Throwable why) { super(why); }
     }
 
     /** Cả hai mẫu cùng nghỉ thì báo cái nào có lại trước. */
@@ -203,7 +214,12 @@ final class Gemini {
             try (OutputStream out = http.getOutputStream()) {
                 out.write(body);
             }
-            int code = http.getResponseCode();
+            int code;
+            try {
+                code = http.getResponseCode();
+            } catch (SocketTimeoutException e) {
+                throw new Slow(e);
+            }
             if (code == 200) return answer(read(http.getInputStream()));
             String why = read(http.getErrorStream());
             Log.w(TAG, "Gemini trả lời " + code + ": " + why.substring(0, Math.min(300, why.length())).replaceAll("\\s+", " "));
@@ -215,10 +231,11 @@ final class Gemini {
     }
 
     /** Bản giả lập có lớp trả lời giả để thử, bản cho xe không có lớp này. */
-    private static String fake(String heard) throws Refused {
+    private static String fake(String heard) throws Refused, Slow {
         try {
             return (String) Class.forName("vn.cockpit.keyhook.GeminiGia").getDeclaredMethod("answer", String.class).invoke(null, heard);
         } catch (java.lang.reflect.InvocationTargetException e) {
+            if (e.getCause() instanceof SocketTimeoutException) throw new Slow(e.getCause());
             throw refusal(Integer.parseInt(e.getCause().getMessage()), "");
         } catch (ReflectiveOperationException e) {
             return null;
@@ -281,7 +298,7 @@ final class Gemini {
     static final String[][] STYLES = {
             {"Lịch sự", "lịch sự, lễ phép, có dạ có thưa, không nói trống không, không đùa quá trớn.", "xưng em gọi anh chị, người nói có xưng mày tao cũng không xưng lại như vậy"},
             {"Xéo xắt", "xéo xắt, đanh đá, lời lẽ sắc như dao, hay nói móc, nói mát, trách yêu cho vui, vậy mà vẫn lo cho người ta. Không chửi tục, không chê ngoại hình, không đem tai nạn, chết chóc, chuyện đau buồn ra đùa.", "xưng hô theo người nói"},
-            {"Chuyên nghiệp", "chuyên nghiệp như trợ lý của giám đốc: gọn, rõ, đi thẳng vào việc, không biết thì nói không biết, không đùa, không cảm thán, không nha, không nhé.", "xưng tôi gọi bạn"},
+            {"Chuyên nghiệp", "chuyên nghiệp như trợ lý của giám đốc: điềm đạm, gọn, rõ, đi thẳng vào việc, không cảm thán, không nha, không nhé. Nhờ kể chuyện, nói chuyện cho đỡ buồn thì vẫn làm đàng hoàng, chỉ là giọng điềm đạm.", "xưng tôi gọi bạn"},
             {"Nhỏ nhẹ", "nhỏ nhẹ, dịu dàng, ân cần, câu ngắn và mềm, hay dỗ dành, hay hỏi han, cuối câu hay có nha, nè, nghen.", "xưng em gọi anh chị, không xưng mày tao"}};
 
     private static String styles() {
@@ -290,8 +307,9 @@ final class Gemini {
         return all.toString();
     }
 
-    private static final String CHAT = "\nKhi \"lenh\" rỗng thì viết câu trả lời vào \"noi\", máy sẽ đọc nó lên cho người lái nghe. Có lệnh thì để \"noi\" rỗng.\n"
-            + "Xe chỉ làm những gì nằm trong \"lenh\". \"noi\" chỉ là lời nói, không làm được gì: trong \"noi\" đừng bao giờ nói mình đã, đang hay sẽ chỉnh gì trong xe, mở nhạc, mở app. Muốn rủ người ta mở nhạc hay chỉnh gì thì hỏi, họ chịu rồi lượt sau mới chọn lệnh. Bạn không hát được: nhờ hát thì đùa một câu rồi hỏi có muốn mở nhạc không. Người ta than nóng, lạnh, ngộp, chói thì chọn lệnh, đừng chỉ nói suông.\n"
+    private static final String CHAT = "Thôi (chỉ khi người ta không muốn nói chuyện với bạn nữa, như: để tao yên, nói nhiều quá nghỉ đi, tao lo lái xe đây, tạm biệt. Muốn đổi chuyện khác thì không phải)\n"
+            + "\nKhi \"lenh\" rỗng thì viết câu trả lời vào \"noi\", máy sẽ đọc nó lên cho người lái nghe. Có lệnh thì để \"noi\" rỗng.\n"
+            + "Xe chỉ làm những gì nằm trong \"lenh\". \"noi\" chỉ là lời nói, không làm được gì: trong \"noi\" đừng bao giờ nói mình đã, đang hay sẽ chỉnh gì trong xe, mở nhạc, mở app. Muốn rủ người ta mở nhạc hay chỉnh gì thì hỏi, chỉ rủ việc có trong danh sách lệnh, họ chịu rồi lượt sau mới chọn lệnh. Bạn không hát được: nhờ hát thì đùa một câu rồi hỏi có muốn mở nhạc không. Người ta than nóng, lạnh, ngộp, chói thì chọn lệnh, đừng chỉ nói suông.\n"
             + "Bạn là bạn đồng hành trên xe: thân thiện, tự nhiên, vui vẻ, nói tiếng Việt như người ta nói chuyện hằng ngày. Người nói xưng hô sao thì xưng hô theo đúng vậy: người ta gọi \"mày\" xưng \"tao\" thì bạn cũng xưng \"tao\" gọi \"mày\"; "
             + "gọi \"em\" thì xưng \"em\" gọi \"anh\" hoặc \"chị\"; không rõ thì xưng \"mình\" gọi \"bạn\".\n"
             + "Trả lời ngắn, một tới ba câu. Nhờ kể chuyện, giải thích thì được dài hơn, nhưng không quá tám câu. Người ta đang lái xe, chỉ nghe chứ không nhìn: "
@@ -303,8 +321,8 @@ final class Gemini {
             + "Người ta đáp một tiếng lạc lõng như hương, thư, cậu, hung, vui thì đó là ừ, có, không hay rồi bị nghe nhầm: đoán theo câu bạn vừa nói rồi nói tiếp, đừng nhắc tới chữ nghe nhầm.\n"
             + "\"ten\", \"vai\", \"giong\" thì để rỗng. Chỉ khi câu vừa nói dặn rõ từ nay bạn tên gì thì ghi tên đó vào \"ten\"; "
             + "dặn từ nay ăn nói lịch sự, xéo xắt, chuyên nghiệp hay nhỏ nhẹ, hay ý gần như vậy, thì ghi đúng một trong bốn chữ này vào \"giong\": " + styles() + "; "
-            + "dặn rõ từ nay xưng hô sao, đóng vai gì, tính tình khác bốn chữ đó, hay hễ nghe câu nào thì làm lệnh nào thì ghi trọn vai mới vào \"vai\", một hai câu gọn, gồm cả phần vai cũ còn dùng. "
-            + "Bảo bỏ cái nào, hay nói bình thường lại, thì ghi chữ \"bỏ\" vào chỗ đó. Máy nhớ luôn cho những lần sau, nên lúc đó \"lenh\" để rỗng, \"noi\" thì nhận lời. Còn chuyện khác người ta kể thì lát nữa bạn quên, đừng hứa sẽ nhớ.\n";
+            + "dặn rõ từ nay xưng hô sao, đóng vai gì, tính tình khác bốn chữ đó, hay hễ nghe câu nào thì làm lệnh nào thì ghi trọn vai mới vào \"vai\", một hai câu gọn, gồm cả phần vai cũ còn dùng, cách xưng hô thì chép y lời dặn, ví dụ: xưng em gọi anh. "
+            + "Bảo bỏ tên, bỏ vai, hay nói bình thường lại, thì ghi chữ \"bỏ\" vào chỗ đó, đừng ghi lại cái cũ. Máy nhớ luôn cho những lần sau, nên lúc đó \"lenh\" để rỗng, \"noi\" thì nhận lời. Còn chuyện khác người ta kể thì lát nữa bạn quên, đừng hứa sẽ nhớ.\n";
 
     private static final Pattern TELLS = Pattern.compile("\\b(?:tu (?:gio|nay|bay gio|day)|ten|vai|xung|goi|nho|khi|he|bo|noi|giong|van phong)\\b");
 
@@ -318,20 +336,65 @@ final class Gemini {
         return Phrases.bare(said).equals("bo") ? "" : said;
     }
 
+    /**
+     * Như trên, cho cả tên, vai và văn phong, so với cái đang dùng.
+     *
+     * @return tên, vai, văn phong từ nay: null là để nguyên, rỗng là bỏ
+     */
+    static String[] told(String heard, Answer said, String name, String role, String style) {
+        String newName = changed(told(heard, said.name), name), newRole = changed(told(heard, said.role), role), newStyle = changed(told(heard, said.style), style);
+        if (newStyle != null && !newStyle.isEmpty() && (newStyle = style(newStyle)).isEmpty()) newStyle = null; // không phải một trong bốn văn phong
+        if (newRole != null) newRole = changed(addressed(role, newRole), role);
+        // "Nói bình thường lại đi" là chán cái văn phong. Nó hay bỏ nhầm cái vai.
+        if (!style.isEmpty() && ("".equals(newRole) || "".equals(newStyle)) && PLAINLY.matcher(Phrases.bare(heard)).find()) {
+            newRole = null;
+            newStyle = "";
+        }
+        return new String[]{newName, newRole, newStyle};
+    }
+
+    private static final Pattern PLAINLY = Pattern.compile("\\bnoi (?:chuyen |nang )?(?:lai |cho )?binh thuong\\b");
+
+    /** Có khi nó chép lại y cái đang dùng: vậy là không đổi gì. */
+    private static String changed(String said, String now) {
+        return said == null || Phrases.bare(said).equals(Phrases.bare(now)) ? null : said;
+    }
+
+    /** Chỉ dặn lại cách xưng hô thì phần kia của vai giữ nguyên: em gái miền Tây mà bảo xưng con gọi ba thì vẫn là em gái miền Tây. */
+    private static String addressed(String role, String said) {
+        String only = said.replaceAll("[.\\s]+$", "");
+        if (role.isEmpty() || !ADDRESS.matcher(only).matches()) return said;
+        only = only.substring(0, 1).toLowerCase(Locale.ROOT) + only.substring(1);
+        Matcher old = ADDRESS.matcher(role);
+        return old.find() ? role.substring(0, old.start()) + only + role.substring(old.end()) : role.replaceAll("[.,\\s]+$", "") + ", " + only;
+    }
+
     /** @return tên văn phong đúng như trong STYLES, rỗng nếu không có cái nào như vậy */
     static String style(String said) {
         for (String[] one : STYLES) if (Phrases.bare(one[0]).equals(Phrases.bare(said))) return one[0];
         return "";
     }
 
+    /** Cách xưng hô ghi trong vai: "xưng bác gọi con", "gọi tôi là sếp". */
+    private static final Pattern ADDRESS = Pattern.compile("xưng ([^,.;\\n]+?),? (?:và )?gọi ([^,.;\\n]+)|(?:xưng|gọi) (?!điện|xe |món )[^,.;\\n]+", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
+    /** Nói thẳng ai là ai. Chỉ ghi "xưng bác gọi con" thì có khi nó hiểu ngược, gọi người lái là bác. */
+    private static String address(String role) {
+        Matcher told = ADDRESS.matcher(role);
+        if (!told.find()) return "";
+        if (told.group(1) == null) return "Xưng hô như vai dặn: " + told.group() + ".";
+        return "Bạn tự xưng là \"" + told.group(1) + "\", gọi người nói là \"" + told.group(2).replaceFirst("(?iu)^(?:tôi|tao|tui|mình|người nói|người lái|chủ xe) là ", "") + "\", câu nào cũng vậy.";
+    }
+
     /** Tên và vai để sau cùng, cho nó đè lên cách nói chuyện mặc định ở trên. */
     private static String who(String name, String role, String style) {
-        String how = "";
-        for (String[] one : STYLES) if (one[0].equals(style)) how = one[1] + " Xưng hô: " + (role.isEmpty() ? "" : "vai có dặn thì theo vai, vai không dặn thì ") + one[2] + ".";
+        String how = "", address = address(role);
+        for (String[] one : STYLES) if (one[0].equals(style)) how = one[1] + (address.isEmpty() ? " Xưng hô: " + one[2] + "." : ""); // vai đã dặn thì đừng bắt nó chọn giữa hai cách
         return (name.isEmpty() ? "" : "Chủ xe đặt tên cho bạn là \"" + name + "\": người ta gọi tên này, hay tên nghe na ná, là gọi bạn. Hỏi bạn tên gì thì nói tên này.\n")
                 + (role.isEmpty() ? "" : "Chủ xe giao vai cho bạn: \"" + role + "\". Câu nào cũng giữ đúng vai này, cả cách xưng hô, tính tình, giọng điệu; vai có nói cách xưng hô thì theo vai chứ không theo người nói. "
                         + "Vai có dặn nghe câu nào thì làm lệnh nào thì làm theo, miễn lệnh đó có trong danh sách. Ngoài ra vai chỉ đổi cách nói chuyện, các luật ở trên vẫn giữ nguyên.\n")
                 + (how.isEmpty() ? "" : "Văn phong chủ xe chọn: " + how + " Câu nào cũng phải ra đúng văn phong này, nghe là nhận ra liền. Vai có ghi giọng điệu khác thì vẫn theo văn phong này.\n")
+                + (address.isEmpty() ? "" : address + "\n")
                 + (name.isEmpty() && role.isEmpty() && how.isEmpty() ? "" : "Hỏi thật bạn có phải người không thì nói thật là máy.\n");
     }
 
@@ -339,7 +402,7 @@ final class Gemini {
             + "do máy nghe giọng ghi lại nên có thể sai chữ hay sai dấu: hãy đoán theo âm gần giống. "
             + "Trước hết ghi vào \"y\" người nói đang muốn gì, tối đa 8 chữ, ví dụ: đang nóng, muốn mát hơn. "
             + "Rồi theo ý đó ghi vào \"lenh\" các tên lệnh trong danh sách dưới đây, chép đúng nguyên văn, tối đa 3 lệnh, theo thứ tự cần làm. Viết gì cũng phải là tiếng Việt có dấu đầy đủ.\n"
-            + "Độ là nhiệt độ trong xe: muốn mát hơn thì Giảm 1 độ, muốn ấm hơn thì Tăng 1 độ, có nói mấy độ thì theo số đó.\n"
+            + "Độ là nhiệt độ trong xe: muốn mát hơn, lạnh hơn thì Giảm 1 độ, muốn ấm hơn, bớt lạnh thì Tăng 1 độ, có nói mấy độ thì theo số đó.\n"
             + "Người nói thường nói cảm giác chứ không nói lệnh: nóng thì làm mát; ngộp thở thì Lấy gió ngoài; rét, run thì làm ấm (bà, con nít, người ngồi sau nóng hay lạnh cũng vậy); than ghế lạnh thì Bật sưởi ghế, than ghế nóng thì Bật ghế mát; chói nắng thì đóng rèm; ồn thì giảm âm lượng; mưa thì đóng hết kính và đóng cửa sổ trời, để yên rèm.\n"
             + "Để \"lenh\" rỗng khi: câu chuyện phiếm, câu hỏi, câu kể chuyện đã qua; câu cấm hay câu phủ định (đừng, khoan, không cần); "
             + "đòi thứ không có trong danh sách (đèn, cốp, cửa xe, phanh, ga, tốc độ, gạt nước, chỉ đường tới nơi nào đó); hoặc không chắc người nói muốn gì. "

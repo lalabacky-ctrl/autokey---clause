@@ -142,7 +142,8 @@ final class Speaker {
         try {
             playing.get();
         } catch (ExecutionException e) {
-            throw new IOException("không phát được tiếng: " + e.getCause().getMessage(), e);
+            Throwable why = e.getCause();
+            throw why instanceof Plain.Told ? (Plain.Told) why : new Plain.Told("không phát được tiếng", why);
         }
     }
 
@@ -152,10 +153,10 @@ final class Speaker {
         for (int at = 0; at < n; ) {
             if (listener.stopped()) return false;
             int put = track.write(samples, at, n - at, AudioTrack.WRITE_NON_BLOCKING);
-            if (put < 0) throw new IOException("loa báo lỗi " + put);
+            if (put < 0) throw new Plain.Told("loa báo lỗi " + put);
             at += put;
             if (put > 0) moved = SystemClock.uptimeMillis();
-            else if (SystemClock.uptimeMillis() - moved > STUCK_MS) throw new IOException("loa không chạy");
+            else if (SystemClock.uptimeMillis() - moved > STUCK_MS) throw new Plain.Told("loa không chạy");
             else Thread.sleep(10);
         }
         return true;

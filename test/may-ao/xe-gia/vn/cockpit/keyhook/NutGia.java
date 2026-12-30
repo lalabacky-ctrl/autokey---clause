@@ -38,7 +38,7 @@ public final class NutGia extends View {
     private static final float MINUS_X = 401, TOUCH_SLOP = 8;
 
     private enum Key {
-        GELLY(0x41030e00, WheelView.GELLY_COLOR, 36, 112),
+        GEELY(0x41030e00, WheelView.GEELY_COLOR, 36, 112),
         MODE(0x41031000, WheelView.MODE_COLOR, 116, 186),
         VOICE(0x41020500, WheelView.VOICE_COLOR, 190, 230),
         PREVIOUS(0x41020400, 0xFFFFFFFF, 246, 288),
@@ -231,7 +231,7 @@ public final class NutGia extends View {
         canvas.drawRect(MINUS_X - 7, middle - 1, MINUS_X + 7, middle + 1, paint);
         text.setTextSize(13);
         text.setLetterSpacing(0);
-        float left = Key.GELLY.left;
+        float left = Key.GEELY.left;
         text(canvas, TextUtils.ellipsize(status, text, WIDTH - left - 16, TextUtils.TruncateAt.END).toString(),
                 left, STATUS_Y - 4, 13, status.equals(HINT) ? MUTED : TEXT, Paint.Align.LEFT, 0);
     }

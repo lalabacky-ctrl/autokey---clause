@@ -47,6 +47,9 @@ public class GeminiTest {
     }
 
     @Test public void soVaPhanTram() {
+        assertEquals("hết muốn nói chuyện", vn.cockpit.keyhook.Config.NONE, chosen("để tao yên một chút", "Thôi"));
+        assertEquals("làm việc kia, đừng chỉ thôi", vn.cockpit.keyhook.Config.SAY_PAUSE, chosen("thôi tắt nhạc đi", "Thôi", "Dừng nhạc"));
+        assertNull(chosen("x", "Thôi", "Thôi"));
         assertEquals(Vehicle.temperature(24), chosen("x", "Nhiệt độ 24°"));
         assertNull(chosen("x", "Nhiệt độ 50°"));
         assertNull(chosen("x", "Nhiệt độ 5°"));
@@ -62,7 +65,6 @@ public class GeminiTest {
     @Test public void lenhLaThiBo() {
         assertNull(chosen("x", "Mở cốp"));
         assertNull(chosen("x", "Mở cửa xe"));
-        assertNull(chosen("x", "Thôi"));
         assertNull(chosen("x", ""));
         assertNull("một cái lạ là bỏ hết", chosen("x", "Bật điều hòa", "Bật đèn"));
         assertNull(chosen("x"));
@@ -202,7 +204,10 @@ public class GeminiTest {
         assertEquals(4, Gemini.STYLES.length);
         for (String[] one : Gemini.STYLES) {
             String asked = new JSONObject(Gemini.question(Gemini.MODELS[0], "chào", Collections.<Gemini.Turn>emptyList(), new Date(0), "", "bác tài già", one[0])).getJSONArray("messages").getJSONObject(0).getString("content");
-            assertTrue(one[0], asked.contains("Văn phong chủ xe chọn: " + one[1] + " Xưng hô: vai có dặn thì theo vai, vai không dặn thì " + one[2] + "."));
+            assertTrue(one[0], asked.contains("Văn phong chủ xe chọn: " + one[1] + " Xưng hô: " + one[2] + "."));
+            asked = new JSONObject(Gemini.question(Gemini.MODELS[0], "chào", Collections.<Gemini.Turn>emptyList(), new Date(0), "", "bác tài già, Xưng bác gọi con, hay cười", one[0])).getJSONArray("messages").getJSONObject(0).getString("content");
+            assertTrue("vai dặn xưng hô sao thì văn phong nào cũng theo vai", asked.contains("Bạn tự xưng là \"bác\", gọi người nói là \"con\", câu nào cũng vậy."));
+            assertFalse("đừng để hai cách xưng hô cạnh nhau", asked.contains(one[2]));
             for (String[] other : Gemini.STYLES) if (other != one) assertFalse(asked.contains(other[1]));
             assertTrue("vai vẫn còn", asked.contains("bác tài già"));
             assertEquals(one[0], Gemini.style(one[0].toUpperCase(java.util.Locale.ROOT)));
@@ -213,6 +218,36 @@ public class GeminiTest {
         assertEquals("Xéo xắt", Gemini.answer(says("{\"y\":\"\",\"lenh\":[],\"ten\":\"\",\"vai\":\"\",\"giong\":\"Xéo xắt\",\"noi\":\"Rồi, xéo thì xéo.\"}")).style);
         for (String s : new String[]{"từ giờ nói xéo xắt nha", "đổi giọng nhỏ nhẹ đi em", "ăn nói cho lịch sự vô"}) assertEquals(s, "Xéo xắt", Gemini.told(s, "Xéo xắt"));
         assertNull(Gemini.told("hôm nay trời đẹp quá", "Xéo xắt"));
+    }
+
+    private static String told(String heard, String name, String role, String style, String... now) throws Exception {
+        Gemini.Answer said = Gemini.answer(says(new JSONObject().put("y", "").put("lenh", new org.json.JSONArray()).put("ten", name).put("vai", role).put("giong", style).put("noi", "Dạ.").toString()));
+        return String.join("|", java.util.Arrays.stream(Gemini.told(heard, said, now[0], now[1], now[2])).map(String::valueOf).toArray(String[]::new));
+    }
+
+    @Test public void noiThangAiLaAi() throws Exception {
+        for (String[] one : new String[][]{{"Em gái miền Tây, xưng em gọi anh Hai, hay chọc cười.", "Bạn tự xưng là \"em\", gọi người nói là \"anh Hai\""}, {"Bà ngoại, xưng bà, gọi con", "Bạn tự xưng là \"bà\", gọi người nói là \"con\""},
+                {"xưng em và gọi tôi là sếp", "Bạn tự xưng là \"em\", gọi người nói là \"sếp\""}, {"Trợ lý, gọi tôi là sếp", "Xưng hô như vai dặn: gọi tôi là sếp."}})
+            assertTrue(one[0], rules(Collections.<Gemini.Turn>emptyList(), "", one[0]).contains(one[1]));
+        for (String role : new String[]{"bác tài già", "Trợ lý, hay nhắc gọi điện cho mẹ"}) assertFalse(role, rules(Collections.<Gemini.Turn>emptyList(), "", role).matches("(?s).*(?:tự xưng|như vai dặn).*"));
+    }
+
+    @Test public void danBangLoiThiChiDoiDungCaiDuocDan() throws Exception {
+        String girl = "Em gái miền Tây, xưng em gọi anh Hai, hay chọc cười.";
+        assertEquals("null|Em gái miền Tây, xưng con gọi ba, hay chọc cười.|null", told("từ giờ xưng con gọi ba nghe", "", "Xưng con gọi ba.", "", "Bống", girl, ""));
+        assertEquals("null|Bác tài già tốt bụng, xưng bác gọi con|null", told("từ giờ xưng bác gọi con", "", "xưng bác gọi con", "", "", "Bác tài già tốt bụng.", ""));
+        assertEquals("chưa có vai thì cách xưng hô là vai", "null|xưng em gọi anh|null", told("từ giờ xưng em gọi anh nha", "", "xưng em gọi anh", "", "", "", ""));
+        assertEquals("dặn vai mới trọn vẹn thì thay hết", "null|Bà ngoại, xưng bà gọi con|null", told("đóng vai bà ngoại đi", "", "Bà ngoại, xưng bà gọi con", "", "", girl, ""));
+        assertEquals("nó chép lại y cũ: không đổi gì", "null|null|null", told("từ giờ em tên là bống nha", "bống", girl, "", "Bống", girl, ""));
+
+        assertEquals("nói bình thường lại: bỏ văn phong, vai để yên", "null|null|", told("nói bình thường lại đi", "", "bỏ", "", "", girl, "Xéo xắt"));
+        for (String s : new String[]{"thôi nói chuyện bình thường đi", "ăn nói lại bình thường đi", "nói năng cho bình thường coi"}) assertEquals(s, "null|null|", told(s, "", "bỏ", "bỏ", "", girl, "Xéo xắt"));
+        assertEquals("không có văn phong thì là bỏ vai", "null||null", told("nói bình thường lại đi", "", "bỏ", "", "", girl, ""));
+        assertEquals("bảo bỏ vai thì bỏ đúng vai", "null||null", told("thôi bỏ vai đó đi", "", "bỏ", "", "", girl, "Xéo xắt"));
+        assertEquals("|null|null", told("bỏ cái tên đó đi", "bỏ", "", "", "Bống", girl, "Xéo xắt"));
+        assertEquals("null|null|Nhỏ nhẹ", told("đổi qua nói nhỏ nhẹ giùm tao đi", "", "", "nhỏ nhẹ", "", girl, "Xéo xắt"));
+        assertEquals("văn phong lạ thì thôi", "null|null|null", told("từ giờ nói vui vẻ nha", "", "", "vui vẻ", "", girl, "Xéo xắt"));
+        assertEquals("đang tám thì không đổi gì", "null|null|null", told("hôm nay trời đẹp quá", "Bống", "xưng con gọi ba", "Xéo xắt", "", girl, ""));
     }
 
     /** Lời dặn nằm giữa hai dấu ngoặc: chữ người ta gõ không được thoát ra ngoài, không được dài quá. */

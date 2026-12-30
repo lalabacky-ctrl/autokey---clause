@@ -1,7 +1,10 @@
 import android.accessibilityservice.AccessibilityServiceInfo;
 import android.app.UiAutomation;
+import android.graphics.Bitmap;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.os.Bundle;
+import android.os.Parcelable;
 import android.os.SystemClock;
 import android.view.InputDevice;
 import android.view.MotionEvent;
@@ -12,7 +15,10 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
@@ -25,6 +31,7 @@ import java.util.regex.Pattern;
  *   lai            chạm lại đúng chỗ vừa rồi, dù đang có gì phủ lên
  *   phim           chờ tới khi bàn phím ảo hiện lên
  *   go||chữ        thay hết chữ trong ô đang gõ
+ *   soat           soát màn đang hiện: chữ bị cắt, chữ mờ khó đọc, chỗ bấm nhỏ quá, câu lỗi của máy lọt ra. Có gì sai thì trả lời "khong|sai gì"
  *
  * Chỗ nào bị bàn phím ảo che, dù chỉ một phần, thì coi như không thấy: người dùng cũng không bấm được. Chỗ nào phải cuộn mới
  * thấy thì "cham" cuộn tới.
@@ -44,6 +51,15 @@ public final class Tay {
         Rect last = null;
         for (String line; (line = in.readLine()) != null; ) {
             String[] part = line.split("\\|", 3);
+            if (part[0].equals("soat")) {
+                String wrong = inspect();
+                for (int i = 0; i < 4 && !wrong.isEmpty(); i++) { // hộp có khi còn đang hiện dần: sai thật thì lần nào cũng thấy
+                    SystemClock.sleep(600);
+                    wrong = inspect();
+                }
+                System.out.println(wrong.isEmpty() ? "co" : "khong|" + wrong);
+                continue;
+            }
             if (part[0].equals("go") || part[0].equals("phim")) {
                 System.out.println((part[0].equals("go") ? type(part[2]) : keyboard()) ? "co" : "khong");
                 continue;
@@ -150,6 +166,93 @@ public final class Tay {
             if (place.bottom <= under) found.add(place);
         }
         for (int i = 0; i < node.getChildCount(); i++) collect(node.getChild(i), words, under, found);
+    }
+
+    /** Chữ của máy, chữ tạm: người dùng không được thấy. */
+    private static final Pattern LEAKED = Pattern.compile(".*(?:Exception|Error|\\bnull\\b|\\bNaN\\b|\\bTODO\\b|(?i:lorem|java\\.|android\\.)|%[sd]|\\d\\.0(?:°|%| độ)).*", Pattern.DOTALL);
+    /** Chữ nhỏ phải tương phản với nền ít nhất chừng này (mức AA của WCAG). */
+    private static final double CONTRAST = 4.5;
+    /** Chỗ bấm thấp nhất phải bằng chừng này phần chiều cao màn hình: trên màn 14,6 inch của xe là khoảng 9 mm. */
+    private static final double FINGER = 0.05;
+
+    private static String inspect() throws ReflectiveOperationException, java.io.IOException {
+        AccessibilityNodeInfo root = null;
+        for (int i = 0; i < 20 && (root = root()) == null; i++) {
+            SystemClock.sleep(150);
+            if (i == 9) connect();
+        }
+        Bitmap shot = ui.takeScreenshot();
+        if (root == null || shot == null) return "không thấy màn hình";
+        List<String> wrong = new ArrayList<>();
+        // Đang giả làm cỡ màn khác ("wm size") thì ảnh chụp lệch chỗ với chữ: không đo màu được.
+        String size = new BufferedReader(new InputStreamReader(Runtime.getRuntime().exec("wm size").getInputStream())).lines().collect(java.util.stream.Collectors.joining());
+        inspect(root, null, shot.copy(Bitmap.Config.ARGB_8888, false), !size.contains("Override"), wrong);
+        return String.join("; ", wrong);
+    }
+
+    /** @param scroll khung cuộn bao quanh, null là không có: chữ lấp ló ở mép khung thì cuộn tới là đọc được */
+    private static void inspect(AccessibilityNodeInfo node, Rect scroll, Bitmap shot, boolean colors, List<String> wrong) {
+        if (node == null || !node.isVisibleToUser()) return;
+        Rect place = new Rect();
+        node.getBoundsInScreen(place);
+        boolean edge = scroll != null && (place.top <= scroll.top || place.bottom >= scroll.bottom);
+        String text = node.getText() == null ? "" : node.getText().toString().trim();
+        String name = "“" + (text.isEmpty() ? String.valueOf(node.getContentDescription()) : text.length() > 40 ? text.substring(0, 40) + "…" : text).replaceAll("\\s+", " ") + "”";
+        if (node.isClickable() && !edge && place.height() < shot.getHeight() * FINGER) wrong.add(name + " thấp quá, khó bấm: " + place.height() + "/" + shot.getHeight());
+        if (!text.isEmpty() && !edge) {
+            if (LEAKED.matcher(text).matches()) wrong.add(name + " là chữ của máy");
+            if (!node.isShowingHintText() && cut(node, place)) wrong.add(name + " bị cắt");
+            double contrast = colors ? contrast(shot, place) : CONTRAST;
+            if (contrast < CONTRAST) wrong.add(String.format(Locale.ROOT, "%s mờ quá: %.1f", name, contrast));
+        }
+        if (node.isScrollable()) scroll = place;
+        for (int i = 0; i < node.getChildCount(); i++) inspect(node.getChild(i), scroll, shot, colors, wrong);
+    }
+
+    /** Hỏi chỗ đứng của hai chữ cuối: không thấy là bị cắt, chồng lên nhau là bị thay bằng dấu "…". */
+    private static boolean cut(AccessibilityNodeInfo node, Rect place) {
+        String text = node.getText().toString();
+        int end = text.length();
+        while (end > 0 && Character.isWhitespace(text.charAt(end - 1))) end--;
+        if (end < 2) return false;
+        Bundle ask = new Bundle();
+        ask.putInt(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_START_INDEX, end - 2);
+        ask.putInt(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_LENGTH, 2);
+        if (!node.refreshWithExtraData(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY, ask)) return false;
+        Parcelable[] at = node.getExtras().getParcelableArray(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY);
+        if (at == null || at.length < 2) return false;
+        RectF before = (RectF) at[0], last = (RectF) at[1];
+        return before == null || last == null || last.right > place.right + 2 || last.bottom > place.bottom + 2 || last.top == before.top && last.left == before.left;
+    }
+
+    /** Nền là màu nhiều nhất trong ô, chữ là màu khác nền nhất. */
+    private static double contrast(Bitmap shot, Rect place) {
+        Rect in = new Rect(place);
+        if (!in.intersect(0, 0, shot.getWidth(), shot.getHeight())) return 21;
+        int[] all = new int[in.width() * in.height()];
+        shot.getPixels(all, 0, in.width(), in.left, in.top, in.width(), in.height());
+        Map<Integer, Integer> count = new HashMap<>();
+        for (int color : all) count.merge(color, 1, Integer::sum);
+        int back = 0, most = 0;
+        for (Map.Entry<Integer, Integer> e : count.entrySet()) if (e.getValue() > most) {
+            most = e.getValue();
+            back = e.getKey();
+        }
+        double best = 1, under = light(back);
+        for (int color : count.keySet()) {
+            double l = light(color);
+            best = Math.max(best, (Math.max(l, under) + 0.05) / (Math.min(l, under) + 0.05));
+        }
+        return best;
+    }
+
+    private static double light(int color) {
+        double sum = 0;
+        for (int i = 0; i < 3; i++) {
+            double v = (color >> 16 - 8 * i & 0xFF) / 255.0;
+            sum += (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)) * (i == 0 ? 0.2126 : i == 1 ? 0.7152 : 0.0722);
+        }
+        return sum;
     }
 
     private static void tap(Rect place) {

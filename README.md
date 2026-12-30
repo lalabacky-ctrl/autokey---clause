@@ -2,7 +2,7 @@
 
 Gán **nút vô lăng** trên đầu máy ECARX/Geely (IHU689G): bấm 1, 2, 3 lần hoặc giữ để mở một ứng dụng, về app trước,
 mở/tắt camera 360, về màn hình chính, hoặc không làm gì. Dùng được ba nút **MODE**,
-**GELLY** và **nút trò chuyện** (hình người nói, góc dưới cụm nút bên trái).
+**GEELY** và **nút trò chuyện** (hình người nói, góc dưới cụm nút bên trái).
 
 Nút **bài kế**, **bài trước**, **dừng / phát** điều khiển thẳng app đang phát như YouTube, Spotify.
 
@@ -18,7 +18,7 @@ Trong app xem ở **Cài đặt** → **Thông tin**.
 `AutoKey.apk` là AutoKeyServer (app hệ thống nhận phím vô lăng của xe) đã vá trong
 [coon-hub](https://github.com/g-e-n-v/coon-hub) (bản `2026111301`), sửa thêm:
 
-- Phím MODE / GELLY / trò chuyện được đếm số lần bấm rồi làm việc đã gán. MODE và GELLY không gửi sang Coon nữa, nên
+- Phím MODE / GEELY / trò chuyện được đếm số lần bấm rồi làm việc đã gán. MODE và GEELY không gửi sang Coon nữa, nên
   không cần cài Coon.
 - Nút nhạc gửi lệnh thẳng tới app cài thêm đang phát (thay vì chỉ gửi tới trung tâm nhạc của xe).
 - Thêm icon **AutoKey** để gán nút. Màn hình này chạy tiến trình riêng, có lỗi cũng không kéo theo
@@ -60,7 +60,8 @@ Chạm ô **Nút trò chuyện** dưới hình vô lăng để gán, ví dụ b�
 Từ bản `2026122905`. Nói tiếng Việt, máy nghe và làm ngay trên xe, **không cần mạng, không gửi tiếng nói đi đâu, không tốn tiền**.
 
 1. **Cài đặt** → **Ra lệnh giọng nói** → **Tải về** (30 MB, một lần).
-2. Gán **Ra lệnh giọng nói** cho một nút, ví dụ nút trò chuyện.
+2. Tải xong thì ngay đó hiện **Gán cho nút trò chuyện**, chạm một cái là xong. Muốn dùng nút khác thì chạm ô của nút đó ở màn chính rồi chọn
+   **Ra lệnh giọng nói**.
 3. Bấm nút, chờ tiếng bíp rồi nói. Bấm lần nữa là thôi.
 
 | Nói | Máy làm |
@@ -84,7 +85,7 @@ Từ bản `2026122908`, trong **Cài đặt** → **Ra lệnh giọng nói** �
 mới hỏi Gemini, cần có mạng. Là lệnh thì xe làm. Là chuyện phiếm thì Gemini trả lời **thành tiếng** ngay trên thẻ nhỏ, không mở app nào.
 
 - Muốn nó trả lời thành tiếng thì tải thêm giọng đọc ở cùng chỗ đó (64 MB, một lần). Không tải thì Gemini chỉ giúp hiểu lệnh.
-- Trả lời xong nó tự nghe tiếp, khỏi bấm nút. Im chừng 7 giây, nói "thôi", hoặc bấm nút là xong. Nhạc ngưng trong lúc trò chuyện.
+- Trả lời xong nó tự nghe tiếp, khỏi bấm nút. Im chừng 7 giây, nói "thôi", "thôi được rồi", "để tao yên", hoặc bấm nút là xong. Nhạc ngưng trong lúc trò chuyện.
 - **Tên và vai**: đặt cho nó một cái tên, giao một vai, ví dụ "em gái miền Tây, xưng em gọi anh Hai, hay chọc cười". Có sẵn vài vai để chạm.
   Đặt trong mục **Tên, vai, văn phong**, hoặc nói miệng lúc đang trò chuyện: "từ giờ em tên là Bống nha", "từ giờ xưng em gọi anh nha".
   Đặt một lần là nó nhớ, giữ đúng vai và cách xưng hô. Dặn được cả lệnh: "khi tôi nói đi ngủ thì lấy gió trong, để 26 độ và giảm gió".
@@ -111,7 +112,7 @@ mới hỏi Gemini, cần có mạng. Là lệnh thì xe làm. Là chuyện phi�
 - "Đừng mở cửa sổ", "ai mở cửa sổ vậy": có chữ cấm hay chữ hỏi thì không làm. Xe nhận lệnh mà không làm thì báo "Xe chưa làm".
 - Không có lệnh mở khóa cửa, và không đụng tới phanh, lái, số.
 - **Dò chức năng xe**: hỏi xe có những chức năng nào. Chỉ hỏi và đọc.
-- **Ghi lại lúc mở kính, điều hòa bằng tay**: đậu xe, bấm Bắt đầu, tự tay hạ kính, mở cửa sổ trời, chỉnh điều hòa, rồi bấm Dừng.
+- **Ghi lại lúc bấm tay**: đậu xe, bấm Bắt đầu, tự tay hạ kính, mở cửa sổ trời, chỉnh điều hòa, rồi bấm Dừng.
   App ghi xe báo mã nào lúc đó, lưu ở `Download/AutoKey-ghi-xe.txt`. Lệnh nào nói rồi mà xe không làm thì gửi file này là biết sai mã nào.
 - **Chưa thử trên xe thật**: micro của xe có cho app dùng không, tiếng ồn trong xe ảnh hưởng tới đâu thì phải thử mới biết.
 - Phần nghe chạy ở tiến trình riêng, có sập cũng không ảnh hưởng nút vô lăng. Cần đầu máy chip ARM 64 bit.
@@ -219,7 +220,7 @@ Không có máy tính: thử vào Cài đặt → Ứng dụng → AutoKeyServer
 - App đã gán mà bị gỡ khỏi máy: bấm nút thì hiện dòng báo, và ô đó thành chữ đỏ trong AutoKey.
 - Bản vá dựa trên AutoKeyServer `26020313`. Đầu máy chạy bản khác (ví dụ `260107718`) thì cài xong
   phải thử lại **tất cả** nút vô lăng (âm lượng, chuyển bài, nghe gọi, giọng nói). Có nút lỗi thì gỡ ra.
-- Nếu đang dùng **Coon**, Coon sẽ không nhận được MODE / GELLY nữa.
+- Nếu đang dùng **Coon**, Coon sẽ không nhận được MODE / GEELY nữa.
 - Nếu Coon cài một bản AutoKeyServer mới hơn, nó ghi đè bản này và AutoKey mất.
 - Chưa gán ô **Giữ** thì giữ lâu tính như bấm 1 lần. Riêng khi 1 lần đang để "như xe": giữ MODE từ 1,2 giây không làm gì,
   giống xe.
@@ -233,7 +234,7 @@ Cài `AutoKey.apk` lên giả lập thì mở được màn hình gán nút, nh�
 giả lập thiếu thư viện `android.car` và `com.ecarx.xui` của xe. AutoKeyServer gốc của xe thì sập luôn.
 
 `test/may-ao/build.sh` ghép thêm một "xe giả" thành bản giả lập, icon tên **AutoKey giả lập**. Bản này có bảng nút
-nổi trên mọi app: bấm GELLY, MODE, nút trò chuyện, nút nhạc bằng chuột như bấm nút thật. Kéo bảng để dời chỗ, bấm dấu trừ để thu gọn.
+nổi trên mọi app: bấm GEELY, MODE, nút trò chuyện, nút nhạc bằng chuột như bấm nút thật. Kéo bảng để dời chỗ, bấm dấu trừ để thu gọn.
 Camera 360 thì hiện một hình giả. Có bản mới thì nó chỉ báo, phải cài tay. **Chỉ dùng cho giả lập, đừng cài lên ô tô.**
 
 Cài mới thì **mở AutoKey một lần**, từ đó bảng nút tự hiện mỗi lần giả lập khởi động. Android không cho app vừa cài,
@@ -256,7 +257,7 @@ Giả lập phải dùng khóa platform của AOSP thì mới cài được. M�
 ### Chấm tự động
 
 Trên GitHub: tab **Actions** → **Build APK** → **Run workflow**, hoặc ghi `[thử máy ảo]` trong lời nhắn commit. GitHub dựng APK rồi thử
-chính file đó trên chừng một tá máy ảo cùng lúc, mỗi máy một nhóm bài. Trang của lần chạy hiện từng máy tới đâu, bài nào hỏng.
+chính file đó trên hơn một tá máy ảo cùng lúc, mỗi máy một nhóm bài. Trang của lần chạy hiện từng máy tới đâu, bài nào hỏng.
 
 Trên máy tính có KVM thì cũng chạy y vậy (cần Android SDK, Java 17, Python 3):
 
@@ -270,8 +271,10 @@ bash test/may-ao/chay.sh nut nhac man-hinh noi
 
 | Nhóm | Thử gì |
 |---|---|
-| `nut`, `nhac` | MODE / GELLY / trò chuyện, cả lúc đang lùi xe; nút nhạc với hai app nhạc giả, một cái đóng vai YouTube, một cái đóng vai app theo xe |
+| `nut`, `nhac` | MODE / GEELY / trò chuyện, cả lúc đang lùi xe; nút nhạc với hai app nhạc giả, một cái đóng vai YouTube, một cái đóng vai app theo xe |
 | `man-hinh`, `may-len` | Chạm từng ô, từng mục như người dùng; khởi động lại máy để thử ô "Lúc máy lên" |
+| `soat` | Đi hết mọi màn ở bốn cỡ màn hình, tìm chữ bị cắt, chữ mờ, nút nhỏ quá, câu lỗi của máy lọt ra; thử nút quay lại |
+| `do-muot` | Đo thời gian mở, độ mượt lúc cuộn, độ trễ từ nút tới app, chip và bộ nhớ lúc để yên; so với app Cài đặt của Android trên cùng máy |
 | `noi`, `xe-loi`, `gemini`, `tro-chuyen` | Phát câu nói thử vào micro giả: ra lệnh, xe trở chứng, câu lạ nhờ Gemini, trò chuyện. Gemini ở đây là giả, không cần mã khóa |
 | `cap-nhat` | Tự cập nhật với hai bản cũ / mới và một GitHub giả: lúc suôn sẻ, và lúc mất mạng, đứt giữa chừng, máy hết chỗ, giờ sai, file ký lạ |
 | `ben` | Bấm loạn xạ và ra lệnh liên tục, coi có sập, treo, phình bộ nhớ không |

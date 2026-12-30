@@ -57,7 +57,7 @@ nhom() { # tên nhóm, có thể kèm phần muốn chạy: tro-chuyen:ngat:chen
     tro-chuyen) bash $F/kich-ban-tro-chuyen.sh "$DO/giong-noi" "$DO/tieng" "$DO/giong-doc" $phan;;
     ben) bash $F/chay-ben.sh "${phan:-15}" "$DO/giong-noi" "$DO/tieng";;
     cap-nhat) bash $F/cap-nhat/build.sh "$THU/cap-nhat" keys/platform.p12 >/dev/null && bash $F/kich-ban-cap-nhat.sh "$THU/cap-nhat"; local ma=$?; cai >/dev/null; return $ma;;
-    nhac | man-hinh | may-len) bash $F/kich-ban-$1.sh;;
+    nhac | man-hinh | soat | do-muot | may-len) bash $F/kich-ban-$1.sh;;
     *) echo "không có nhóm $1"; return 1;;
   esac
 }

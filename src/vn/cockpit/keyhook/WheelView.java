@@ -24,14 +24,14 @@ import java.io.InputStream;
 
 /** Hình vô lăng, đánh dấu chỗ các nút gán được, nháy nút vừa bấm. Ảnh và vị trí nút lấy theo app Coon. */
 public final class WheelView extends FrameLayout {
-    static final int GELLY_COLOR = 0xFF5B8CFF;
+    static final int GEELY_COLOR = 0xFF7AA0FF;
     static final int MODE_COLOR = 0xFF3CCFC0;
     static final int VOICE_COLOR = 0xFFB58CFF;
     private static final int MEDIA_COLOR = 0xFFFFB454;
     /** Tỉ lệ cao / rộng của ảnh. */
     private static final float ASPECT = 752f / 900f;
     // Vị trí các nút, tính theo phần của ảnh.
-    private static final float GELLY_X = 0.765f, GELLY_Y = 0.443f;
+    private static final float GEELY_X = 0.765f, GEELY_Y = 0.443f;
     private static final float MODE_X = 0.774f, MODE_Y = 0.578f;
     private static final float VOICE_X = 0.136f, VOICE_Y = 0.561f;
     private static final float PREVIOUS_X = 0.751f, PLAY_X = 0.809f, NEXT_X = 0.873f, MEDIA_Y = 0.509f;
@@ -42,7 +42,7 @@ public final class WheelView extends FrameLayout {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final RectF area = new RectF();
     private final RectF pill = new RectF();
-    private final View gellyRing;
+    private final View geelyRing;
     private final View modeRing;
     private final View voiceRing;
     private final View mediaRing;
@@ -53,7 +53,7 @@ public final class WheelView extends FrameLayout {
     public WheelView(Context context) {
         super(context);
         setWillNotDraw(false);
-        gellyRing = ring(GELLY_COLOR);
+        geelyRing = ring(GEELY_COLOR);
         modeRing = ring(MODE_COLOR);
         voiceRing = ring(VOICE_COLOR);
         mediaRing = ring(MEDIA_COLOR);
@@ -100,7 +100,7 @@ public final class WheelView extends FrameLayout {
         long now = SystemClock.uptimeMillis();
         if (now - lastFlash < FLASH_MS) return;
         lastFlash = now;
-        View ring = Config.MODE.equals(key) ? modeRing : Config.HOME.equals(key) ? gellyRing
+        View ring = Config.MODE.equals(key) ? modeRing : Config.HOME.equals(key) ? geelyRing
                 : Config.VOICE.equals(key) ? voiceRing : mediaRing;
         if (ring == mediaRing) { // một vòng dùng chung cho cả cụm nút nhạc
             place(ring, Config.NEXT.equals(key) ? NEXT_X : Config.PREVIOUS.equals(key) ? PREVIOUS_X : PLAY_X, MEDIA_Y);
@@ -124,7 +124,7 @@ public final class WheelView extends FrameLayout {
 
     @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
-        place(gellyRing, GELLY_X, GELLY_Y);
+        place(geelyRing, GEELY_X, GEELY_Y);
         place(modeRing, MODE_X, MODE_Y);
         place(voiceRing, VOICE_X, VOICE_Y);
     }
@@ -148,8 +148,8 @@ public final class WheelView extends FrameLayout {
         paint.setColor(0xFFFFFFFF);
         if (wheel != null) canvas.drawBitmap(wheel, null, area, paint);
 
-        // Nhãn GELLY ở trên nút, hai nhãn kia ở dưới nút, không che logo giữa vô lăng.
-        mark(canvas, "GELLY", GELLY_COLOR, GELLY_X, GELLY_Y, GELLY_Y - 0.1f);
+        // Nhãn GEELY ở trên nút, hai nhãn kia ở dưới nút, không che logo giữa vô lăng.
+        mark(canvas, "GEELY", GEELY_COLOR, GEELY_X, GEELY_Y, GEELY_Y - 0.1f);
         mark(canvas, "MODE", MODE_COLOR, MODE_X, MODE_Y, MODE_Y + 0.1f);
         mark(canvas, "TRÒ CHUYỆN", VOICE_COLOR, VOICE_X, VOICE_Y, VOICE_Y + 0.1f);
     }
