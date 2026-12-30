@@ -228,8 +228,8 @@ final class Update {
     /** Làm xong một việc: đặt lại trạng thái theo những gì đang có trong máy. */
     private static void rest(Context c, Step nothingNew, String why) {
         boolean ready = release != null && downloaded(c);
-        // Đã thử cài bản này mà hỏng thì nhắc lại lý do.
-        if (why == null && ready && memo(c).getInt("ban", 0) == release.version) why = memo(c).getString("loi", null);
+        // Tải sẵn rồi thì mất mạng vẫn cài được, khỏi báo. Chỉ nhắc khi đã thử cài bản này mà hỏng.
+        if (ready) why = memo(c).getInt("ban", 0) == release.version ? memo(c).getString("loi", null) : null;
         set(release == null ? nothingNew : ready ? Step.READY : Step.FOUND, why);
     }
 

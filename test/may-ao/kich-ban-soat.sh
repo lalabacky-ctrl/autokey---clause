@@ -8,7 +8,8 @@ dat() { $ADB shell "settings put global autokey_$1 '$2'"; sleep 0.6; }
 co_man() { # cỡ màn hình: đổi cỡ, chạy lại app, thu gọn bảng nút giả kẻo nó che góc dưới
   local w=${1%x*} h=${1#*x} x y; h=${h%@*}; read -r x y < <(python3 -c "s = min($w / 1280, $h / 720); print(round(433 * s), round($h - 89 * s))")
   $ADB shell "wm size ${1%@*}; wm density ${1#*@}
-    for k in ten vai giong; do settings delete global autokey_gemini_\$k; done; for n in 1 2 3 giu; do settings delete global autokey_voice_\$n; done
+    for k in ten vai giong; do settings delete global autokey_gemini_\$k; done; for n in 2 3 giu; do settings delete global autokey_voice_\$n; done
+    settings put global autokey_voice_1 mac_dinh # người ta đã chọn “như xe” thì máy không tự gán, trang giọng nói phải có nút để gán lại
     settings put global autokey_giong_noi xong; settings put global autokey_giong_doc xong; settings put global autokey_gemini co
     input keyevent HOME; sleep 2; am force-stop $APP; sleep 1; am startservice -n $APP/.service.AutoKeyService; sleep 3; am start -W -n $MAN_HINH; sleep 1; input tap $x $y" >/dev/null 2>&1
   thay "Nút MODE"

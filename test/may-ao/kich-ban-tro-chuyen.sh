@@ -104,7 +104,8 @@ tat() {
   $ADB shell "settings delete global test_doc; rm -rf $NHA/giong-doc; mv $NHA/cat $NHA/giong-doc; cp -rp $NHA/giong-doc $NHA/cat; f=$NHA/giong-doc/vi_VN-vais1000-medium.onnx; n=\$(stat -c %s \$f); head -c \$n /dev/zero > \$f; kill \$(pidof $APP:autokey_noi); sleep 3"
   for i in 1 2 3; do noi "$LOI" $CHUYEN; sleep 35; done; noi "$LOI" nong-qua; cho "Xe: |Không "; sleep 1
   xet "Giọng đọc hỏng ruột: ra lệnh vẫn được" "Xe: nhiệt độ" ""
-  [ "$($ADB shell settings get global autokey_giong_doc)" != xong ] && echo "ĐẠT   ...và Cài đặt bảo tải lại" || { echo "HỎNG  ...Cài đặt vẫn ghi là tốt"; hong=$((hong + 1)); }
+  # Mạng nhanh thì tải lại xong rồi, chậm thì đang tải, không có mạng thì ghi lý do. Miễn đừng ghi là tốt mà file còn hỏng.
+  $ADB shell "cd $NHA; f=vi_VN-vais1000-medium.onnx; [ \"\$(settings get global autokey_giong_doc)\" != xong ] || cmp -s giong-doc/\$f cat/\$f" && echo "ĐẠT   ...và tự tải lại, khỏi ai bấm gì" || { echo "HỎNG  ...Cài đặt ghi là tốt mà file còn hỏng"; hong=$((hong + 1)); }
   $ADB shell "rm -rf $NHA/giong-doc; mv $NHA/cat $NHA/giong-doc; settings put global autokey_giong_doc xong"
 }
 for p in ${@:4}; do $p; done; [ $# -lt 4 ] && { co_ban; ngat; chen; ten; that; tat; }

@@ -393,7 +393,7 @@ public class UpdateTest {
         first.stop(0); second.stop(0);
         assertFalse(check());
         assertEquals(Update.Step.READY, Update.step);
-        assertTrue(Update.problem.startsWith("Không hỏi được GitHub"));
+        assertNull(Update.problem); // cài được liền thì chuyện mất mạng không đáng nói
         boot();
         assertEquals(Arrays.asList(sha(apk)), committed);
     }
@@ -565,7 +565,7 @@ public class UpdateTest {
         text = FlowTest.texts(FlowTest.dialog()).toString();
         assertTrue(text, text.contains("Không cài được bản 200: máy hết chỗ trống, ") && !text.contains("INSTALL_FAILED") && text.contains("Cài ngay, Đóng"));
 
-        first.stop(0); second.stop(0); installed(200); // như vừa lên bản mới, rồi mất mạng
+        first.stop(0); second.stop(0); installed(200); restarted(); // như vừa lên bản mới, rồi mất mạng
         FlowTest.dialog();
         Update.check(app, null); settle();
         text = FlowTest.texts(FlowTest.dialog()).toString();

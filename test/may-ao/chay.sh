@@ -31,7 +31,7 @@ PY
   python3 -m venv "$THU/py"; "$THU/py/bin/pip" install -q numpy sherpa-onnx==1.12.26 pillow zxing-cpp; "$THU/py/bin/python3" $F/chuan-bi.py "$DO"
 
   echo "chờ máy ảo lên"; timeout 60 $ADB wait-for-device; cho_len
-  $ADB root; sleep 3; $ADB wait-for-device
+  for i in 1 2 3 4 5; do $ADB root && break; sleep 3; done; sleep 3; $ADB wait-for-device # vừa lên, có khi adb chưa kịp nối
   # Như trên xe: bản gốc nằm sẵn trong /system, AutoKey là bản cập nhật của nó. Cài như app thường thì Android để dữ liệu ở thư mục khác.
   $ADB remount; $ADB shell mkdir -p $HE_THONG; $ADB push -q "$THU/goc.apk" $HE_THONG/AutoKeyServer.apk
   $ADB shell "chmod 755 $HE_THONG; chmod 644 $HE_THONG/AutoKeyServer.apk; restorecon -R $HE_THONG; stop; setprop sys.boot_completed 0; start"; cho_len
