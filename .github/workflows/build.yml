@@ -57,6 +57,14 @@ jobs:
           cache: maven
           cache-dependency-path: test/don-vi/pom.xml
 
+      # Để Robolectric tự tải thì kho Maven bận (429) là hỏng luôn. Tải trước, bận thì chờ rồi thử lại.
+      - name: Tải sẵn Android 9 để thử
+        run: |
+          for i in 1 2 3 4 5 6; do
+            mvn -B -q dependency:get -Dtransitive=false -Dartifact=org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7 && break
+            sleep $((i * 20))
+          done
+
       - name: Thử từng phần của mã
         run: mvn -B -f test/don-vi test
 

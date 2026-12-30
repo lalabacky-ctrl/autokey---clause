@@ -22,7 +22,7 @@ CAU = {
     "dat-ten": ("từ giờ em tên là Bống nha", "từ giờ em tên là .*"),
     "dung-mo": ("đừng mở cửa sổ trời",),
     "hai-viec": ("đóng cửa sổ trời rồi bật điều hòa",),
-    "gio-chin": ("gió mức chín",),
+    "gio-chin": ("tăng gió lên mức chín",),
     "khong-phai-lenh": ("chiều nay ăn cơm ở đâu",),
     "lanh-nhat": ("để mười sáu độ", "(để )?mười sáu độ"),
     "man-hinh-chinh": ("về màn hình chính",),

@@ -861,11 +861,14 @@ public class SettingsActivity extends Activity {
         other.setPadding(px(18), 0, px(18), px(8));
         LinearLayout line = new LinearLayout(this);
         line.setGravity(Gravity.CENTER_VERTICAL);
-        line.setBaselineAligned(false); // kẻo ô gõ bị đẩy lên, mất mép trên
+        line.setPadding(0, 0, px(18), px(8));
         box.addView(line);
         final EditText typed = field(line, "Dán hoặc gõ mã khóa vào đây", InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        ((LinearLayout.LayoutParams) typed.getLayoutParams()).width = 0;
-        ((LinearLayout.LayoutParams) typed.getLayoutParams()).weight = 1;
+        LinearLayout.LayoutParams wide = (LinearLayout.LayoutParams) typed.getLayoutParams();
+        wide.width = 0;
+        wide.weight = 1;
+        wide.bottomMargin = 0; // lề dưới mà để ở đây thì ô bị đẩy lên, mất mép trên
+        wide.rightMargin = px(10);
         TextView save = ghost(line, "Lưu và thử", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 String key = Gemini.clean(typed.getText().toString());
@@ -878,10 +881,6 @@ public class SettingsActivity extends Activity {
             }
         });
         save.setTextColor(OK);
-        LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) save.getLayoutParams();
-        lp.leftMargin = 0;
-        lp.rightMargin = px(18);
-        lp.bottomMargin = px(8);
     }
 
     /** Một bước có số thứ tự. */

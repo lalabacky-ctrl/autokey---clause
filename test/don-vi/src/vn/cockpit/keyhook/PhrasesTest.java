@@ -82,6 +82,7 @@ public class PhrasesTest {
         means(Vehicle.temperature(24), "hai mươi bốn độ", "hai mươi tư độ", "24 độ", "nhiệt độ hai mươi bốn", "để hai bốn độ", "điều hòa hai mươi bốn độ");
         means(Vehicle.temperature(25), "hai mươi lăm độ", "hai mươi nhăm độ");
         means(Vehicle.temperature(20), "hai mươi độ");
+        means(Vehicle.temperature(22), "chỉnh điều hòa hai mươi hai độ", "chỉ điều hòa hai mươi hai độ", "thỉnh nhiệt độ hai mươi hai");
         means(Vehicle.temperature(18), "giảm xuống mười tám độ");
         means(Vehicle.temperature(30), "ba mươi độ");
         means(null, "bốn mươi độ", "35 độ", "hai độ");
@@ -89,7 +90,8 @@ public class PhrasesTest {
         means(Vehicle.warmer(-1), "giảm nhiệt độ", "nóng quá");
         means(Vehicle.stronger(1), "tăng gió");
         means(Vehicle.stronger(-1), "giảm gió", "giảm so");
-        means(Vehicle.fan(3), "gió mức ba", "gió mứt ba", "quạt số 3", "tăng gió lên mức ba");
+        means(Vehicle.fan(3), "gió mức ba", "gió mứt ba", "quạt số 3", "tăng gió lên mức ba", "chỉnh gió bước ba", "chỉnh quạt múp ba");
+        means(Vehicle.fan(9), "tăng gió lên mức chín", "thỉnh gió mức chín", "thỉnh gió nước chín", "để gió mốc chín");
         means(Vehicle.insideAir(true), "lấy gió trong");
         means(Vehicle.insideAir(false), "lấy gió ngoài");
     }

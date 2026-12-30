@@ -164,12 +164,14 @@ final class Phrases {
             String ten = n < 20 ? "muoi" : n < 30 ? "hai(?: muoi)?" : "ba (?:muoi|chuc)", one = ones[n % 10];
             teens.append("|(?<n").append(n).append('>').append(n == 20 ? "hai (?:muoi|chuc)" : one.isEmpty() ? ten : ten + " " + one).append(')');
         }
-        String before = "(?:(?:de|dat|chinh|bat|mo|tang|giam|nang|cho|ha|dieu hoa|may lanh|nhiet do|len|xuong|ve|la|o|muc) )*";
+        // Bộ nghe hay ghi "chỉnh" thành "chỉ", "thỉnh", "trình", và "mức" sau chữ "gió" thành "mốc", "nước", "bước", "mướp".
+        String set = "chinh|chi|thinh|trinh", level = "(?:m[uo][tcp]|muop|[nb]uoc)";
+        String before = "(?:(?:de|dat|" + set + "|bat|mo|tang|giam|nang|cho|ha|dieu hoa|may lanh|nhiet do|len|xuong|ve|la|o|muc) )*";
         DEGREES = Pattern.compile("^" + before + teens + ") do(?: \\w+){0,2}$|^" + before + "nhiet do (?:(?:len|xuong|ve|la) )?"
                 + teens.toString().replace("<so>", "<so2>").replace("<n", "<m") + ")$");
         StringBuilder levels = new StringBuilder("(?<so>[1-9]");
         for (int n = 1; n <= Vehicle.MAX_FAN; n++) levels.append("|(?<n").append(n).append('>').append(ones[n]).append(')');
-        FAN = Pattern.compile("^(?!(?:tang|giam) .* mot \\w+$)(?:(?:de|dat|chinh|trinh|bat|mo|tang|giam|cho|len|xuong|ve|la) )*(?:muc gio|\\w+ muc|gio m[uo][tc]|gio so|quat m[uo][tc]|quat so|muc quat|gio|quat) "
+        FAN = Pattern.compile("^(?!(?:tang|giam) .* mot \\w+$)(?:(?:de|dat|" + set + "|bat|mo|tang|giam|cho|len|xuong|ve|la) )*(?:muc gio|\\w+ muc|gio " + level + "|gio so|quat " + level + "|quat so|muc quat|gio|quat) "
                 + "(?:(?:len|xuong|ve|la|muc|so) )*" + levels + ")(?: (?!nac|chut|ti|xiu)\\w+)?$");
     }
 
