@@ -117,6 +117,33 @@ final class Config {
         return !DEFAULT.equals(get(c, key, 1)) || maxClicks(c, key) > 1 || holds(c, key);
     }
 
+    /** Bấm gì để ra lệnh giọng nói, null là chưa nút nào gọi được. */
+    static String howToTalk(Context c) {
+        for (String key : new String[]{VOICE, MODE, HOME}) {
+            for (int n : SLOTS) {
+                if (!LISTEN.equals(get(c, key, n))) continue;
+                String button = "nút" + keyName(key).substring(3);
+                return n == HOLD ? "Giữ " + button : "Bấm " + button + (n == 1 ? "" : " " + n + " lần");
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Cài xong là dùng được: chưa nút nào gọi giọng nói mà nút trò chuyện chưa ai đụng tới thì gán luôn cho nó.
+     * Chủ xe đã tự chọn việc cho một ô của nút đó, kể cả chọn "như xe", thì thôi.
+     */
+    static void giveTalkButton(Context c) {
+        if (howToTalk(c) != null) return;
+        for (int n : SLOTS) if (Settings.Global.getString(c.getContentResolver(), name(VOICE, n)) != null) return;
+        set(c, VOICE, 1, LISTEN);
+    }
+
+    /** Điện thoại đang nối với xe qua CarPlay, Android Auto… Xe tự ghi số này. */
+    static boolean phoneLinked(Context c) {
+        return Settings.Global.getInt(c.getContentResolver(), "connect_brand", 0) != 0;
+    }
+
     /** Số lần bấm lớn nhất có gán việc. */
     static int maxClicks(Context c, String key) {
         for (int n = MAX_CLICKS; n > 1; n--) {
@@ -140,7 +167,7 @@ final class Config {
         Settings.Global.putString(c.getContentResolver(), START_APP, action);
     }
 
-    /** Có bản mới thì tự tải, tự cài. Mặc định là có. */
+    /** Có bản mới thì tự tải, tự cài; thiếu bộ nghe thì tự tải. Mặc định là có. */
     static boolean autoUpdate(Context c) {
         return Settings.Global.getInt(c.getContentResolver(), AUTO_UPDATE, 1) != 0;
     }
@@ -169,6 +196,13 @@ final class Config {
 
     static boolean geminiOn(Context c) {
         return GEMINI_ON.equals(geminiState(c));
+    }
+
+    /** Mã khóa đã lưu mà chưa thử được vì mất mạng. */
+    static final String GEMINI_UNTRIED = GEMINI_FAILED + "Chưa thử được mã khóa: ";
+
+    static boolean geminiUntried(Context c) {
+        return geminiState(c).startsWith(GEMINI_UNTRIED);
     }
 
     static void setGeminiState(Context c, String state) {
@@ -326,10 +360,13 @@ final class Config {
         return all.substring(all.lastIndexOf('\n') + 1);
     }
 
+    /** Trong nhật ký, từ chỗ này trở đi là lời gốc của máy, để dò lỗi. Màn hình chính không hiện khúc này. */
+    static final String WHY = "  ·  máy báo ";
+
     /** Dòng mới nhất báo kết quả một lần bấm, rỗng nếu chưa có. */
     static String lastResult(String log) {
         String[] lines = log.split("\n");
-        for (int i = lines.length - 1; i >= 0; i--) if (!isRaw(lines[i])) return lines[i];
+        for (int i = lines.length - 1; i >= 0; i--) if (!isRaw(lines[i])) return lines[i].split(WHY)[0];
         return "";
     }
 

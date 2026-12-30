@@ -11,6 +11,7 @@ import android.os.Looper;
 
 import com.flyme.auto.keyserver.handler.Calls;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -29,6 +30,11 @@ import java.util.List;
 public class FlowTest {
     Application app;
     final List<Boolean> claims = new ArrayList<>();
+
+    /** Màn hình của bài này còn mở mà bài sau đã dọn máy thì tin báo tới trễ làm hỏng bài sau. */
+    @After public void letGoOfTheScreen() {
+        Update.watcher = null;
+    }
 
     @Before public void setUp() throws Exception {
         java.lang.reflect.Field f = KeyHook.class.getDeclaredField("COUNTERS");
@@ -368,7 +374,8 @@ public class FlowTest {
             public void startActivityAsUser(Intent i, android.os.UserHandle user) { throw new SecurityException("không cho mở"); }
         };
         assertTrue(KeyHook.claim(broken, "mode", 1)); flushLog();
-        assertTrue(Config.readLog(app), Config.readLog(app).trim().endsWith("lỗi: java.lang.SecurityException: không cho mở"));
+        assertTrue(Config.readLog(app), Config.readLog(app).trim().endsWith("Không làm được  ·  máy báo java.lang.SecurityException: không cho mở"));
+        assertTrue("màn hình chính chỉ hiện lời dễ hiểu", Config.lastResult(Config.readLog(app)).endsWith(" Không làm được"));
         assertEquals("Nút MODE bị lỗi, xem Nhật ký trong AutoKey.", ShadowToast.getTextOfLatestToast());
     }
 
@@ -470,7 +477,7 @@ public class FlowTest {
             assertTrue(raw, Config.isRaw(raw));
         for (String result : new String[]{"1 Nút GEELY nhấn — để xe xử lý", "1 Nút MODE bấm 1 lần → Mở App (2)",
                 "1 Nút MODE giữ lâu → không làm gì (như xe)", "1 Nút bài kế → YouTube ReVanced",
-                "1 Nút bài kế → để xe xử lý (app khác nhấn)", "1 lỗi: java.lang.X: nhả rồi", ""})
+                "1 Nút bài kế → để xe xử lý (app khác nhấn)", "1 Không làm được  ·  máy báo java.lang.X: nhả rồi", ""})
             assertFalse(result, Config.isRaw(result));
         assertEquals("2 Nút MODE bấm 1 lần → Như xe",
                 Config.lastResult("1 Nút MODE nhấn\n2 Nút MODE bấm 1 lần → Như xe\n3 Nút MODE nhả\n"));
@@ -553,12 +560,75 @@ public class FlowTest {
         assertTrue(Calls.LOG.isEmpty());
     }
 
-    @Test public void listenButtonSaysWhatIsMissing() {
+    final List<String> started = new ArrayList<>();
+    /** Nhấn hay nhả nút trò chuyện, ghi lại dịch vụ được gọi. */
+    void talkEvent(int state) {
+        KeyHook.claim(new android.content.ContextWrapper(app) {
+            @Override public Context getApplicationContext() { return this; }
+            public android.content.ComponentName startServiceAsUser(Intent i, android.os.UserHandle user) {
+                started.add(i.getAction() + " " + i.getComponent().getClassName() + " u" + user.hashCode());
+                return null;
+            }
+        }, "voice", state);
+        idle(0);
+    }
+    static final List<String> LISTENS = Arrays.asList("nghe vn.cockpit.keyhook.VoiceService u0");
+
+    /** Chưa tải bộ nghe thì cũng giao việc: bên đó tự tải, không bắt ai vào cài đặt. */
+    @Test public void listenButtonNeverSendsAnyoneToTheSettings() {
         set("voice", 1, Config.LISTEN);
         ShadowToast.reset();
-        click("voice"); idle(1000);
-        assertTrue(ShadowToast.getTextOfLatestToast(), ShadowToast.getTextOfLatestToast().startsWith("Chưa tải giọng nói"));
+        talkEvent(1);
+        assertEquals(LISTENS, started);
+        talkEvent(2); idle(1000);
+        assertNull(ShadowToast.getLatestToast());
         assertTrue(Calls.LOG.isEmpty());
+    }
+
+    /** Nút trò chuyện đã thành ra lệnh giọng nói mà điện thoại đang nối CarPlay: giữ nút vẫn gọi trợ lý của điện thoại. */
+    @Test public void heldTalkButtonStillCallsThePhoneAssistant() {
+        set("voice", 1, Config.LISTEN);
+        android.provider.Settings.Global.putInt(app.getContentResolver(), "connect_brand", 3);
+        talkEvent(1); idle(699);
+        assertTrue("còn chờ xem bấm hay giữ", started.isEmpty() && Calls.LOG.isEmpty());
+        idle(1); talkEvent(2); idle(2000);
+        assertEquals(Arrays.asList("voice:giu"), Calls.LOG);
+        assertTrue(started.isEmpty());
+        talkEvent(1); idle(80); talkEvent(2);
+        assertEquals("bấm thì vẫn là ra lệnh", LISTENS, started);
+        set("voice", Config.HOLD, "cam360");
+        Calls.LOG.clear(); started.clear(); idle(2000);
+        talkEvent(1); idle(700); talkEvent(2); idle(2000);
+        assertEquals("ô giữ có gán việc khác thì làm việc đó", Arrays.asList("avm"), Calls.LOG);
+        Calls.LOG.clear();
+        set("voice", Config.HOLD, Config.NONE); android.provider.Settings.Global.putInt(app.getContentResolver(), "connect_brand", 0);
+        talkEvent(1);
+        assertEquals("không nối điện thoại thì vừa nhấn là nghe", LISTENS, started);
+        idle(2000); talkEvent(2); idle(2000);
+        assertEquals(LISTENS, started);
+        assertTrue(Calls.LOG.isEmpty());
+    }
+
+    private String talk(int n) { return android.provider.Settings.Global.getString(app.getContentResolver(), "autokey_voice_" + (n == Config.HOLD ? "giu" : n)); }
+
+    @Test public void talkButtonIsGivenOnlyWhenNobodyHasTouchedIt() {
+        assertNull(Config.howToTalk(app));
+        Config.giveTalkButton(app);
+        assertEquals("Bấm nút trò chuyện", Config.howToTalk(app));
+        for (int n : Config.SLOTS) assertEquals(n == 1 ? Config.LISTEN : null, talk(n));
+        for (int touched : Config.SLOTS) for (String kept : new String[]{Config.DEFAULT, Config.NONE, "cam360", MAPS}) {
+            for (int n : Config.SLOTS) Config.set(app, Config.VOICE, n, null);
+            Config.set(app, Config.VOICE, touched, kept);
+            Config.giveTalkButton(app);
+            for (int n : Config.SLOTS) assertEquals(n == touched ? kept : null, talk(n));
+        }
+        Config.set(app, Config.VOICE, 2, Config.LISTEN);
+        assertEquals("Bấm nút trò chuyện 2 lần", Config.howToTalk(app));
+        for (int n : Config.SLOTS) Config.set(app, Config.VOICE, n, null);
+        Config.set(app, Config.MODE, Config.HOLD, Config.LISTEN); // đã có nút khác gọi được
+        Config.giveTalkButton(app);
+        assertNull(talk(1));
+        assertEquals("Giữ nút MODE", Config.howToTalk(app));
     }
 
     @Test public void keyProcessAnswersPingAndCamera() {
@@ -927,6 +997,7 @@ public class FlowTest {
     }
 
     @Test public void backGoesUpOneScreenAndClosesOnlyFromTheFirst() {
+        Config.setGeminiState(app, Config.GEMINI_ON);
         android.view.View root = open("Cài đặt").getWindow().getDecorView();
         tap(root, "Cài đặt");
         android.app.Dialog box = org.robolectric.shadows.ShadowDialog.getLatestDialog();
@@ -935,8 +1006,6 @@ public class FlowTest {
         tap(dialog(), "‹");
         assertEquals(Arrays.asList("‹", "Gemini"), texts(dialog()).subList(0, 2));
         box.onBackPressed(); // phím quay lại cũng vậy
-        assertEquals(Arrays.asList("‹", "Ra lệnh giọng nói"), texts(dialog()).subList(0, 2));
-        tap(dialog(), "Ghi lại lúc bấm tay"); box.onBackPressed(); tap(dialog(), "Dò chức năng xe"); box.onBackPressed();
         assertEquals(Arrays.asList("‹", "Ra lệnh giọng nói"), texts(dialog()).subList(0, 2));
         tap(dialog(), "‹");
         for (String page : new String[]{"Nhịp bấm", "Nhật ký", "Thông tin", "Cập nhật"}) {
@@ -956,24 +1025,103 @@ public class FlowTest {
         assertFalse(box.isShowing());
     }
 
+    /** Chưa bật thì chỉ cách lấy mã khóa, bật rồi thì để chỉnh. Đang mở mà trạng thái đổi thì trang đổi theo. */
+    @Test public void geminiPageFollowsItsState() {
+        SettingsActivity a = open("Cài đặt");
+        tap(a.getWindow().getDecorView(), "Cài đặt"); tap(dialog(), "Ra lệnh giọng nói"); tap(dialog(), "Gemini: hiểu câu lạ, trò chuyện");
+        gemini(false, "Nói sao xe cũng hiểu, và trò chuyện được");
+        assertTrue("người chưa bật phải biết là không bật cũng xài được", texts(dialog()).toString().contains("Không bật thì vẫn ra lệnh giọng nói bình thường."));
+        assertFalse("chưa có mã nào để bỏ", texts(dialog()).contains("Bỏ mã này"));
+        Config.setGeminiState(app, Config.GEMINI_TRYING); idle(10);
+        gemini(false, "Đang thử mã khóa…");
+        assertFalse(texts(dialog()).contains("Thử lại"));
+        Config.setGeminiState(app, Config.GEMINI_UNTRIED + "không có mạng"); idle(10);
+        gemini(false, "Chưa thử được mã khóa: không có mạng");
+        assertTrue(texts(dialog()).toString(), texts(dialog()).containsAll(Arrays.asList("Mã khóa đã giữ lại rồi, có mạng là máy tự thử lại.", "Thử lại", "Bỏ mã này")));
+        Config.setGeminiState(app, Config.GEMINI_ON); idle(10);
+        gemini(true, "●  Đang bật");
+        a.onPause(); Config.setGeminiState(app, ""); idle(10); a.onResume(); idle(10);
+        gemini(false, "Nói sao xe cũng hiểu, và trò chuyện được"); // tắt lúc màn hình bị che, quay lại phải thấy đúng
+    }
+
+    void gemini(boolean on, String head) {
+        List<String> seen = texts(dialog());
+        assertTrue(seen.toString(), seen.contains(head));
+        assertEquals(seen.toString(), on, seen.contains("Tên, vai, văn phong"));
+        assertEquals(seen.toString(), !on, seen.contains("Mở máy ảnh trên điện thoại, quét hình này") && seen.contains("Lưu và thử"));
+    }
+
+    @Test public void typedKeyIsCheckedBeforeItIsSent() {
+        tap(open("Cài đặt").getWindow().getDecorView(), "Cài đặt"); tap(dialog(), "Ra lệnh giọng nói"); tap(dialog(), "Gemini: hiểu câu lạ, trò chuyện");
+        android.widget.EditText field = fields(dialog()).get(0);
+        SCREEN_STARTED.clear();
+        for (String wrong : new String[]{"", "ngắn quá", "có dấu tiếng Việt trong này nữa nè"}) {
+            field.setText(wrong); tap(dialog(), "Lưu và thử");
+        }
+        assertEquals("mã thiếu hay sai dạng thì đừng gửi", new ArrayList<String>(), SCREEN_STARTED);
+        field.setText(" ma-khoa-gia_0123456789 ABCDEFGHIJKLMNOP "); tap(dialog(), "Lưu và thử");
+        assertEquals(Arrays.asList("gemini vn.cockpit.keyhook.VoiceService u0"), SCREEN_STARTED);
+        assertEquals("gửi rồi thì đừng để mã nằm trên màn hình", "", field.getText().toString());
+    }
+
     @Test public void talkButtonIsOfferedOnceTheVoiceIsReady() {
         android.view.View root = open("Cài đặt").getWindow().getDecorView();
         tap(root, "Cài đặt"); tap(dialog(), "Ra lệnh giọng nói");
         assertTrue(texts(dialog()).toString(), texts(dialog()).contains("Tải về"));
         Config.setVoiceState(app, Config.VOICE_LOADING + 35); idle(10);
         assertTrue(texts(dialog()).toString(), texts(dialog()).contains("Đang tải  ·  35%"));
+        assertFalse("đang tải thì không có gì phải bấm", texts(dialog()).contains("Tải lại"));
+        waitFor(root, "Nút trò chuyện  ·  đang tải giọng nói 35%");
         Config.setVoiceState(app, Config.VOICE_FAILED + "không có mạng"); idle(10);
-        assertTrue(texts(dialog()).toString(), texts(dialog()).containsAll(Arrays.asList("Chưa tải được", "Không có mạng.", "Tải lại")));
+        assertTrue(texts(dialog()).toString(), texts(dialog()).containsAll(Arrays.asList("Chưa tải được", "Không có mạng. Lát nữa máy tự tải lại.", "Tải lại")));
+        waitFor(root, "Nút trò chuyện  ·  chưa tải được giọng nói");
+        Config.setAutoUpdate(app, false); Config.setVoiceState(app, Config.VOICE_FAILED + "mạng chậm quá"); idle(10);
+        assertTrue("tắt tự cập nhật thì không hứa", texts(dialog()).contains("Mạng chậm quá."));
+        Config.setAutoUpdate(app, true);
         Config.setVoiceState(app, Config.VOICE_READY); idle(10);
         tap(dialog(), "Gán cho nút trò chuyện");
         assertEquals(Config.LISTEN, Config.get(app, Config.VOICE, 1));
-        assertTrue(texts(dialog()).toString(), texts(dialog()).containsAll(Arrays.asList("Bấm nút trò chuyện 1 lần, chờ tiếng bíp rồi nói.", "Nghe thử")));
+        assertTrue(texts(dialog()).toString(), texts(dialog()).containsAll(Arrays.asList("Bấm nút trò chuyện, chờ tiếng bíp rồi nói.", "Nghe thử")));
+        waitFor(root, "Nút trò chuyện  ·  bấm 1 lần");
+        assertTrue(texts(root).toString(), texts(root).toString().contains("Bấm nút trò chuyện rồi nói, ví dụ “bật điều hòa”"));
         Config.set(app, Config.VOICE, 1, "cam360"); Config.set(app, Config.MODE, Config.HOLD, Config.LISTEN);
         tap(dialog(), "‹"); tap(dialog(), "Ra lệnh giọng nói");
         assertTrue(texts(dialog()).toString(), texts(dialog()).containsAll(Arrays.asList("Giữ nút MODE, chờ tiếng bíp rồi nói.", "Nghe thử")));
         Config.set(app, Config.MODE, Config.HOLD, Config.NONE); // nút trò chuyện đang làm việc khác: không giành
         tap(dialog(), "‹"); tap(dialog(), "Ra lệnh giọng nói");
         assertTrue(texts(dialog()).toString(), texts(dialog()).containsAll(Arrays.asList("Gán “Ra lệnh giọng nói” cho một nút, bấm nút đó, chờ tiếng bíp rồi nói.", "Nghe thử")));
+    }
+
+    /** Chạm ô nút trò chuyện là có đường tới chỗ xem nói được những gì, rồi quay lại đúng chỗ cũ. */
+    @Test public void talkBoxLeadsToWhatCanBeSaid() {
+        Config.setVoiceState(app, Config.VOICE_READY); Config.set(app, Config.VOICE, 1, Config.LISTEN);
+        SettingsActivity a = open("Ra lệnh giọng nói");
+        tap(a.getWindow().getDecorView(), "Ra lệnh giọng nói");
+        waitFor(dialog(), "Ra lệnh giọng nói");
+        assertEquals("Nút trò chuyện", texts(dialog()).get(0));
+        android.app.Dialog box = org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        for (int i = 0; i < 2; i++) {
+            tap(dialog(), "Nói được những gì");
+            assertEquals(Arrays.asList("‹", "Ra lệnh giọng nói"), texts(dialog()).subList(0, 2));
+            assertTrue(texts(dialog()).toString(), texts(dialog()).contains("mở cửa sổ trời"));
+            tap(dialog(), "Gemini: hiểu câu lạ, trò chuyện"); box.onBackPressed(); box.onBackPressed();
+            waitFor(dialog(), "Ra lệnh giọng nói");
+            assertEquals("Nút trò chuyện", texts(dialog()).get(0));
+            assertEquals(texts(dialog()).toString(), 3, java.util.Collections.frequency(texts(dialog()), "Chưa gán"));
+        }
+        box.onBackPressed();
+        assertFalse(box.isShowing());
+    }
+
+    /** Chọn "Ra lệnh giọng nói" cho một ô mà chưa có bộ nghe: tải luôn, khỏi bấm thêm. */
+    @Test public void choosingVoiceStartsTheDownload() {
+        SettingsActivity a = open("Đổi nguồn nhạc");
+        tap(a.getWindow().getDecorView(), "Đổi nguồn nhạc");
+        SCREEN_STARTED.clear();
+        tap(dialog(), "Ra lệnh giọng nói");
+        assertEquals(Config.LISTEN, Config.get(app, Config.MODE, 1));
+        assertEquals(Arrays.asList("tai vn.cockpit.keyhook.VoiceService u0"), SCREEN_STARTED);
+        assertEquals("Ra lệnh giọng nói", texts(dialog()).get(0));
     }
 
     @Test public void marksInTheListsFollowWhatIsGoingOn() {

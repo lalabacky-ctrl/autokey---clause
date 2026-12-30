@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bật Gemini cho xe</title>
+<style>
+* { box-sizing: border-box }
+body { margin: 0 auto; max-width: 560px; padding: 28px 22px 48px; background: #0e1320; color: #edf1f8; font: 18px/1.55 system-ui, -apple-system, Roboto, sans-serif }
+h1 { margin: 0; font-size: 28px; font-weight: 600 }
+h2 { margin: 0 0 12px; font-size: 20px; font-weight: 600 }
+p { margin: 12px 0 0 }
+b { color: #fff }
+.nhe { color: #a3adbf; font-size: 16px }
+section { margin-top: 26px; padding: 20px; border: 1px solid #2a3246; border-radius: 18px; background: #151b2b }
+.nut { display: block; width: 100%; padding: 16px; border: 0; border-radius: 14px; background: #b58cff; color: #160a2b; font: inherit; font-weight: 600; text-align: center; text-decoration: none }
+.nut:disabled { opacity: .5 }
+input { width: 100%; padding: 16px; border: 1px solid #46516b; border-radius: 14px; background: #0e1320; color: #edf1f8; font: inherit; font-size: 17px }
+::placeholder { color: #8b96ab; opacity: 1 }
+#nhac { padding: 16px; border-radius: 14px; background: #3a2a12; color: #ffd591 }
+#ra { min-height: 28px }
+.hong { color: #ff9a9a }
+.xong { color: #7be3a4 }
+</style>
+</head>
+<body>
+<h1>Bật Gemini cho xe</h1>
+<p class="nhe">Để nói sao xe cũng hiểu, và trò chuyện được. Google bắt mỗi người dùng một mã khóa riêng, miễn phí. Lấy mã rồi gửi sang xe, làm một lần là xong.</p>
+<p id="nhac" hidden>Trang này đang mở trong một app khác, Google hay chặn đăng nhập ở đây. Bấm dấu ⋯ hoặc ⋮ ở góc rồi chọn “Mở bằng trình duyệt”, hoặc quét lại bằng máy ảnh của điện thoại.</p>
+<div id="lam">
+<section>
+<h2>1. Lấy mã khóa</h2>
+<a class="nut" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Mở trang của Google</a>
+<p class="nhe">Đăng nhập Google, bấm <b>Create API key</b>. Nó hỏi project thì chọn cái nào cũng được, chưa có thì bấm <b>Create project</b>. Mã hiện ra thì bấm chép (<b>Copy</b>).</p>
+</section>
+<section>
+<h2>2. Quay lại đây, dán mã vào ô này</h2>
+<input id="ma" placeholder="Nhấn giữ rồi chọn Dán" aria-label="Mã khóa Gemini" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+</section>
+<section>
+<h2>3. Gửi sang xe</h2>
+<button class="nut" id="gui">Gửi sang xe</button>
+<p id="ra" role="status"></p>
+</section>
+<p class="nhe">Google yêu cầu từ 18 tuổi, và ghi API này cho người làm phần mềm, không phải cho người tiêu dùng. Dùng gói miễn phí thì người của Google có thể đọc câu đã gửi, đừng nói chuyện riêng tư.</p>
+</div>
+<section id="het" hidden>
+<h2 class="xong">Xong! Gemini đã bật trên xe.</h2>
+<p>Bấm nút trò chuyện trên vô lăng, chờ tiếng bíp rồi nói thử “kể chuyện vui đi”. Trang này đóng được rồi.</p>
+</section>
+<script>
+(function () {
+  function o(id) { return document.getElementById(id) }
+  function bao(chu) { o('ra').className = 'hong'; o('ra').textContent = chu; o('gui').disabled = false }
+  if (/Zalo|FBA[NV]|FB_IAB|Instagram|Line\/|; wv\)/.test(navigator.userAgent)) o('nhac').hidden = false
+  o('ma').oninput = function () { o('ra').textContent = '' }
+  o('gui').onclick = function () {
+    var ma = o('ma').value.replace(/\s+/g, ''), tron = '', gui = ''
+    if (!ma) return bao('Dán mã khóa vào ô ở bước 2 đã.')
+    if (!/^[A-Za-z0-9._-]{20,200}$/.test(ma)) return bao('Mã này chưa đúng, chép lại cho đủ rồi dán vào ô ở bước 2.')
+    try { tron = atob(location.hash.slice(1).replace(/-/g, '+').replace(/_/g, '/')) } catch (e) { }
+    if (tron.length < 40) return bao('Trang mở chưa đúng cách. Dùng máy ảnh của điện thoại quét lại hình trên xe.')
+    for (var i = 0; i < ma.length; i++) gui += ('0' + (ma.charCodeAt(i) ^ tron.charCodeAt(i % tron.length)).toString(16)).slice(-2)
+    var hoi = new XMLHttpRequest()
+    hoi.open('POST', '/gui')
+    hoi.timeout = 110000
+    var lau = setTimeout(function () { o('ra').textContent = 'Mã vừa tạo thì Google cần chừng một phút mới nhận. Xe đang thử lại, cứ để trang này mở…' }, 8000)
+    hoi.onloadend = function () { clearTimeout(lau) }
+    hoi.onload = function () {
+      if (hoi.status !== 200 || hoi.responseText !== 'ok') return bao(hoi.status === 200 ? hoi.responseText : 'Xe không nhận. Quét lại hình trên xe.')
+      o('lam').hidden = o('nhac').hidden = true
+      o('het').hidden = false
+      scrollTo(0, 0)
+    }
+    hoi.onerror = hoi.ontimeout = function () { bao('Không thấy xe. Trên xe mở lại trang Gemini rồi quét lại, và để điện thoại dùng chung wifi với xe.') }
+    hoi.send(gui)
+    o('gui').disabled = true
+    o('ra').className = 'nhe'
+    o('ra').textContent = 'Đang gửi, chờ xe thử mã…'
+  }
+})()
+</script>
+</body>
+</html>

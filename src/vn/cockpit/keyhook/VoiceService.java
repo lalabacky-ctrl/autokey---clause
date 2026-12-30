@@ -28,7 +28,9 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -73,10 +75,15 @@ public class VoiceService extends Service {
     private final ExecutorService ear = Executors.newSingleThreadExecutor();
     private OfflineRecognizer recognizer;
     private Sound sound;
-    private boolean loading, loadingReader;
+    /** Đang tải bộ nào, và bộ nào có người đang chờ: hỏng thì phải báo. Máy tự tải mà hỏng thì im, lát nữa thử lại. */
+    private final Set<Voice.Kit> loading = new CopyOnWriteArraySet<>(), awaited = new CopyOnWriteArraySet<>();
 
+    /** Mã khóa mới mà Google chê thì chừng này mới tin là hỏng, trong lúc đó cứ lâu lâu hỏi lại. */
+    private static final long NEW_KEY_MS = 75_000, NEW_KEY_GAP_MS = 6_000;
+    /** Lần thử mã khóa Gemini đang chạy, null là không có. Gửi mã khác hay bấm tắt thì lần trước thôi, khỏi giẫm lên lần sau. */
+    private volatile Object trying;
     private Speaker.Reader reader;
-    private final Object readerLock = new Object();
+    private final Object readerLock = new Object(), recognizerLock = new Object();
     /** Đang trò chuyện với Gemini: xong câu này thì tự nghe câu tiếp. */
     private volatile boolean chatting;
     /** Mấy câu gần nhất, để Gemini biết đang nói tới đâu. Mất khi phần này tự tắt. */
@@ -106,7 +113,7 @@ public class VoiceService extends Service {
 
     private final Runnable quit = new Runnable() {
         @Override public void run() {
-            if (loading || loadingReader || sound != null) return;
+            if (!loading.isEmpty() || sound != null || trying != null) return;
             stopSelf();
             Process.killProcess(Process.myPid()); // thư viện giữ cả trăm MB, chỉ tắt hẳn mới trả lại
         }
@@ -133,8 +140,9 @@ public class VoiceService extends Service {
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         main.removeCallbacks(quit);
         try {
-            if (intent != null && Voice.LOAD.equals(intent.getAction())) load();
-            else if (intent != null && Voice.LOAD_READER.equals(intent.getAction())) loadReader();
+            if (intent != null && Voice.LOAD.equals(intent.getAction())) tapped(Voice.EAR);
+            else if (intent != null && Voice.LOAD_READER.equals(intent.getAction())) tapped(Voice.READER);
+            else if (intent != null && Voice.PREPARE.equals(intent.getAction())) prepare();
             else if (intent != null && Voice.LISTEN.equals(intent.getAction())) listen();
             else if (intent != null && Voice.MORE.equals(intent.getAction())) { if (chatting && sound == null && asking == null) listen(); }
             else if (intent != null && Voice.ENOUGH.equals(intent.getAction())) enough();
@@ -155,44 +163,38 @@ public class VoiceService extends Service {
 
     // ---------------- tải mô hình ----------------
 
-    private interface State {
-        void set(String state);
+    private void state(Voice.Kit kit, String state) {
+        if (kit == Voice.EAR) Config.setVoiceState(this, state);
+        else Config.setReaderState(this, state);
     }
 
-    private void load() {
-        if (loading) return;
-        loading = true;
-        final State state = new State() {
-            @Override public void set(String s) { Config.setVoiceState(VoiceService.this, s); }
-        };
-        state.set(Config.VOICE_LOADING + 0);
-        work.execute(new Runnable() {
-            @Override public void run() {
-                load(Voice.EAR, state);
-                main.post(new Runnable() {
-                    @Override public void run() {
-                        loading = false;
-                        rest();
-                    }
-                });
-            }
-        });
+    /** Có người bấm "Tải về", "Tải lại". */
+    private void tapped(Voice.Kit kit) {
+        kit.forgive(this);
+        load(kit, true);
     }
 
-    /** Giọng đọc nặng gấp đôi bộ nghe nên tải ở luồng riêng, trong lúc đó vẫn ra lệnh được. */
-    private void loadReader() {
-        if (loadingReader) return;
-        loadingReader = true;
-        final State state = new State() {
-            @Override public void set(String s) { Config.setReaderState(VoiceService.this, s); }
-        };
-        state.set(Config.VOICE_LOADING + 0);
-        new Thread("tai-giong-doc") {
+    /** Không ai bấm, máy tự lo: thiếu gì tải nấy. */
+    private void prepare() {
+        if (Voice.wants(this, Voice.EAR)) load(Voice.EAR, false);
+        if (Voice.wants(this, Voice.READER)) load(Voice.READER, false);
+        if (trying == null && (Config.geminiUntried(this) || Config.GEMINI_TRYING.equals(Config.geminiState(this)))) setGemini("");
+    }
+
+    /** Tải ở luồng riêng, trong lúc đó việc khác vẫn chạy. @param asked có người đang chờ */
+    private void load(final Voice.Kit kit, boolean asked) {
+        if (asked) awaited.add(kit);
+        if (!loading.add(kit)) return;
+        Voice.remind(this); // hẹn trước một lần gọi lại: phần này bị tắt giữa chừng thì vẫn có người nhớ
+        // Đang hiện "35%" hay "không có mạng" thì để nguyên tới lúc tải được thêm, khỏi nhảy tới nhảy lui.
+        String before = Voice.state(this, kit);
+        if (!before.startsWith(Config.VOICE_LOADING) && (asked || !before.startsWith(Config.VOICE_FAILED))) state(kit, Config.VOICE_LOADING + 0);
+        new Thread("tai-giong-noi") {
             @Override public void run() {
-                load(Voice.READER, state);
+                load(kit);
                 main.post(new Runnable() {
                     @Override public void run() {
-                        loadingReader = false;
+                        loading.remove(kit);
                         rest();
                     }
                 });
@@ -200,9 +202,10 @@ public class VoiceService extends Service {
         }.start();
     }
 
-    private void load(Voice.Kit kit, final State state) {
+    private void load(final Voice.Kit kit) {
         Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
         String end;
+        boolean ear = kit == Voice.EAR;
         try {
             if (!Voice.possible(this)) throw new Plain.Told("loại chip này không chạy được");
             kit.load(this, new Voice.Progress() {
@@ -211,28 +214,33 @@ public class VoiceService extends Service {
                 @Override public void at(int percent) {
                     if (percent < last + 2) return; // ghi thưa thôi, mỗi lần ghi là cả máy chép lại file cài đặt
                     last = percent;
-                    state.set(Config.VOICE_LOADING + percent);
+                    state(kit, Config.VOICE_LOADING + percent);
                 }
             });
-            if (kit == Voice.EAR) recognizer(); // mở thử luôn: máy không chạy được thì biết ngay từ bây giờ
+            if (ear) recognizer(); // mở thử luôn: máy không chạy được thì biết ngay từ bây giờ
             else reader();
+            if (ear) Config.giveTalkButton(this);
             end = Config.VOICE_READY;
         } catch (Throwable t) {
             Log.w(TAG, "không chuẩn bị được giọng nói", t);
             end = Config.VOICE_FAILED + Plain.why(t);
         }
-        state.set(end);
-        final String told = (kit == Voice.EAR ? "Phần nghe giọng nói: " : "Giọng đọc: ") + (Config.VOICE_READY.equals(end) ? "đã tải xong" : "chưa tải được, " + end.substring(Config.VOICE_FAILED.length()));
-        main.post(new Runnable() { // tải lâu, người ta có thể đã qua app khác
-            @Override public void run() { KeyHook.toast(VoiceService.this, told); }
+        state(kit, end);
+        boolean ready = Config.VOICE_READY.equals(end);
+        String how = Config.howToTalk(this);
+        final String told = !ready ? "Chưa tải được " + (ear ? "bộ nghe: " : "giọng đọc: ") + end.substring(Config.VOICE_FAILED.length())
+                : !ear ? "Gemini trả lời thành tiếng được rồi"
+                : how == null ? "Giọng nói đã sẵn sàng" : how + " rồi nói, ví dụ “bật điều hòa”, “mở YouTube”";
+        if (awaited.remove(kit) || ready) main.post(new Runnable() { // tải lâu, người ta có thể đã qua app khác
+            @Override public void run() { KeyHook.say(VoiceService.this, told); }
         });
-        Process.setThreadPriority(Process.THREAD_PRIORITY_DEFAULT);
     }
 
-    /** Chỉ gọi ở luồng work. */
     private OfflineRecognizer recognizer() throws IOException {
-        if (recognizer == null) recognizer = Voice.open(this);
-        return recognizer;
+        synchronized (recognizerLock) {
+            if (recognizer == null) recognizer = Voice.open(this);
+            return recognizer;
+        }
     }
 
     private Speaker.Reader reader() throws IOException {
@@ -374,13 +382,15 @@ public class VoiceService extends Service {
             else finish(VoiceCard.INFO, "Đã thôi", "");
             return;
         }
-        if (loading) {
-            finish(VoiceCard.INFO, "Đang tải giọng nói", "Chờ tải xong rồi bấm lại.");
+        if (!Voice.possible(this)) {
+            finish(VoiceCard.FAIL, "Đầu máy này không chạy được", "Phần nghe giọng nói cần máy đời 64 bit.");
             return;
         }
-        if (!Voice.EAR.ready(this)) { // file bị dọn mất
-            Config.setVoiceState(this, "");
-            finish(VoiceCard.FAIL, "Chưa tải giọng nói", "Vào AutoKey, Cài đặt, Ra lệnh giọng nói.");
+        if (loading.contains(Voice.EAR) || !Voice.EAR.ready(this)) { // chưa tải kịp, hay file bị dọn mất
+            load(Voice.EAR, true);
+            String state = Config.voiceState(this);
+            finish(VoiceCard.INFO, "Đang tải bộ nghe" + (state.startsWith(Config.VOICE_LOADING) ? "  ·  " + state.substring(Config.VOICE_LOADING.length()) + "%" : ""),
+                    "30 MB, một lần. Xong máy sẽ báo.");
             return;
         }
         final Sound mine = newSound();
@@ -477,6 +487,7 @@ public class VoiceService extends Service {
                     else understand(from, heard);
                 } catch (Throwable t) {
                     Log.w(TAG, "không nhận được giọng", t);
+                    if (t instanceof Voice.Broken) reload(((Voice.Broken) t).kit);
                     result(null, "Giọng nói bị lỗi", Plain.sentence(Plain.why(t)));
                 }
             }
@@ -488,12 +499,19 @@ public class VoiceService extends Service {
         }
     }
 
+    /** File hỏng thì tải lại luôn, khỏi bắt ai vào cài đặt. */
+    private void reload(final Voice.Kit kit) {
+        main.post(new Runnable() {
+            @Override public void run() { load(kit, true); }
+        });
+    }
+
     private void understand(Sound from, String heard) throws ReflectiveOperationException, IOException, InterruptedException {
         List<Phrases.Command> commands = commands();
         boolean talks = Voice.talks(this), wordy = chatting && talks && heard.split(" ").length > WORDY;
         Phrases.Command command = wordy ? null : match(heard, commands);
         List<String> reply = Collections.emptyList();
-        String unsure = "Nghe được: “" + heard + "”", wish = "ra lệnh cho xe";
+        String unsure = "Nghe được: “" + heard + "”", title = "Không rõ lệnh", wish = "ra lệnh cho xe";
         if (command == null && Gemini.ready(this)) {
             waiting(from, "“" + heard + "”");
             if (!role().equals(turnsRole)) turns.clear(); // vai mới mà còn mấy câu theo vai cũ thì nó nói theo kiểu cũ
@@ -516,7 +534,8 @@ public class VoiceService extends Service {
                 if (e.badKey) Config.setGeminiState(this, Config.GEMINI_FAILED + e.getMessage());
             } catch (IOException | org.json.JSONException e) {
                 Log.w(TAG, "không hỏi được Gemini", e);
-                if (!from.stopped) unsure = "Gemini không trả lời. " + unsure;
+                title = "Gemini không trả lời";
+                unsure = Plain.sentence(Plain.why(e)) + " " + unsure;
             }
             if (from.stopped) { // bấm thôi trong lúc chờ
                 done();
@@ -526,7 +545,7 @@ public class VoiceService extends Service {
         if (wordy) command = match(heard, commands); // không hỏi được Gemini thì tự hiểu lấy
         if (command != null && talks) remember(heard, new Gemini.Answer(wish, Arrays.asList(command.title.split(", ")), ""));
         if (command == null && !reply.isEmpty()) speak(from, reply);
-        else if (command == null) result(null, "Không rõ lệnh", unsure);
+        else if (command == null) result(null, title, unsure);
         else if (Config.NONE.equals(command.action)) result(null, "Đã thôi", "");
         else if (Vehicle.needsConfirm(command.action)) ask(command);
         else result(command, command.title, "“" + heard + "”");
@@ -569,22 +588,49 @@ public class VoiceService extends Service {
 
     /** @param key null là tắt, rỗng là thử lại mã khóa đã lưu */
     private void setGemini(final String key) {
+        trying = null;
+        try {
+            if (key == null || !key.isEmpty()) Gemini.save(this, key);
+        } catch (IOException e) {
+            Log.w(TAG, "không lưu được mã khóa", e);
+            Config.setGeminiState(this, Config.GEMINI_FAILED + "Chưa lưu được mã khóa: " + Plain.why(e));
+            return;
+        }
         Config.setGeminiState(this, key == null ? "" : Config.GEMINI_TRYING);
-        work.execute(new Runnable() {
+        if (key == null) return;
+        Voice.remind(this); // mất mạng hay bị tắt giữa chừng thì lát nữa thử lại
+        final Object mine = trying = new Object();
+        new Thread("thu-gemini") {
             @Override public void run() {
-                String state = key == null ? "" : Config.GEMINI_ON;
-                try {
-                    if (key == null || !key.isEmpty()) Gemini.save(VoiceService.this, key);
-                    if (key != null) Gemini.ask(VoiceService.this, "trong này ngộp thở quá", null);
-                } catch (Gemini.Refused e) {
-                    if (e.badKey) state = Config.GEMINI_FAILED + e.getMessage(); // hết lượt hay quá tải thì mã khóa vẫn tốt
-                } catch (Exception e) {
-                    Log.w(TAG, "không thử được Gemini", e);
-                    state = Config.GEMINI_FAILED + "Chưa thử được mã khóa: " + Plain.why(e);
-                }
-                Config.setGeminiState(VoiceService.this, state);
+                final String state = tryKey(mine, key.isEmpty() ? 0 : NEW_KEY_MS);
+                main.post(new Runnable() {
+                    @Override public void run() {
+                        if (trying != mine) return;
+                        trying = null;
+                        Config.setGeminiState(VoiceService.this, state);
+                        if (Voice.wants(VoiceService.this, Voice.READER)) load(Voice.READER, false); // bật Gemini là muốn nó trả lời thành tiếng
+                        rest();
+                    }
+                });
             }
-        });
+        }.start();
+    }
+
+    /** Hỏi thử một câu bằng mã khóa đã lưu. @param patience mã còn mới thì chờ Google chừng này @return trạng thái mới */
+    private String tryKey(Object mine, long patience) {
+        for (long until = SystemClock.elapsedRealtime() + patience; ; SystemClock.sleep(NEW_KEY_GAP_MS)) {
+            try {
+                Gemini.ask(this, "trong này ngộp thở quá", null);
+                return Config.GEMINI_ON;
+            } catch (Gemini.Refused e) {
+                if (!e.badKey) return Config.GEMINI_ON; // hết lượt hay quá tải thì mã khóa vẫn tốt
+                if (!e.maybeNew || trying != mine || SystemClock.elapsedRealtime() + NEW_KEY_GAP_MS > until) return Config.GEMINI_FAILED + e.getMessage();
+                Log.i(TAG, "Google chưa nhận mã khóa mới, lát hỏi lại");
+            } catch (Exception e) {
+                Log.w(TAG, "không thử được Gemini", e);
+                return Config.GEMINI_UNTRIED + Plain.why(e);
+            }
+        }
     }
 
     /** Kính và cửa sổ trời: hỏi lại bằng thẻ nổi, bấm nút lần nữa mới làm. */

@@ -70,14 +70,18 @@ public class UpdateTest {
                 try (Socket s = socket.accept()) {
                     BufferedReader in = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.US_ASCII));
                     String path = prefix + in.readLine().split(" ")[1], agent = "", accept = "";
+                    int from = 0;
                     for (String h; !(h = in.readLine()).isEmpty(); ) {
                         if (h.startsWith("User-Agent: ")) agent = h.substring(12);
                         if (h.startsWith("Accept: ")) accept = h.substring(8);
+                        if (h.startsWith("Range: bytes=")) from = Integer.parseInt(h.substring(13, h.length() - 1));
                     }
-                    asked.add(path + " " + agent + " " + accept);
+                    asked.add(path + " " + agent + " " + accept + (from == 0 ? "" : " từ " + from));
                     byte[] b = files.get(path);
+                    if (!resumes) from = 0;
+                    if (from > 0) b = Arrays.copyOfRange(b, from, b.length);
                     OutputStream out = s.getOutputStream();
-                    out.write(((b == null ? "HTTP/1.1 404 Not Found" : "HTTP/1.1 200 OK") + "\r\nContent-Length: "
+                    out.write(((b == null ? "HTTP/1.1 404 Not Found" : from > 0 ? "HTTP/1.1 206 Partial Content" : "HTTP/1.1 200 OK") + "\r\nContent-Length: "
                             + (b == null ? 0 : b.length + cut) + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
                     if (b != null) out.write(b);
                     out.flush();
@@ -89,6 +93,8 @@ public class UpdateTest {
     }
     /** Khai dài hơn thật chừng này byte: như mạng đứt giữa chừng. */
     volatile int cut;
+    /** Máy chủ có cho tải tiếp khúc còn lại không. */
+    volatile boolean resumes = true;
 
     @Before public void setUp() throws Exception {
         app = RuntimeEnvironment.getApplication();
@@ -199,7 +205,7 @@ public class UpdateTest {
         Update.installNow(app); settle();
         restarted(); installed(200);
         UpdateJob job = org.robolectric.Robolectric.setupService(UpdateJob.class);
-        assertTrue(job.onStartJob(null)); settle();
+        assertTrue(job.onStartJob(called(0))); settle();
         assertEquals(Update.Step.NEWEST, Update.step);
         assertNull("chốc nữa Android còn tắt app lần nữa", ShadowToast.getLatestToast());
         assertNull(shadowOf(app).getNextStartedActivity());
@@ -209,6 +215,47 @@ public class UpdateTest {
         new WakeReceiver().onReceive(app, new Intent(Update.RESULT).putExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_SUCCESS)); settle();
         assertNull("tin thứ hai thì không báo lại", ShadowToast.getLatestToast());
         assertNull(shadowOf(app).getNextStartedActivity());
+    }
+
+    /** Android gọi theo hẹn mang số này. */
+    private static JobParameters called(int id) throws Exception {
+        java.lang.reflect.Constructor<?> make = JobParameters.class.getDeclaredConstructor(android.os.IBinder.class, int.class, android.os.PersistableBundle.class,
+                android.os.Bundle.class, ClipData.class, int.class, boolean.class, android.net.Uri[].class, String[].class, android.net.Network.class);
+        make.setAccessible(true);
+        return (JobParameters) make.newInstance(null, id, null, null, null, 0, false, null, null, null);
+    }
+
+    /** Bộ nghe 30 MB tải dở rồi mất mạng: lần sau chỉ tải khúc còn thiếu. */
+    @Test public void cutDownloadGoesOnWhereItStopped() throws Exception {
+        byte[] whole = new byte[300_000]; new Random(5).nextBytes(whole);
+        String url = "http://127.0.0.1:" + first.port() + "/bo-nghe";
+        File out = new File(app.getFilesDir(), "bo-nghe");
+        for (boolean allowed : new boolean[]{true, false}) {
+            resumes = allowed; asked.clear(); out.delete();
+            files.put("1/bo-nghe", whole);
+            long had = 200_000;
+            java.nio.file.Files.write(out.toPath(), Arrays.copyOf(whole, (int) had));
+            List<Long> at = new ArrayList<>();
+            assertEquals(sha(whole), Download.get(url, null, out, whole.length, true, at::add));
+            assertEquals(whole.length, out.length());
+            assertTrue(asked.get(0), asked.get(0).endsWith(" từ " + had));
+            assertTrue("số phần trăm không tụt về 0", !allowed || at.get(0) > had);
+            assertEquals(whole.length, (long) at.get(at.size() - 1));
+            assertEquals("đủ rồi thì khỏi hỏi mạng", sha(whole), Download.get(url, null, out, whole.length, true, null));
+            assertEquals(1, asked.size());
+        }
+        resumes = true; // khúc cũ hỏng, hay dài hơn thật: mã không khớp thì chỗ gọi bỏ đi tải lại
+        java.nio.file.Files.write(out.toPath(), new byte[1000]);
+        assertNotEquals(sha(whole), Download.get(url, null, out, whole.length, true, null));
+        java.nio.file.Files.write(out.toPath(), new byte[whole.length + 1]);
+        assertEquals(sha(whole), Download.get(url, null, out, whole.length, true, null));
+    }
+
+    @Test public void theVoiceJobEndsWhenNothingIsLeftToFetch() throws Exception {
+        publish("1", 200, "");
+        UpdateJob job = org.robolectric.Robolectric.setupService(UpdateJob.class);
+        assertFalse("không còn gì phải tải thì thôi hẹn", job.onStartJob(called(Voice.JOB))); settle();
+        assertTrue("hẹn của phần giọng nói thì không đi hỏi bản mới", asked.isEmpty());
     }
 
     @Test public void powerCutDuringTheInstallDoesNotOpenTheScreenAtTheNextStart() throws Exception {
@@ -411,7 +458,7 @@ public class UpdateTest {
         assertTrue(check()); // hỏi lại vẫn nhắc lý do cũ
         assertEquals("Không cài được bản 200: bản này không hợp với bản đang có trên máy", Update.problem);
         String log = Config.readLog(app);
-        assertTrue(log, log.contains("Không cài được bản 200: bản này không hợp với bản đang có trên máy (INSTALL_FAILED_UPDATE_INCOMPATIBLE)"));
+        assertTrue(log, log.contains("Không cài được bản 200: bản này không hợp với bản đang có trên máy  ·  máy báo INSTALL_FAILED_UPDATE_INCOMPATIBLE"));
         Update.installNow(app); settle(); // người bấm thì vẫn thử
         assertEquals(4, committed.size());
         assertNull("đang cài thì không hỏi, việc hẹn giờ cứ để dở", check());

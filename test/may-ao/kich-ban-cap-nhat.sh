@@ -1,6 +1,6 @@
 #!/bin/bash
 # Thử tự cập nhật trên máy ảo: tải, cài lúc máy lên, và những lúc mạng hỏng, file hỏng, bị tắt ngang.
-# Máy ảo phải chạy với -writable-system và đã adb root. Dùng: kich-ban-cap-nhat.sh <thư mục của cap-nhat/build.sh>
+# Máy ảo phải chạy với -writable-system và đã adb root. Dùng: kich-ban-cap-nhat.sh <thư mục của cap-nhat/build.sh> <thư mục mô hình>
 D=$(realpath "$1"); ADB=$ANDROID_HOME/platform-tools/adb
 APP=com.flyme.auto.keyserver; KHO=/data/user_de/0/$APP/files/cap-nhat; VIEC=1263827491
 so() { grep -oP '"versionCode": \K[0-9]+' "$D/$1/phien-ban.json"; }
@@ -16,6 +16,8 @@ trap 'kill $may_chu; dung_gio; $ADB shell "rm -f $CA /data/local/tmp/cu.apk /dat
 $ADB shell "mount -o rw,remount / 2>/dev/null; rm -f /data/local/tmp/chiem-cho"; $ADB push -q "$D/ca/ca.pem" "$CA" # lần trước bị dừng ngang thì file chiếm chỗ còn nằm lại
 $ADB shell "chmod 644 $CA; setprop pm.dexopt.install extract" # cài nhanh, khỏi biên dịch
 $ADB push -q "$D/cu/AutoKey.apk" /data/local/tmp/cu.apk
+NGHE=${KHO%/*}/giong-noi; $ADB shell mkdir -p $NGHE; $ADB push -q "$2/." $NGHE/ # có sẵn bộ nghe, kẻo nó tự tải chen vào giữa bài thử
+$ADB shell "chown -R system:system $NGHE; restorecon -R $NGHE; settings put global autokey_giong_noi xong" >/dev/null
 
 dua() { for noi in a b; do cp "$D/$1/AutoKey.apk" "$D/$1/phien-ban.json" "$D/www/$noi/"; done; }
 # Quay về bản cũ, chưa tải gì. Trục trặc nào thì ghi trong $1, tự cập nhật bật (1) hay tắt (0) là $2.
@@ -39,7 +41,7 @@ cham_chu() { # chờ trên màn hình có đúng chữ này rồi chạm vào
 mo_man_hinh() { $ADB shell "am start -W -n $APP/vn.cockpit.keyhook.SettingsActivity >/dev/null"; }
 dang_mo() { cho 40 "dumpsys activity activities | grep mResumedActivity | grep -q SettingsActivity"; }
 co() { $ADB shell ls $KHO | tr -d '\r' | tr '\n' ' '; }
-nhat_ky() { $ADB shell settings get global autokey_nhat_ky; }
+nhat_ky() { $ADB shell settings get global autokey_nhat_ky | grep .; }
 day_may() { # chiếm chỗ tới khi app chỉ còn chừng này MB để ghi. Ngoài ra ext4 còn giữ riêng 16 MB
   $ADB shell "set -- $1 \$(df -k /data | tail -1); fallocate -l \$((\$5 - (\$1 + 16) * 1024))k /data/local/tmp/chiem-cho"
 }

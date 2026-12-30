@@ -413,7 +413,7 @@ final class Update {
     private static void failed(Context c, String why, String android) {
         String line = "Không cài được bản " + memo(c).getInt("ban", 0) + ": " + why;
         memo(c).edit().putString("loi", line).commit();
-        Config.log(c, Config.logLine(System.currentTimeMillis(), android == null ? line : line + " (" + android.split("\n")[0] + ")"));
+        Config.log(c, Config.logLine(System.currentTimeMillis(), android == null ? line : line + Config.WHY + android.split("\n")[0]));
         rest(c, Step.UNKNOWN, line);
         schedule(c, auto(c)); // hẹn lại, thay cho cái đang chờ cài
     }

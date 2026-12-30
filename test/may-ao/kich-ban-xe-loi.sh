@@ -26,7 +26,7 @@ XE="gửi xe 0x15200510 vùng 5 = true"
 
 xe_loi() {
   $ADB shell "settings put global test_xe tuchoi; $MOI"; noi bat-may-lanh; cho "báo: "; sleep 1
-  xet "Xe không cho: báo người lái, không sập" "báo: Xe không cho làm việc này@Xe không làm: " ""
+  xet "Xe không cho: báo người lái, không sập" "báo: Xe không cho làm việc này@Xe không cho làm việc này  ·  máy báo " ""
   $ADB shell "settings put global test_xe khongco; $MOI"; noi bat-may-lanh; cho "báo: "; sleep 1
   xet "Xe không có mục đó: báo rõ, không gửi gì" "báo: Xe này không bật tắt được điều hòa" "gửi xe"
   $ADB shell "settings put global test_xe im; $MOI"; noi 24-do; cho "Xe: |báo: "; sleep 1
@@ -35,6 +35,21 @@ xe_loi() {
   xet "Xe 30 giây mới trả lời: nút vô lăng vẫn chạy ngay" "nhan lenh 10|nhan: bai ke" "ANR"
   sleep 60; $ADB shell "settings delete global test_xe; $MOI" >/dev/null; noi nong-qua; cho "Xe: nhiệt độ"; sleep 1
   xet "Xe hết treo: ra lệnh lại được" "Xe: nhiệt độ" ""
+}
+xe_khac() { # xe đời khác: không cửa sổ trời, không ghế mát, điều hòa chia vùng kiểu khác, gió có 5 mức, nhiệt độ từ 18 tới 28
+  $ADB shell "settings put global test_xe khac; $MOI" >/dev/null; noi bat-may-lanh; cho "Xe: |báo: "; sleep 1
+  xet "Xe đời khác, điều hòa chung một vùng: vẫn bật đúng" "gửi xe 0x15200510 vùng 117 = true@Xe: điều hòa bật" "báo: "
+  $ADB shell "$MOI"; noi lanh-nhat; cho "Xe: |báo: "; sleep 1
+  xet "...đòi 16 độ mà xe chỉ xuống tới 18: để 18, báo đúng số" "gửi xe 0x15600503 vùng 49 = 18.0@Xe: nhiệt độ 18°" "báo: "
+  $ADB shell "$MOI"; noi gio-chin; cho "Xe: |báo: "; sleep 1
+  xet "...đòi gió mức 9 mà xe chỉ có 5 mức: để mức 5" "gửi xe 0x15400500 vùng 117 = 5@Xe: gió mức 5" "báo: "
+  $ADB shell "$MOI"; noi suoi-ghe; cho "Xe: |báo: "; sleep 1
+  xet "...không có ghế mát: nói rõ, không gửi gì" "báo: Xe này không có ghế mát" "gửi xe"
+  $ADB shell "$MOI"; noi mo-noc; cho "hỏi lại: Mở"; $ADB shell "sleep 1; $K >/dev/null"; cho "Xe: |báo: " 60; sleep 1
+  xet "...không có cửa sổ trời: nói rõ, không gửi gì" "báo: Xe này không có cửa sổ trời" "gửi xe"
+  $ADB shell "$MOI"; noi nua-kinh; cho "hỏi lại: "; $ADB shell "sleep 1; $K >/dev/null"; cho "Xe: |báo: " 60; sleep 1
+  xet "...kính thì vẫn hạ được" "gửi xe 0x13400bc0 vùng 16 = 30@Xe: kính lái 30%" "báo: "
+  $ADB shell "settings delete global test_xe" >/dev/null
 }
 CAI="cmd activity start-activity -W -a android.settings.SETTINGS >/dev/null 2>&1; sleep 1"
 khac() {
@@ -74,7 +89,7 @@ oai() { # những chuyện oái oăm
   $ADB shell "$MOI"; noi nong-qua; cho "Xe: |báo: "; sleep 1
   xet "Bật màn hình lại: ra lệnh được liền" "Xe: nhiệt độ" ""
   $ADB shell "mv $NHA/giong-noi $NHA/cat; kill \$(pidof $APP:autokey_noi); sleep 3; $MOI"; noi bat-may-lanh; sleep 12
-  xet "Mất bộ nghe: báo rõ, nút không hỏng" "thẻ giọng nói: Chưa tải giọng nói" "gửi xe"
+  xet "Mất bộ nghe: tự tải lại, báo rõ, nút không hỏng" "thẻ giọng nói: Đang tải bộ nghe" "gửi xe"
   $ADB shell "rm -rf $NHA/giong-noi; mv $NHA/cat $NHA/giong-noi; settings put global autokey_giong_noi xong; $MOI"; noi bat-may-lanh; cho "$XE"; sleep 1
   xet "Có lại bộ nghe: chạy lại bình thường" "$XE" ""
   $ADB shell "settings delete global autokey_voice_1; $MOI"; noi bat-may-lanh; sleep 5
@@ -85,12 +100,12 @@ hong_bo_nghe() {
   # bộ nghe đủ dung lượng mà ruột hỏng
   $ADB shell "cp -rp $NHA/giong-noi $NHA/cat; f=\$(ls $NHA/giong-noi/encoder*); n=\$(stat -c %s \$f); head -c \$n /dev/zero > \$f; kill \$(pidof $APP:autokey_noi); sleep 3"
   for i in 1 2 3; do $ADB shell "$MOI"; noi bat-may-lanh; sleep 25; done
-  local l=$(nk | grep -m1 -E "Bộ nghe bị hỏng|Chưa tải giọng nói"); [ -n "$l" ] && dat "Bộ nghe hỏng ruột: tự bỏ, báo người lái tải lại" || dat "Bộ nghe hỏng ruột: tự bỏ, báo người lái tải lại" "không báo"
+  local l=$(nk | grep -m1 -E "Bộ nghe bị hỏng, đang tải lại|Đang tải bộ nghe"); [ -n "$l" ] && dat "Bộ nghe hỏng ruột: tự bỏ, tự tải lại" || dat "Bộ nghe hỏng ruột: tự bỏ, tự tải lại" "không báo"
   $ADB shell "$MOI; cmd activity broadcast -a test.fakecar.KEY --ei prop 1090650624 --ei clicks 1 --ei hold 80 >/dev/null; sleep 4"
   xet "Bộ nghe hỏng: nút khác vẫn chạy" "bài kế" ""
   $ADB shell "rm -rf $NHA/giong-noi; mv $NHA/cat $NHA/giong-noi; settings put global autokey_giong_noi xong; $MOI"; noi bat-may-lanh; cho "$XE"; sleep 1
   xet "Tải lại bộ nghe: chạy lại bình thường" "$XE" ""
 }
-for p in ${@:3}; do $p; done; [ $# -lt 3 ] && { xe_loi; khac; oai; hong_bo_nghe; }
+for p in ${@:3}; do $p; done; [ $# -lt 3 ] && { xe_loi; xe_khac; khac; oai; hong_bo_nghe; }
 $ADB shell "rm -r $NHA/tieng; for k in test_tieng  test_xe autokey_voice_1 autokey_home_giu; do settings delete global \$k; done" >/dev/null
 [ $hong = 0 ] && echo "Tất cả đều đạt." || { echo "$hong tình huống hỏng."; exit 1; }

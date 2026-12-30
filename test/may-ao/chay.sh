@@ -28,13 +28,14 @@ for name, url, right in ("thu-vien.tar.bz2", VOICE_URL, VOICE_SHA256), ("goc.apk
 PY
   VOICE_LIBS=$THU/thu-vien.tar.bz2 bash $F/build.sh "${1:-AutoKey.apk}" "$THU/gia-lap.apk" keys/platform.p12
   bash $F/app-nhac/build.sh "$THU/app-nhac" keys/platform.p12
-  python3 -m venv "$THU/py"; "$THU/py/bin/pip" install -q numpy sherpa-onnx==1.12.26; "$THU/py/bin/python3" $F/chuan-bi.py "$DO"
+  python3 -m venv "$THU/py"; "$THU/py/bin/pip" install -q numpy sherpa-onnx==1.12.26 pillow zxing-cpp; "$THU/py/bin/python3" $F/chuan-bi.py "$DO"
 
   echo "chờ máy ảo lên"; timeout 60 $ADB wait-for-device; cho_len
   $ADB root; sleep 3; $ADB wait-for-device
   # Như trên xe: bản gốc nằm sẵn trong /system, AutoKey là bản cập nhật của nó. Cài như app thường thì Android để dữ liệu ở thư mục khác.
   $ADB remount; $ADB shell mkdir -p $HE_THONG; $ADB push -q "$THU/goc.apk" $HE_THONG/AutoKeyServer.apk
   $ADB shell "chmod 755 $HE_THONG; chmod 644 $HE_THONG/AutoKeyServer.apk; restorecon -R $HE_THONG; stop; setprop sys.boot_completed 0; start"; cho_len
+  $ADB shell settings put global autokey_tu_cap_nhat 0 # đừng tự tải bộ nghe giữa lúc thử chuyện khác. Nhóm "cap-nhat" và "cai-xong" tự bật lại
   cai; for a in "$THU"/app-nhac/*.apk; do $ADB install -r "$a"; done
   $ADB shell dumpsys package $APP | grep -q "dataDir=/data/user_de/0/$APP" || { echo "AutoKey chưa phải app hệ thống"; exit 1; }
   xong_dex; echo "máy ảo sẵn sàng"
@@ -55,8 +56,10 @@ nhom() { # tên nhóm, có thể kèm phần muốn chạy: tro-chuyen:ngat:chen
     xe-loi) bash $F/kich-ban-xe-loi.sh "$DO/giong-noi" "$DO/tieng";;
     gemini) bash $F/kich-ban-gemini.sh "$DO/giong-noi" "$DO/tieng";;
     tro-chuyen) bash $F/kich-ban-tro-chuyen.sh "$DO/giong-noi" "$DO/tieng" "$DO/giong-doc" $phan;;
+    cai-xong) bash $F/kich-ban-cai-xong.sh "$THU/gia-lap.apk" "$DO/tieng"; local ma=$?; $ADB shell settings put global autokey_tu_cap_nhat 0; return $ma;;
+    dien-thoai) bash $F/kich-ban-dien-thoai.sh "$THU/py/bin/python3";;
     ben) bash $F/chay-ben.sh "${phan:-15}" "$DO/giong-noi" "$DO/tieng";;
-    cap-nhat) bash $F/cap-nhat/build.sh "$THU/cap-nhat" keys/platform.p12 >/dev/null && bash $F/kich-ban-cap-nhat.sh "$THU/cap-nhat"; local ma=$?; cai >/dev/null; return $ma;;
+    cap-nhat) bash $F/cap-nhat/build.sh "$THU/cap-nhat" keys/platform.p12 >/dev/null && bash $F/kich-ban-cap-nhat.sh "$THU/cap-nhat" "$DO/giong-noi"; local ma=$?; cai >/dev/null; return $ma;;
     nhac | man-hinh | soat | do-muot | may-len) bash $F/kich-ban-$1.sh;;
     *) echo "không có nhóm $1"; return 1;;
   esac

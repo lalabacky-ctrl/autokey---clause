@@ -47,6 +47,9 @@ public class PlainTest {
 
     @Test public void fullDiskAndFiles() {
         assertEquals("máy hết chỗ trống", Plain.why(new IOException("write failed: ENOSPC (No space left on device)", new ErrnoException("write", OsConstants.ENOSPC))));
+        // Đúng lời Android 9 trả về lúc cài đè app hệ thống, cài app thường, và lúc xin chỗ ghi.
+        for (String android : new String[]{"Not enough space on existing volume null for system app com.flyme.auto.keyserver upgrade", "Requested internal only, but not enough space",
+                "Failed to allocate 24112484 because only 3145728 allocatable"}) assertEquals(android, "máy hết chỗ trống", Plain.why(new IOException(android)));
         assertEquals("không ghi được file", Plain.why(new FileNotFoundException("/data/x: open failed: EACCES (Permission denied)")));
     }
 

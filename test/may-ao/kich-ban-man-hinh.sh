@@ -80,7 +80,7 @@ $ADB shell input keyevent BACK; an "Cập nhật" && thay "Đang chạy bản [0
 cham "Mở Cập nhật: có bản đang chạy, bản mới hoặc lý do chưa hỏi được" $?
 an "Đóng" && thay "Nút GEELY"; cham "Đóng hộp Cập nhật" $?
 
-DAN="Bạn thân lâu năm, xưng tao gọi mày, nói thẳng, hay chọc ghẹo."; toi_vai() { an "Đóng"; an "Cài đặt" && an "Ra lệnh giọng nói" && an "Gemini: hiểu câu lạ, trò chuyện"; }
+DAN="Bạn thân lâu năm, xưng tao gọi mày, nói thẳng, hay chọc ghẹo."; $ADB shell settings put global autokey_gemini co; toi_vai() { an "Đóng"; an "Cài đặt" && an "Ra lệnh giọng nói" && an "Gemini: hiểu câu lạ, trò chuyện"; }
 an "Cài đặt" && an "Ra lệnh giọng nói" && an "Gemini: hiểu câu lạ, trò chuyện" && thay "Chưa đặt  ›" && an "Tên, vai, văn phong" && thay "Vai có sẵn, chạm để dùng"
 cham "Mở Gemini, Tên, vai, văn phong: chưa đặt gì" $?
 an "Tên, ví dụ: Bống" && phim && thay "Tên, ví dụ: Bống" && thay "Lưu" && thay "Đóng"; cham "Bàn phím hiện lên: hộp co lại, ô tên, nút Lưu, Đóng không bị che" $?
@@ -96,10 +96,11 @@ cham "Xóa tên, còn vai: báo đã đặt" $? "$(gia_tri gemini_ten)"
 an "Tên, vai, văn phong" && an "$DAN" && go "" && an "Lưu" && thay "Chưa đặt  ›" && [ -z "$(gia_tri gemini_vai)" ]; cham "Xóa hết: về như chưa đặt" $? "$(gia_tri gemini_vai)"
 an "Tên, vai, văn phong" && an "Lịch sự" && an "Xéo xắt" && an "Lưu" && thay "Đã đặt  ›" && [ "$(gia_tri gemini_giong)" = "Xéo xắt" ]; cham "Chọn văn phong: chạm cái sau thì bỏ cái trước, Lưu là nhớ" $? "$(gia_tri gemini_giong)"
 an "Tên, vai, văn phong" && an "Xéo xắt" && an "Lưu" && thay "Chưa đặt  ›" && [ -z "$(gia_tri gemini_giong)" ]; cham "Chạm lại văn phong đang chọn: thôi chọn" $? "$(gia_tri gemini_giong)"
-an "Dán hoặc gõ mã khóa vào đây" && phim && thay "Dán hoặc gõ mã khóa vào đây" && thay "Lưu và thử" && thay "Đóng"; cham "Dán mã khóa: bàn phím không che ô mã, nút Lưu và thử, Đóng" $?
-$ADB shell input keyevent BACK; thay "Tên, vai, văn phong" && thay "Lưu và thử"; cham "Cất bàn phím: hộp nở lại như cũ" $?
+an "Tắt" && thay "Mở máy ảnh trên điện thoại, quét hình này" && thay "Lưu và thử"; cham "Tắt Gemini: về lại trang lấy mã khóa" $?
+an "Dán hoặc gõ mã khóa vào đây" && phim && thay "Dán hoặc gõ mã khóa vào đây" && thay "Lưu và thử" && thay "Đóng"; cham "Gõ mã khóa: bàn phím không che ô mã, nút Lưu và thử, Đóng" $?
+$ADB shell input keyevent BACK; thay "Mở máy ảnh trên điện thoại, quét hình này" && thay "Lưu và thử"; cham "Cất bàn phím: hộp nở lại như cũ" $?
 an "Đóng" && thay "Nút GEELY"; cham "Đóng hộp Gemini" $?
 ! sap; cham "Hết bài vẫn không sập, không treo" $?
 
-$ADB shell "for k in mode home voice; do for n in 1 2 3 giu; do settings delete global autokey_\${k}_\$n; done; done >/dev/null"
+$ADB shell "settings delete global autokey_gemini; for k in mode home voice; do for n in 1 2 3 giu; do settings delete global autokey_\${k}_\$n; done; done >/dev/null"
 [ $hong = 0 ] && echo "Tất cả đều đạt." || { echo "$hong chỗ hỏng."; exit 1; }

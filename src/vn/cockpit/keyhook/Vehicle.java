@@ -1,14 +1,22 @@
 package vn.cockpit.keyhook;
 
+import android.content.ComponentName;
 import android.content.Context;
+import android.content.ServiceConnection;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Log;
 
 import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Kính, cửa sổ trời, rèm, điều hòa. Đi qua dịch vụ xe chuẩn của Android ô tô, đúng dịch vụ AutoKeyServer đang dùng.
@@ -29,7 +37,8 @@ final class Vehicle {
     private static final int ROOF_TILT = 0x21030400;
     private static final int HVAC_POWER = 0x15200510, HVAC_AC = 0x15200505, HVAC_RECIRC = 0x15200508, HVAC_AUTO = 0x1520050A,
             HVAC_FAN = 0x15400500, HVAC_TEMP = 0x15600503, SEAT_HEAT = 0x1540050B, SEAT_COOL = 0x15400513;
-    private static final int POWER_AREA = 5, FAN_AREA = 5, TEMP_AREA = 1, AUTO_AREA = 1, AIR_AREA = 117;
+    /** Vùng của Coolray. Xe chia vùng kiểu khác thì hỏi xe, xem {@link #area}. */
+    private static final int BOTH_FRONT = 5, LEFT_FRONT = 1, ALL_SEATS = 117;
     static final int COOLEST = 16, WARMEST = 30, MAX_FAN = 9;
 
     /** Xe cần một lúc mới làm xong, chờ rồi hãy hỏi lại xem có làm thật không. */
@@ -143,8 +152,9 @@ final class Vehicle {
                     manager = null; // lần sau nối lại
                     Throwable why = t instanceof InvocationTargetException && t.getCause() != null ? t.getCause() : t;
                     Log.w("AutoKey", "xe không làm " + action, why);
-                    done = why instanceof Refused ? why.getMessage() : "Xe không làm: " + Probe.why(why);
-                    Voice.report(c, why instanceof Refused ? done : "Xe không cho làm việc này");
+                    done = why instanceof Refused ? why.getMessage() : why instanceof Plain.Told ? "Xe không trả lời" : "Xe không cho làm việc này";
+                    Voice.report(c, done);
+                    if (!(why instanceof Refused)) done += Config.WHY + raw(why);
                 }
                 KeyHook.note(c, done, null);
             }
@@ -173,7 +183,7 @@ final class Vehicle {
 
     /** @return xe báo gì sau khi làm */
     private static String perform(Context c, String action) throws Exception {
-        if (manager == null) manager = Probe.properties(c);
+        if (manager == null) manager = connect(c);
         if (action.startsWith(GLASS)) return moveGlass(action.substring(GLASS.length()).split(":"));
         if (TILT.equals(action)) {
             need(ROOF_TILT, "Xe này không hé được cửa sổ trời bằng lệnh");
@@ -186,53 +196,59 @@ final class Vehicle {
             boolean on = action.endsWith("1");
             setPower(on);
             // Nói "bật máy lạnh" là muốn có hơi lạnh. Mục này phải xem trước rồi mới gửi, gửi thừa là nó đảo ngược lại.
-            if (on && Boolean.FALSE.equals(read(HVAC_AC, AIR_AREA))) write("setBooleanProperty", boolean.class, HVAC_AC, AIR_AREA, true);
+            int air = area(HVAC_AC, ALL_SEATS);
+            if (on && Boolean.FALSE.equals(read(HVAC_AC, air))) write("setBooleanProperty", boolean.class, HVAC_AC, air, true);
             Thread.sleep(CLIMATE_MS);
-            return "điều hòa " + onOff(did(on, read(HVAC_POWER, POWER_AREA)));
+            return "điều hòa " + onOff(did(on, read(HVAC_POWER, area(HVAC_POWER, BOTH_FRONT))));
         }
         if (action.startsWith(TEMPERATURE)) {
             need(HVAC_TEMP, "Xe này không chỉnh được nhiệt độ bằng lệnh");
-            float to = target(action.substring(TEMPERATURE.length()), read(HVAC_TEMP, TEMP_AREA), "Xe không cho biết nhiệt độ đang đặt");
-            if (Boolean.FALSE.equals(read(HVAC_POWER, POWER_AREA))) setPower(true);
-            to = Math.max(COOLEST, Math.min(WARMEST, to));
-            write("setFloatProperty", float.class, HVAC_TEMP, TEMP_AREA, to);
+            int area = area(HVAC_TEMP, LEFT_FRONT);
+            float to = target(action.substring(TEMPERATURE.length()), read(HVAC_TEMP, area), "Xe không cho biết nhiệt độ đang đặt");
+            turnOn();
+            to = within(HVAC_TEMP, area, COOLEST, WARMEST, to);
+            write("setFloatProperty", float.class, HVAC_TEMP, area, to);
             Thread.sleep(CLIMATE_MS);
-            return "nhiệt độ " + shown(did(to, read(HVAC_TEMP, TEMP_AREA)), "°");
+            return "nhiệt độ " + shown(did(to, read(HVAC_TEMP, area)), "°");
         }
         if (action.startsWith(FAN)) {
             need(HVAC_FAN, "Xe này không chỉnh được gió bằng lệnh");
-            float to = target(action.substring(FAN.length()), read(HVAC_FAN, FAN_AREA), "Xe không cho biết mức gió đang đặt");
-            if (Boolean.FALSE.equals(read(HVAC_POWER, POWER_AREA))) setPower(true);
-            int level = Math.max(1, Math.min(maxFan(), (int) to));
-            write("setIntProperty", int.class, HVAC_FAN, FAN_AREA, level);
+            int area = area(HVAC_FAN, BOTH_FRONT);
+            float to = target(action.substring(FAN.length()), read(HVAC_FAN, area), "Xe không cho biết mức gió đang đặt");
+            turnOn();
+            int level = (int) within(HVAC_FAN, area, 1, MAX_FAN, to);
+            write("setIntProperty", int.class, HVAC_FAN, area, level);
             Thread.sleep(CLIMATE_MS);
-            return "gió mức " + shown(did(level, read(HVAC_FAN, FAN_AREA)), "");
+            return "gió mức " + shown(did(level, read(HVAC_FAN, area)), "");
         }
         if (action.startsWith(INSIDE_AIR)) {
             need(HVAC_RECIRC, "Xe này không đổi được gió trong / ngoài bằng lệnh");
-            write("setBooleanProperty", boolean.class, HVAC_RECIRC, AIR_AREA, action.endsWith("1"));
+            int area = area(HVAC_RECIRC, ALL_SEATS);
+            write("setBooleanProperty", boolean.class, HVAC_RECIRC, area, action.endsWith("1"));
             Thread.sleep(CLIMATE_MS);
-            return "lấy gió trong " + onOff(did(action.endsWith("1"), read(HVAC_RECIRC, AIR_AREA)));
+            return "lấy gió trong " + onOff(did(action.endsWith("1"), read(HVAC_RECIRC, area)));
         }
         if (action.startsWith(SEAT)) {
             String[] parts = action.substring(SEAT.length()).split(":");
             boolean cool = "mat".equals(parts[0]);
-            int id = cool ? SEAT_COOL : SEAT_HEAT, area = Integer.parseInt(parts[1]), level = Integer.parseInt(parts[2]);
-            String name = (cool ? "ghế mát" : "sưởi ghế") + (area == PASSENGER_SEAT ? " bên phụ" : "");
+            int id = cool ? SEAT_COOL : SEAT_HEAT, seat = Integer.parseInt(parts[1]);
+            String name = (cool ? "ghế mát" : "sưởi ghế") + (seat == PASSENGER_SEAT ? " bên phụ" : "");
             need(id, "Xe này không có " + name + ", hoặc không chỉnh được bằng lệnh");
+            int area = area(id, seat), level = (int) within(id, area, 0, SEAT_LEVEL, Integer.parseInt(parts[2]));
             // Đang sưởi mà bật mát (hay ngược lại) thì tắt cái kia, kẻo hai cái chạy cùng lúc.
             int other = cool ? SEAT_HEAT : SEAT_COOL;
-            Object now = level > 0 ? read(other, area) : null;
-            if (now instanceof Integer && (Integer) now > 0) write("setIntProperty", int.class, other, area, 0);
+            Object now = level > 0 ? read(other, area(other, seat)) : null;
+            if (now instanceof Integer && (Integer) now > 0) write("setIntProperty", int.class, other, area(other, seat), 0);
             write("setIntProperty", int.class, id, area, level);
             Thread.sleep(CLIMATE_MS);
             return name + " mức " + shown(did(level, read(id, area)), "");
         }
         if (AUTO.equals(action)) {
             need(HVAC_AUTO, "Xe này không có điều hòa tự động");
-            write("setBooleanProperty", boolean.class, HVAC_AUTO, AUTO_AREA, true);
+            int area = area(HVAC_AUTO, LEFT_FRONT);
+            write("setBooleanProperty", boolean.class, HVAC_AUTO, area, true);
             Thread.sleep(CLIMATE_MS);
-            return "điều hòa tự động " + onOff(did(true, read(HVAC_AUTO, AUTO_AREA)));
+            return "điều hòa tự động " + onOff(did(true, read(HVAC_AUTO, area)));
         }
         throw new Refused("Lệnh lạ: " + action);
     }
@@ -248,7 +264,16 @@ final class Vehicle {
         Exception failed = null;
         int moved = 0;
         List<Object> before = new ArrayList<>();
-        for (int area = 1; area <= SHADE; area <<= 1) if ((areas & area) != 0) before.add(read(WINDOW_POS, area));
+        List<String> missing = new ArrayList<>();
+        for (int area = 1; area <= SHADE; area <<= 1) {
+            if ((areas & area) == 0) continue;
+            Object at = read(WINDOW_POS, area);
+            if (at == null && lacks(WINDOW_POS, area)) { // bản xe này không có tấm đó
+                areas &= ~area;
+                missing.add(name(area));
+            } else before.add(at);
+        }
+        if (areas == 0) throw new Refused("Xe này không có " + String.join(", ", missing) + ", hoặc không chỉnh được bằng lệnh");
         for (int area = 1; area <= SHADE; area <<= 1) {
             if ((areas & area) == 0) continue;
             try { // một tấm không được thì vẫn làm mấy tấm kia
@@ -294,8 +319,13 @@ final class Vehicle {
     }
 
     private static void setPower(boolean on) throws Exception {
-        write("setBooleanProperty", boolean.class, HVAC_POWER, POWER_AREA, on);
+        write("setBooleanProperty", boolean.class, HVAC_POWER, area(HVAC_POWER, BOTH_FRONT), on);
         if (on) Thread.sleep(400); // vừa bật mà chỉnh liền thì xe hay bỏ qua
+    }
+
+    /** Điều hòa đang tắt mà đòi chỉnh thì bật lên trước. */
+    private static void turnOn() throws Exception {
+        if (Boolean.FALSE.equals(read(HVAC_POWER, area(HVAC_POWER, BOTH_FRONT)))) setPower(true);
     }
 
     /** Xe nhận lệnh mà không làm thì phải nói cho người lái biết. Xe không trả lời thì thôi, không đoán. */
@@ -317,34 +347,107 @@ final class Vehicle {
         return value instanceof Boolean ? (Boolean) value ? "bật" : "tắt" : "không rõ";
     }
 
-    private static void need(int id, String refusal) throws Exception {
-        if (manager.getClass().getMethod("getCarPropertyConfig", int.class).invoke(manager, id) == null) throw new Refused(refusal);
+    // ---------------- nói chuyện với dịch vụ xe ----------------
+
+    /** Nối vào dịch vụ xe đúng cách AutoKeyServer gốc đang làm trên xe này. */
+    private static Object connect(Context c) throws ReflectiveOperationException, InterruptedException, Plain.Told {
+        final CountDownLatch ready = new CountDownLatch(1);
+        Class<?> carClass = Class.forName("android.car.Car");
+        Object car = carClass.getMethod("createCar", Context.class, ServiceConnection.class, Handler.class)
+                .invoke(null, c.getApplicationContext(), new ServiceConnection() {
+                    @Override public void onServiceConnected(ComponentName name, IBinder service) { ready.countDown(); }
+                    @Override public void onServiceDisconnected(ComponentName name) { }
+                }, new Handler(Looper.getMainLooper()));
+        carClass.getMethod("connect").invoke(car);
+        if (!ready.await(5, TimeUnit.SECONDS)) throw new Plain.Told("xe không trả lời");
+        Object manager = carClass.getMethod("getCarManager", String.class).invoke(car, "property");
+        if (manager == null) throw new Plain.Told("xe không cho hỏi");
+        return manager;
     }
 
-    private static int maxFan() {
+    /** Xe tả mục này ra sao, null là xe không có mục này. */
+    private static Object config(int id) throws ReflectiveOperationException {
+        return manager.getClass().getMethod("getCarPropertyConfig", int.class).invoke(manager, id);
+    }
+
+    private static void need(int id, String refusal) throws Exception {
+        if (config(id) == null) throw new Refused(refusal);
+    }
+
+    /** Các vùng xe khai cho mục này, rỗng là xe không nói. */
+    private static int[] areas(int id) {
         try {
-            Object config = manager.getClass().getMethod("getCarPropertyConfig", int.class).invoke(manager, HVAC_FAN);
-            Object max = config.getClass().getMethod("getMaxValue", int.class).invoke(config, FAN_AREA);
-            if (max instanceof Integer && (Integer) max > 1) return (Integer) max;
-        } catch (Exception e) {
-            Log.w("AutoKey", "không hỏi được mức gió lớn nhất", e);
+            Object config = config(id), areas = config == null ? null : call(config, "getAreaIds");
+            if (areas instanceof int[]) return (int[]) areas;
+        } catch (ReflectiveOperationException e) {
+            Log.w("AutoKey", "không hỏi được vùng của " + hex(id) + ": " + raw(e));
         }
-        return MAX_FAN;
+        return new int[0];
+    }
+
+    /** Vùng thường dùng mà xe không trả lời thì lấy vùng xe khai có chứa chỗ đó: mỗi đời xe chia vùng một kiểu. */
+    private static int area(int id, int usual) {
+        if (read(id, usual) != null) return usual;
+        int[] all = areas(id);
+        for (int one : all) if ((one & usual) != 0) return one;
+        return all.length == 1 ? all[0] : usual;
+    }
+
+    /** Xe có khai các vùng của mục này mà không có vùng đó. */
+    private static boolean lacks(int id, int area) {
+        int[] all = areas(id);
+        for (int one : all) if (one == area) return false;
+        return all.length > 0;
+    }
+
+    /** Giữ trong khoảng chỉnh được: khoảng thường gặp, xe khai hẹp hơn thì theo xe. */
+    private static float within(int id, int area, float low, float high, float wanted) {
+        try {
+            Object config = config(id), least = config.getClass().getMethod("getMinValue", int.class).invoke(config, area),
+                    most = config.getClass().getMethod("getMaxValue", int.class).invoke(config, area);
+            if (least instanceof Number && most instanceof Number) {
+                float from = Math.max(low, ((Number) least).floatValue()), to = Math.min(high, ((Number) most).floatValue());
+                if (from < to) { // khai ngược hay khai 0 hết thì coi như không khai
+                    low = from;
+                    high = to;
+                }
+            }
+        } catch (Exception e) {
+            Log.w("AutoKey", "không hỏi được giới hạn của " + hex(id) + ": " + raw(e));
+        }
+        return Math.max(low, Math.min(high, wanted));
     }
 
     /** @return null nếu xe không trả lời */
     private static Object read(int id, int area) {
         try {
             Object value = manager.getClass().getMethod("getProperty", int.class, int.class).invoke(manager, id, area);
-            return value == null ? null : Probe.call(value, "getValue");
+            return value == null ? null : call(value, "getValue");
         } catch (Exception e) {
-            Log.w("AutoKey", "không đọc được " + Probe.hex(id) + " vùng " + area + ": " + Probe.why(e));
+            Log.w("AutoKey", "không đọc được " + hex(id) + " vùng " + area + ": " + raw(e));
             return null;
         }
     }
 
     private static void write(String how, Class<?> type, int id, int area, Object value) throws Exception {
         manager.getClass().getMethod(how, int.class, int.class, type).invoke(manager, id, area, value);
-        Log.i("AutoKey", "gửi xe " + Probe.hex(id) + " vùng " + area + " = " + value);
+        Log.i("AutoKey", "gửi xe " + hex(id) + " vùng " + area + " = " + value);
+    }
+
+    private static Object call(Object on, String name) throws ReflectiveOperationException {
+        Method m = on.getClass().getMethod(name);
+        m.setAccessible(true); // lớp cài đặt của hãng thường không công khai
+        return m.invoke(on);
+    }
+
+    private static String hex(int id) {
+        return String.format("0x%08x", id);
+    }
+
+    /** Lời gốc của máy, chỉ để ghi nhật ký. */
+    private static String raw(Throwable t) {
+        if (t instanceof InvocationTargetException && t.getCause() != null) t = t.getCause();
+        String message = t.getMessage();
+        return t.getClass().getSimpleName() + (message == null ? "" : ": " + message.split("\n")[0]);
     }
 }

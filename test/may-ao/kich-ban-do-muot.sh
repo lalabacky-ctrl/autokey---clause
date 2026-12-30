@@ -21,7 +21,7 @@ duoi "Mở màn hình AutoKey từ đầu (ms), app Cài đặt của Android m�
   hinh=(sym_def_app_icon ic_dialog_map ic_menu_camera ic_menu_gallery ic_dialog_email ic_menu_compass ic_menu_call star_big_on)
   for i in $(seq 1 80); do echo "<activity-alias android:name=\"test.nhieu.I$i\" android:targetActivity=\"android.app.Activity\" android:label=\"App thử $i\" android:icon=\"@android:drawable/${hinh[i % 8]}\" android:exported=\"true\"><intent-filter><action android:name=\"android.intent.action.MAIN\"/><category android:name=\"android.intent.category.LAUNCHER\"/></intent-filter></activity-alias>"; done
   echo '</application></manifest>'; } > "$TAM/AndroidManifest.xml"
-BT=$ANDROID_HOME/build-tools/34.0.0; KHOA=$(dirname "$0")/../../keys/platform.p12
+BT=$ANDROID_HOME/build-tools/34.0.0; KHOA=${KHOA:-$(dirname "$0")/../../keys/platform.p12}
 "$BT/aapt" package -f -M "$TAM/AndroidManifest.xml" -I "$JAR" -F "$TAM/nhieu.apk" && "$BT/apksigner" sign --ks "$KHOA" --ks-pass pass:android --ks-key-alias platform "$TAM/nhieu.apk" \
   && $ADB install -r "$TAM/nhieu.apk" >/dev/null || { echo "Không cài được app 80 icon"; exit 1; }
 

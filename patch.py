@@ -31,9 +31,9 @@ BASE_SHA256 = "ee25be338fe0ded4b1a8981d42e44c0d14a17fcff7a72195215b4a6c20ce65aa"
 BASE_VERSION = 2026111301
 NEW_VERSION = 2026122909
 # Bản này có gì mới: hiện trong hộp "Cập nhật" trên xe.
-NEWS = ("Ra lệnh bằng giọng nói tiếng Việt, không cần mạng: gán cho một nút rồi nói “mở YouTube”, “bật điều hòa”, “hạ kính một nửa”... "
-        "Có mã khóa Gemini miễn phí thì nói tự nhiên, trò chuyện thành tiếng, đặt tên, giao vai, chọn văn phong cho nó được. "
-        "Tải bộ nghe trong Cài đặt.")
+NEWS = ("Ra lệnh bằng giọng nói tiếng Việt, không cần mạng: nói “mở YouTube”, “bật điều hòa”, “hạ kính một nửa”... "
+        "Cài xong máy tự tải bộ nghe (30 MB), rồi bấm nút trò chuyện là nói được. "
+        "Thích thì bật thêm Gemini, lấy điện thoại quét hình trên xe là xong: nói tự nhiên, trò chuyện thành tiếng, đặt tên, giao vai, chọn văn phong.")
 PLATFORM_SHA1 = "27196e386b875e76adf700e7ea84e4c6eee33dfa"
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -262,6 +262,7 @@ def main():
             dst.write(dex / "classes.dex", "classes3.dex", compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
             dst.writestr(ICON_FILE, icon, compress_type=zipfile.ZIP_DEFLATED)
             dst.write(HERE / "assets" / "wheel.webp", "assets/autokey/wheel.webp", compress_type=zipfile.ZIP_STORED)
+            dst.write(HERE / "assets" / "dien-thoai.html", "assets/autokey/dien-thoai.html", compress_type=zipfile.ZIP_DEFLATED)
             # Để nguyên không nén thì Android nạp thẳng từ trong APK được, khỏi chép ra ngoài.
             with tarfile.open(voice_libs) as libs:
                 dst.writestr(f"assets/autokey/arm64-v8a/{VOICE_LIBRARY}",

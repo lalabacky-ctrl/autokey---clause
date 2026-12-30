@@ -85,18 +85,21 @@ final class Gemini {
     static final class Refused extends Exception {
         /** Mã khóa sai: hỏi nữa cũng vậy. */
         final boolean badKey;
+        /** Mã khóa vừa tạo thì Google cần tới một phút mới nhận, trong lúc đó trả lời y như mã sai. */
+        final boolean maybeNew;
         /** Máy chủ đang bận: hỏi lại liền có khi được. */
         final boolean busy;
         /** Đừng hỏi mẫu này nữa cho tới lúc đó, 0 là hỏi lúc nào cũng được. */
         final long until;
 
         Refused(String message, boolean badKey) {
-            this(message, badKey, false, 0);
+            this(message, badKey, false, false, 0);
         }
 
-        Refused(String message, boolean badKey, boolean busy, long restMs) {
+        Refused(String message, boolean badKey, boolean maybeNew, boolean busy, long restMs) {
             super(message);
             this.badKey = badKey;
+            this.maybeNew = maybeNew;
             this.busy = busy;
             until = restMs == 0 ? 0 : System.currentTimeMillis() + restMs;
         }
@@ -174,8 +177,8 @@ final class Gemini {
     }
 
     /** Gửi được rồi mà nó im. Đo 326 câu: 99 câu trong 100 trả lời trong 8 giây, câu nào quá chừng đó thì gần như im luôn, mà hỏi lại thì được liền. */
-    private static final class Slow extends IOException {
-        Slow(Throwable why) { super(why); }
+    private static final class Slow extends Plain.Told {
+        Slow(Throwable why) { super("Google đang chậm, hoặc mạng yếu", why); }
     }
 
     /** Cả hai mẫu cùng nghỉ thì báo cái nào có lại trước. */
@@ -221,7 +224,7 @@ final class Gemini {
                 throw new Slow(e);
             }
             if (code == 200) return answer(read(http.getInputStream()));
-            String why = read(http.getErrorStream());
+            String why = read(http.getErrorStream()).replace(key, "…"); // có lỗi Google chép cả mã khóa vào lời báo, đừng để nó vào nhật ký
             Log.w(TAG, "Gemini trả lời " + code + ": " + why.substring(0, Math.min(300, why.length())).replaceAll("\\s+", " "));
             throw refusal(code, why);
         } finally {
@@ -236,7 +239,8 @@ final class Gemini {
             return (String) Class.forName("vn.cockpit.keyhook.GeminiGia").getDeclaredMethod("answer", String.class).invoke(null, heard);
         } catch (java.lang.reflect.InvocationTargetException e) {
             if (e.getCause() instanceof SocketTimeoutException) throw new Slow(e.getCause());
-            throw refusal(Integer.parseInt(e.getCause().getMessage()), "");
+            String error = e.getCause().getMessage();
+            throw refusal(Integer.parseInt(error.substring(0, 3)), error.substring(3));
         } catch (ReflectiveOperationException e) {
             return null;
         }
@@ -250,13 +254,14 @@ final class Gemini {
     }
 
     static Refused refusal(int code, String body) {
-        if (code == 401 || code == 403 || code == 400 && body.toLowerCase().contains("api key")) return new Refused("Mã khóa Gemini không dùng được", true);
+        if (code == 401 || code == 403) return new Refused("Mã khóa Gemini không dùng được", true, true, false, 0);
+        if (code == 400 && body.toLowerCase().contains("api key")) return new Refused("Mã khóa Gemini không dùng được", true);
         // Gói miễn phí có hạn mỗi phút và hạn mỗi ngày. Hạn ngày tính lại lúc nửa đêm ở California, là 14 hay 15 giờ Việt Nam tùy mùa.
-        if (code == 429 && body.contains("PerDay")) return new Refused("Gemini hết lượt miễn phí hôm nay, chừng 3 giờ chiều có lại", false, false, LONG_REST_MS);
-        if (code == 429) return new Refused("Gemini hết lượt miễn phí, chờ chút", false, false, REST_MS);
+        if (code == 429 && body.contains("PerDay")) return new Refused("Gemini hết lượt miễn phí hôm nay, chừng 3 giờ chiều có lại", false, false, false, LONG_REST_MS);
+        if (code == 429) return new Refused("Gemini hết lượt miễn phí, chờ chút", false, false, false, REST_MS);
         if (code == 400 && body.toLowerCase().contains("location")) return new Refused("Gemini chưa dùng được ở vùng này", false);
-        if (code == 404) return new Refused("Gemini đã đổi, cần cập nhật AutoKey", false, false, LONG_REST_MS);
-        return new Refused(code >= 500 ? "Gemini đang quá tải" : "Gemini trả lời lỗi " + code, false, code >= 500, 0);
+        if (code == 404) return new Refused("Gemini đã đổi, cần cập nhật AutoKey", false, false, false, LONG_REST_MS);
+        return new Refused(code >= 500 ? "Gemini đang quá tải" : "Gemini trả lời lỗi " + code, false, false, code >= 500, 0);
     }
 
     /**

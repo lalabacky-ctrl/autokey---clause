@@ -4,10 +4,8 @@ import android.car.hardware.CarPropertyConfig;
 import android.car.hardware.CarPropertyValue;
 import android.util.Log;
 
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -24,43 +22,57 @@ public class CarPropertyManager {
         Set<Integer> all = callbacks.get(cb);
         if (all == null) callbacks.put(cb, all = new HashSet<>());
         all.add(property);
-        if (CAR.containsKey(property)) { // như xe thật: báo giá trị đang có
-            for (Map.Entry<Integer, Object> e : CAR.get(property).entrySet()) cb.onChangeEvent(new CarPropertyValue<>(property, e.getKey(), e.getValue()));
+        if (car().containsKey(property)) { // như xe thật: báo giá trị đang có
+            for (Map.Entry<Integer, Object> e : car().get(property).entrySet()) cb.onChangeEvent(new CarPropertyValue<>(property, e.getKey(), e.getValue()));
         }
         return true;
     }
 
     public synchronized void unregisterCallback(CarPropertyEventCallback cb) { callbacks.remove(cb); }
 
-    /** Kính, cửa sổ trời, rèm, điều hòa: mã, vùng, giá trị lúc đầu. Mã cuối là mã riêng của hãng, để thử phần dò. */
-    private static final Object[][] ITEMS = {{0x13400BC0, 16, 0}, {0x13400BC0, 64, 0}, {0x13400BC0, 256, 0}, {0x13400BC0, 1024, 0},
-            {0x13400BC0, 0x10000, 0}, {0x13400BC0, 0x20000, 0}, {0x21030400, 0x10000, false}, {0x15200510, 5, false}, {0x15200505, 117, false},
-            {0x15200508, 117, false}, {0x1520050A, 1, false}, {0x15400500, 5, 2}, {0x15600503, 1, 25f}, {0x1540050B, 1, 0}, {0x1540050B, 4, 0}, {0x15400513, 1, 0}, {0x15400513, 4, 0}, {0x21400001, 0, 0}};
-    private static final Map<Integer, Map<Integer, Object>> CAR = new LinkedHashMap<>();
+    /** Kính, cửa sổ trời, rèm, điều hòa: mã, vùng, giá trị lúc đầu, mức thấp nhất, cao nhất. */
+    private static final Map<Integer, Map<Integer, Object>> CAR = new LinkedHashMap<>(), OTHER = new LinkedHashMap<>();
+    private static final Map<Integer, Object[]> RANGES = new LinkedHashMap<>(), OTHER_RANGES = new LinkedHashMap<>();
+
+    private static void item(boolean other, int id, Object first, Object least, Object most, int... areas) {
+        Map<Integer, Object> all = new LinkedHashMap<>();
+        for (int area : areas) all.put(area, first);
+        (other ? OTHER : CAR).put(id, all);
+        (other ? OTHER_RANGES : RANGES).put(id, new Object[]{least, most});
+    }
 
     static {
-        for (Object[] item : ITEMS) {
-            Map<Integer, Object> areas = CAR.get(item[0]);
-            if (areas == null) CAR.put((Integer) item[0], areas = new LinkedHashMap<>());
-            areas.put((Integer) item[1], item[2]);
-        }
+        item(false, 0x13400BC0, 0, 0, 100, 16, 64, 256, 1024, 0x10000, 0x20000);
+        item(false, 0x21030400, false, null, null, 0x10000);
+        item(false, 0x15200510, false, null, null, 5);
+        item(false, 0x15200505, false, null, null, 117);
+        item(false, 0x15200508, false, null, null, 117);
+        item(false, 0x1520050A, false, null, null, 1);
+        item(false, 0x15400500, 2, 1, 9, 5);
+        item(false, 0x15600503, 25f, 16f, 32f, 1);
+        item(false, 0x1540050B, 0, 0, 3, 1, 4);
+        item(false, 0x15400513, 0, 0, 3, 1, 4);
+        // Xe đời khác: không cửa sổ trời, không ghế mát, chia vùng điều hòa kiểu khác, gió có 5 mức, nhiệt độ từ 18 tới 28.
+        item(true, 0x13400BC0, 0, 0, 100, 16, 64, 256, 1024);
+        item(true, 0x15200510, false, null, null, 117);
+        item(true, 0x15200505, false, null, null, 117);
+        item(true, 0x15200508, false, null, null, 0);
+        item(true, 0x15400500, 2, 1, 5, 117);
+        item(true, 0x15600503, 25f, 18f, 28f, 49, 68);
+        item(true, 0x1540050B, 0, 0, 3, 1, 4);
     }
+
+    private static Map<Integer, Map<Integer, Object>> car() { return mood().equals("khac") ? OTHER : CAR; }
 
     private static CarPropertyConfig config(int id) {
-        int[] areas = new int[CAR.get(id).size()];
+        int[] areas = new int[car().get(id).size()];
         int n = 0;
-        for (int area : CAR.get(id).keySet()) areas[n++] = area;
-        return new CarPropertyConfig(id, 1, areas);
-    }
-
-    public List<CarPropertyConfig> getPropertyList() {
-        List<CarPropertyConfig> all = new ArrayList<>();
-        for (int id : CAR.keySet()) all.add(config(id));
-        return all;
+        for (int area : car().get(id).keySet()) areas[n++] = area;
+        return new CarPropertyConfig<>(id, (mood().equals("khac") ? OTHER_RANGES : RANGES).get(id), areas);
     }
 
     public void fire(int property, int value) {
-        fire(property, CAR.containsKey(property) ? CAR.get(property).keySet().iterator().next() : 0, value);
+        fire(property, car().containsKey(property) ? car().get(property).keySet().iterator().next() : 0, value);
     }
 
     private synchronized void fire(int property, int area, Object value) {
@@ -77,14 +89,16 @@ public class CarPropertyManager {
     public boolean getBooleanProperty(int p, int a) { return Boolean.TRUE.equals(getProperty(p, a).getValue()); }
     public int getIntProperty(int p, int a) { return ((Number) getProperty(p, a).getValue()).intValue(); }
     public CarPropertyValue getProperty(int p, int a) {
-        Object value = CAR.containsKey(p) ? CAR.get(p).get(a) : null;
-        return new CarPropertyValue<>(p, a, value == null ? 0 : value);
+        if (!car().containsKey(p)) return new CarPropertyValue<>(p, a, 0);
+        Object value = car().get(p).get(a);
+        if (value == null) throw new IllegalArgumentException("vùng " + a); // xe thật cũng vậy
+        return new CarPropertyValue<>(p, a, value);
     }
     public CarPropertyValue getProperty(Class c, int p, int a) { return getProperty(p, a); }
     public boolean isPropertyAvailable(int p, int a) { return false; }
     private static boolean cut;
 
-    /** Xe trở chứng, theo cài đặt test_xe: dut (đứt đường nối đang có), tuchoi (không cho), im (nhận mà không làm), khongco (không có mục đó), treo (30 giây mới trả lời). */
+    /** Xe trở chứng, theo cài đặt test_xe: dut (đứt đường nối đang có), tuchoi (không cho), im (nhận mà không làm), khongco (không có mục đó), treo (30 giây mới trả lời), khac (xe đời khác). */
     private static String mood() {
         try {
             android.app.Application app = (android.app.Application) Class.forName("android.app.ActivityThread").getMethod("currentApplication").invoke(null);
@@ -95,15 +109,18 @@ public class CarPropertyManager {
         }
     }
 
-    public CarPropertyConfig getCarPropertyConfig(int p) { if (mood().equals("khongco")) return null; return CAR.containsKey(p) ? config(p) : new CarPropertyConfig(); }
+    public CarPropertyConfig getCarPropertyConfig(int p) {
+        if (car().containsKey(p) && !mood().equals("khongco")) return config(p);
+        return mood().isEmpty() ? new CarPropertyConfig() : null;
+    }
     public void setBooleanProperty(int p, int a, boolean v) { set(p, a, v); }
     public void setIntProperty(int p, int a, int v) { set(p, a, v); }
     public void setFloatProperty(int p, int a, float v) { set(p, a, v); }
     public void setProperty(Class c, int p, int a, Object v) { set(p, a, v); }
 
     private void set(int p, int a, Object v) {
-        Log.i("FakeCar", "app ghi 0x" + Integer.toHexString(p) + " = " + v + (CAR.containsKey(p) ? " vùng " + a : ""));
-        if (!CAR.containsKey(p)) return;
+        Log.i("FakeCar", "app ghi 0x" + Integer.toHexString(p) + " = " + v + (car().containsKey(p) ? " vùng " + a : ""));
+        if (!car().containsKey(p)) return;
         String mood = mood();
         if (!mood.equals("dut")) cut = false;
         else if (!cut) { // hỏng đúng một lần, nối lại thì được
@@ -113,8 +130,8 @@ public class CarPropertyManager {
         if (mood.equals("tuchoi")) throw new SecurityException("khong co quyen");
         if (mood.equals("treo")) android.os.SystemClock.sleep(30_000);
         if (mood.equals("im")) return;
-        if (!CAR.get(p).containsKey(a)) throw new IllegalArgumentException("vùng " + a);
-        CAR.get(p).put(a, v);
+        if (!car().get(p).containsKey(a)) throw new IllegalArgumentException("vùng " + a);
+        car().get(p).put(a, v);
         fire(p, a, v);
     }
 }

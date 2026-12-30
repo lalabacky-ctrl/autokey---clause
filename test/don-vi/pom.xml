@@ -29,6 +29,13 @@
       <version>4.14.1</version>
       <scope>test</scope>
     </dependency>
+    <!-- Để đọc lại hình mã QR mà app vẽ ra -->
+    <dependency>
+      <groupId>com.google.zxing</groupId>
+      <artifactId>core</artifactId>
+      <version>3.5.3</version>
+      <scope>test</scope>
+    </dependency>
     <!-- Chỉ để biên dịch: Robolectric cần bản Android mới. Lúc chạy thử thì nó tự lấy Android 9 như đầu máy của xe -->
     <dependency>
       <groupId>org.robolectric</groupId>

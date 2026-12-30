@@ -27,22 +27,23 @@ for co in "$@"; do
   thay "Nhịp bấm"; cham "$ten: bấm ‹ là về lại Cài đặt" $?
 
   an "Ra lệnh giọng nói"; soat "$ten: giọng nói, chưa gán nút"
-  an "Gán cho nút trò chuyện" && thay "Bấm nút trò chuyện 1 lần, chờ tiếng bíp rồi nói." && thay "Nghe thử" && [ "$(gia_tri voice_1)" = nghe_lenh ]
+  an "Gán cho nút trò chuyện" && thay "Bấm nút trò chuyện, chờ tiếng bíp rồi nói." && thay "Nghe thử" && [ "$(gia_tri voice_1)" = nghe_lenh ]
   cham "$ten: gán nút trò chuyện bằng một chạm" $? "$(gia_tri voice_1)"
   soat "$ten: giọng nói, đã gán nút"
   dat giong_noi ""; thay "Tải về"; soat "$ten: giọng nói, chưa tải"
   dat giong_noi tai:35; thay "Đang tải  ·  35%"; soat "$ten: giọng nói, đang tải"
-  dat giong_noi "loi:không có mạng"; thay "Tải lại" && thay "Không có mạng."; cham "$ten: tải hỏng thì nói lý do, có nút tải lại" $?
+  dat giong_noi "loi:không có mạng"; thay "Tải lại" && thay "Không có mạng.*"; cham "$ten: tải hỏng thì nói lý do, có nút tải lại" $?
   soat "$ten: giọng nói, tải hỏng"; dat giong_noi xong
 
   an "Gemini: hiểu câu lạ, trò chuyện"; soat "$ten: Gemini đang bật"
   dat giong_doc "loi:máy hết chỗ trống"; soat "$ten: Gemini, giọng đọc tải hỏng"; dat giong_doc xong
-  dat gemini "loi:Mã khóa sai hoặc đã bị xóa"; soat "$ten: Gemini, mã khóa hỏng"; dat gemini ""; soat "$ten: Gemini đang tắt"; dat gemini co
+  dat gemini "loi:Mã khóa Gemini không dùng được"; thay "Bỏ mã này"; soat "$ten: Gemini, mã khóa hỏng"; dat gemini thu; thay "Đang thử mã khóa…"; soat "$ten: Gemini đang thử mã khóa"
+  dat gemini ""; thay "Mở máy ảnh trên điện thoại, quét hình này"; soat "$ten: Gemini đang tắt, có hình mã"; dat gemini co; thay "Tên, vai, văn phong"; cham "$ten: Gemini bật tắt là đổi trang ngay" $?
   an "Tên, vai, văn phong"; soat "$ten: Tên, vai, văn phong"
   an "Tên, ví dụ: Bống" && phim; soat "$ten: Tên, vai, lúc bàn phím hiện"; $ADB shell input keyevent BACK; sleep 1
   $ADB shell input keyevent BACK; thay "Trò chuyện, trả lời thành tiếng"; cham "$ten: phím quay lại cũng về đúng màn trước" $?
-  an "‹"; an "Dò chức năng xe"; sleep 5; soat "$ten: Dò chức năng xe"; an "‹"; an "Ghi lại lúc bấm tay"; soat "$ten: Ghi lại lúc bấm tay"; an "‹"
-  thay "Dò chức năng xe" && an "Đóng" && thay "Nút GEELY"; cham "$ten: Đóng là về thẳng màn chính" $?
+  an "‹"; thay "Nghe thử" && an "Đóng" && thay "Nút GEELY"; cham "$ten: Đóng là về thẳng màn chính" $?
+  an "Nút trò chuyện.*" && an "Nói được những gì" && thay "mở cửa sổ trời" && an "‹" && thay "Bấm 2 lần" && an "Đóng"; cham "$ten: từ ô nút trò chuyện xem được nói gì, rồi quay lại đúng chỗ" $?
 done
 ! sap; cham "Hết bài không sập, không treo" $? "$(sap | head -2)"
 $ADB shell "wm size reset; wm density reset; for k in voice_1 gemini giong_noi giong_doc; do settings delete global autokey_\$k; done; input keyevent HOME" >/dev/null

@@ -1,5 +1,8 @@
 package vn.cockpit.keyhook;
 
+import android.app.job.JobInfo;
+import android.app.job.JobScheduler;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.AssetFileDescriptor;
@@ -32,8 +35,12 @@ final class Voice {
     private static final String LIBRARY = "autokey/" + Build.SUPPORTED_ABIS[0] + "/libsherpa-onnx-jni.so";
     private static final int TRIES = 3;
 
-    /** Việc giao cho VoiceService. MORE: đang trò chuyện, nghe câu tiếp. ENOUGH: thôi trò chuyện. */
-    static final String LISTEN = "nghe", LOAD = "tai", LOAD_READER = "tai_doc", REPORT = "bao", GEMINI = "gemini", MORE = "nghe_tiep", ENOUGH = "thoi_chuyen";
+    /** Việc giao cho VoiceService. PREPARE: thiếu gì tải nấy. MORE: đang trò chuyện, nghe câu tiếp. ENOUGH: thôi trò chuyện. */
+    static final String LISTEN = "nghe", LOAD = "tai", LOAD_READER = "tai_doc", PREPARE = "lo_san", REPORT = "bao", GEMINI = "gemini", MORE = "nghe_tiep", ENOUGH = "thoi_chuyen";
+
+    /** Số của việc hẹn giờ, số lạ kẻo đè mất việc của app hệ thống khác. */
+    static final int JOB = 1_263_827_492;
+    private static final long RETRY_MS = 30_000;
 
     private static final class Part {
         final String name, source, sha256;
@@ -70,8 +77,6 @@ final class Voice {
         }
     }
 
-    private static final int BAD_OPENS = 2;
-
     /** Một bộ file phải tải. Địa chỉ ghim đúng một bản: tác giả đổi file thì mã SHA-256 không khớp, máy không dùng nhầm. */
     static final class Kit {
         private final String folder, source;
@@ -96,6 +101,8 @@ final class Voice {
         }
 
         void load(Context c, Progress progress) throws IOException {
+            File old = in(c, "dang-tai"); // bản 2026122908 về trước tải dở để lại
+            if (old.exists() && !old.delete()) Log.w(TAG, "không xóa được " + old);
             long all = 0, before = 0;
             for (Part p : parts) all += p.size;
             for (Part p : parts) {
@@ -105,48 +112,61 @@ final class Voice {
         }
 
         private void load(Context c, Part p, final long before, final long all, final Progress progress) throws IOException {
-            File part = in(c, "dang-tai");
+            File part = in(c, p.name + ".dang-tai");
             for (int n = 1; ; n++) {
                 try {
-                    String sha256 = Download.get((p.source == null ? source : p.source) + p.name, null, part, p.size, new Download.Progress() {
+                    String sha256 = Download.get((p.source == null ? source : p.source) + p.name, null, part, p.size, true, new Download.Progress() {
                         @Override public void at(long bytes) { progress.at((int) ((before + bytes) * 100 / all)); }
                     });
-                    if (!sha256.equals(p.sha256)) throw new Plain.Told("file tải về không đúng");
+                    if (!sha256.equals(p.sha256)) {
+                        if (!part.delete()) Log.w(TAG, "không xóa được " + part);
+                        throw new Plain.Told(Download.WRONG);
+                    }
                     p.fit(part);
                     if (!part.renameTo(in(c, p.name))) throw new Plain.Told("không ghi được file");
                     return;
                 } catch (IOException e) {
-                    Log.w(TAG, "không tải được " + p.name + ", lần " + n, e);
-                    if (!part.delete()) Log.w(TAG, "không xóa được " + part);
+                    Log.w(TAG, "không tải được " + p.name + ", lần " + n, e); // khúc đã tải để lại, lần sau tải tiếp
                     if (n == TRIES) throw e;
                 }
             }
         }
 
+        private static final String OPENING = "dang-mo";
+        private static final int BAD_OPENS = 2, HOPELESS = 4;
+
         /**
          * File đủ dung lượng mà ruột hỏng (bộ nhớ xe lỗi) thì thư viện làm sập cả tiến trình, không báo gì.
-         * Đếm số lần mở dở: hai lần liền thì bỏ file, để người dùng tải lại được.
+         * Đếm số lần mở dở: hai lần liền thì bỏ file, tải lại một lần. Tải lại rồi mà vẫn sập thì thôi, xem {@link #hopeless}.
          *
          * @return true là đã bỏ
          */
         private boolean broken(Context c) throws IOException {
             File trying = in(c, OPENING);
-            if (trying.length() >= BAD_OPENS) {
-                for (Part p : parts) if (!in(c, p.name).delete()) Log.w(TAG, "không xóa được " + p.name);
-                opened(c);
-                return true;
-            }
+            boolean bad = trying.length() == BAD_OPENS;
+            if (bad) for (Part p : parts) if (!in(c, p.name).delete()) Log.w(TAG, "không xóa được " + p.name);
             try (FileOutputStream out = new FileOutputStream(trying, true)) {
                 out.write(1);
             }
-            return false;
+            return bad;
         }
 
-        private void opened(Context c) {
-            if (!in(c, OPENING).delete()) Log.w(TAG, "không xóa được dấu đang mở của " + folder);
+        /** File đúng mà mở lần nào cũng sập: đầu máy này không chạy được. Đừng tự tải lại nữa, tốn mạng của người ta. */
+        boolean hopeless(Context c) {
+            return in(c, OPENING).length() >= HOPELESS;
         }
 
-        private static final String OPENING = "dang-mo";
+        /** Mở được rồi, hoặc người ta bấm "Tải lại": đếm lại từ đầu. */
+        void forgive(Context c) {
+            File trying = in(c, OPENING);
+            if (trying.exists() && !trying.delete()) Log.w(TAG, "không xóa được " + trying);
+        }
+
+        private void open(Context c) throws IOException {
+            if (hopeless(c)) throw new Plain.Told("đầu máy này không chạy được");
+            if (!ready(c) || broken(c)) throw new Broken(this);
+            library(c);
+        }
     }
 
     private static final String ENCODER = "encoder-epoch-20-avg-10.int8.onnx", DECODER = "decoder-epoch-20-avg-10.int8.onnx",
@@ -200,6 +220,51 @@ final class Voice {
         Context.class.getMethod("startServiceAsUser", Intent.class, UserHandle.class).invoke(c, i, KeyHook.handle(0));
     }
 
+    /**
+     * Cài xong là xài: còn thiếu bộ nghe, hay giọng đọc nếu đã bật Gemini, thì máy tự tải, khỏi ai phải vào bấm. Mã khóa Gemini
+     * chưa thử được thì thử lại.
+     * Gọi lúc máy lên, lúc vừa cài, lúc mở AutoKey, và theo hẹn của {@link #remind}.
+     *
+     * @return true là không còn gì phải làm
+     */
+    static boolean prepare(Context c) {
+        if (Config.VOICE_READY.equals(Config.voiceState(c))) Config.giveTalkButton(c); // đã tải từ bản trước mà chưa gán nút nào
+        boolean untried = Config.geminiUntried(c) || Config.GEMINI_TRYING.equals(Config.geminiState(c)); // mất mạng, hay máy tắt lúc đang thử mã khóa
+        if (!wants(c, EAR) && !wants(c, READER) && !untried || !possible(c)) return true;
+        try {
+            ask(c, PREPARE);
+        } catch (ReflectiveOperationException e) {
+            Log.w(TAG, "không gọi được phần giọng nói", e);
+        }
+        return false;
+    }
+
+    /** Bộ này còn thiếu và máy nên tự tải. Tắt "Tự cập nhật" là thôi, trừ khi đang tải dở vì có người bấm. */
+    static boolean wants(Context c, Kit kit) {
+        String state = state(c, kit);
+        boolean needed = kit == EAR || Config.geminiOn(c) && Config.talks(c), here = Config.VOICE_READY.equals(state) && kit.ready(c);
+        return needed && !here && !kit.hopeless(c) && (Config.autoUpdate(c) || state.startsWith(Config.VOICE_LOADING));
+    }
+
+    static String state(Context c, Kit kit) {
+        return kit == EAR ? Config.voiceState(c) : Config.readerState(c);
+    }
+
+    /**
+     * Hẹn Android gọi lại UpdateJob sau nửa phút, rồi một phút, phút rưỡi… cho tới khi đủ đồ: mất mạng, hay app bị tắt
+     * giữa chừng, thì vẫn có người nhớ. Đang có hẹn rồi thì thôi, kẻo cứ dời mãi.
+     */
+    static void remind(Context c) {
+        JobScheduler jobs = c.getSystemService(JobScheduler.class);
+        if (jobs.getPendingJob(JOB) != null) return;
+        try {
+            jobs.schedule(new JobInfo.Builder(JOB, new ComponentName(c, UpdateJob.class)).setMinimumLatency(RETRY_MS)
+                    .setBackoffCriteria(RETRY_MS, JobInfo.BACKOFF_POLICY_LINEAR).build());
+        } catch (IllegalStateException e) { // các app hệ thống dùng chung một mức, app khác hẹn quá nhiều là hết chỗ
+            Log.w(TAG, "không hẹn giờ được, chờ máy lên lần sau", e);
+        }
+    }
+
     /** Lưu mã khóa Gemini rồi thử luôn. Đi thẳng tới VoiceService, không qua chỗ app khác đọc được. @param key null là tắt */
     static void gemini(Context c, String key) throws ReflectiveOperationException {
         Intent i = new Intent(GEMINI).setClass(c, VoiceService.class).putExtra("ma", key);
@@ -251,15 +316,21 @@ final class Voice {
         System.load(c.getApplicationInfo().sourceDir + "!/assets/" + LIBRARY);
     }
 
-    static OfflineRecognizer open(Context c) throws IOException {
-        if (EAR.broken(c)) {
-            Config.setVoiceState(c, "");
-            throw new Plain.Told("Bộ nghe bị hỏng. Vào AutoKey, Cài đặt, tải lại.");
+    /** File đủ dung lượng mà mở không được, đã bỏ: phải tải lại. */
+    static final class Broken extends Plain.Told {
+        final Kit kit;
+
+        Broken(Kit kit) {
+            super((kit == EAR ? "Bộ nghe" : "Giọng đọc") + " bị hỏng, đang tải lại. Xong máy sẽ báo.");
+            this.kit = kit;
         }
-        library(c);
+    }
+
+    static OfflineRecognizer open(Context c) throws IOException {
+        EAR.open(c);
         OfflineRecognizer opened = new OfflineRecognizer(EAR.in(c, ENCODER).getPath(), EAR.in(c, DECODER).getPath(), EAR.in(c, JOINER).getPath(),
                 EAR.in(c, LETTERS).getPath(), 1); // một luồng là đủ nhanh, không tranh máy với bản đồ
-        EAR.opened(c);
+        EAR.forgive(c);
         return opened;
     }
 
@@ -268,14 +339,10 @@ final class Voice {
 
     /** Mở giọng đọc và đọc thử một tiếng, có đọc được mới coi là tốt. */
     static Speaker.Reader openReader(Context c) throws IOException {
-        if (READER.broken(c)) {
-            Config.setReaderState(c, "");
-            throw new Plain.Told("Giọng đọc bị hỏng. Vào AutoKey, Cài đặt, tải lại.");
-        }
-        library(c);
+        READER.open(c);
         final OfflineTts opened = new OfflineTts(READER.in(c, VOICE).getPath(), READER.in(c, SOUNDS).getPath(), READER.in(c, DATA).getPath(), SLOWER, 2);
         if (opened.read("ừ").length == 0) throw new Plain.Told("giọng đọc không ra tiếng");
-        READER.opened(c);
+        READER.forgive(c);
         return new Speaker.Reader() {
             @Override public int rate() { return opened.rate(); }
 

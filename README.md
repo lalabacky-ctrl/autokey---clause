@@ -23,7 +23,7 @@ Trong app xem ở **Cài đặt** → **Thông tin**.
 - Nút nhạc gửi lệnh thẳng tới app cài thêm đang phát (thay vì chỉ gửi tới trung tâm nhạc của xe).
 - Thêm icon **AutoKey** để gán nút. Màn hình này chạy tiến trình riêng, có lỗi cũng không kéo theo
   phần xử lý phím.
-- Tự chạy ngầm lúc máy vừa lên và lúc vừa cài đè xong, không phải mở app.
+- Tự chạy ngầm lúc máy vừa lên và lúc vừa cài đè xong, không phải mở app. Cài xong nó tự tải bộ nghe, nút trò chuyện tự thành nút ra lệnh giọng nói.
 - Mở app nhanh: bỏ hiệu ứng chuyển cảnh, và nạp sẵn các app đã gán ở phía sau (xem [Mở app nhanh](#mở-app-nhanh)).
 - Tự mở một app đã chọn mỗi lần máy lên (xem [Lúc máy lên](#lúc-máy-lên)).
 - Tự cập nhật từ kho này (xem [Tự cập nhật](#tự-cập-nhật)).
@@ -47,11 +47,13 @@ hoặc `Nút bài kế → để xe xử lý (lý do)`.
 
 ## Nút trò chuyện
 
-Chạm ô **Nút trò chuyện** dưới hình vô lăng để gán, ví dụ bấm 1 lần là **Ra lệnh giọng nói**. Gán được như hai nút kia: bấm 1, 2,
-3 lần hoặc giữ.
+Bấm 1 lần là **Ra lệnh giọng nói**: tải xong bộ nghe thì máy tự gán, không phải làm gì. Muốn đổi thì chạm ô **Nút trò chuyện** dưới hình
+vô lăng. Gán được như hai nút kia: bấm 1, 2, 3 lần hoặc giữ.
 
-- Chưa gán ô nào thì bấm vẫn gọi trợ lý của xe, giữ lâu vẫn gọi trợ lý của CarPlay / Android Auto như cũ.
-- Muốn giữ lại trợ lý xe thì để trống ô **Bấm 1 lần** rồi gán app cho ô khác, hoặc gán ô **Giữ** là **Gọi trợ lý xe**.
+- Đã tự gán ô nào của nút này, hay đã để ra lệnh giọng nói ở nút khác, thì máy không đụng tới.
+- Muốn dùng lại trợ lý của xe thì chọn **Gọi trợ lý xe** cho ô **Bấm 1 lần**. Gán nó cho ô **Giữ** thì có cả hai.
+- Đang nối CarPlay hay Android Auto mà ô **Giữ** để trống thì giữ nút vẫn gọi trợ lý của điện thoại như cũ.
+- Bộ nghe chưa tải xong thì nút vẫn gọi trợ lý của xe như cũ.
 - Đang gọi điện thì nút này để xe xử lý, không mở app.
 - **Chưa thử trên xe thật.** Máy ảo chỉ biết xe có nhận lệnh gọi trợ lý, không có trợ lý để nghe trả lời.
 
@@ -59,10 +61,12 @@ Chạm ô **Nút trò chuyện** dưới hình vô lăng để gán, ví dụ b�
 
 Từ bản `2026122905`. Nói tiếng Việt, máy nghe và làm ngay trên xe, **không cần mạng, không gửi tiếng nói đi đâu, không tốn tiền**.
 
-1. **Cài đặt** → **Ra lệnh giọng nói** → **Tải về** (30 MB, một lần).
-2. Tải xong thì ngay đó hiện **Gán cho nút trò chuyện**, chạm một cái là xong. Muốn dùng nút khác thì chạm ô của nút đó ở màn chính rồi chọn
-   **Ra lệnh giọng nói**.
-3. Bấm nút, chờ tiếng bíp rồi nói. Bấm lần nữa là thôi.
+**Bấm nút trò chuyện, chờ tiếng bíp rồi nói.** Bấm lần nữa là thôi. Không phải cài đặt gì.
+
+- Cài app xong, có mạng là máy tự tải bộ nghe (30 MB, một lần), xong nó báo. Mất mạng hay tắt máy giữa chừng thì lần sau nó tải tiếp
+  khúc còn thiếu. Tắt **Tự cập nhật** thì nó không tự tải, vào **Cài đặt** → **Ra lệnh giọng nói** bấm **Tải về**.
+- Muốn dùng nút khác thì chạm ô của nút đó ở màn chính rồi chọn **Ra lệnh giọng nói**.
+- Chạm ô **Nút trò chuyện** → **Nói được những gì** để xem các câu hay dùng.
 
 | Nói | Máy làm |
 | --- | --- |
@@ -84,7 +88,11 @@ Từ bản `2026122905`. Nói tiếng Việt, máy nghe và làm ngay trên xe, 
 Từ bản `2026122908`, trong **Cài đặt** → **Ra lệnh giọng nói** → **Gemini**. Câu quen vẫn làm ngay trên máy; câu nào máy không hiểu
 mới hỏi Gemini, cần có mạng. Là lệnh thì xe làm. Là chuyện phiếm thì Gemini trả lời **thành tiếng** ngay trên thẻ nhỏ, không mở app nào.
 
-- Muốn nó trả lời thành tiếng thì tải thêm giọng đọc ở cùng chỗ đó (64 MB, một lần). Không tải thì Gemini chỉ giúp hiểu lệnh.
+- **Bật bằng điện thoại, làm một lần**: màn Gemini trên xe hiện một hình mã. Cho điện thoại vào chung wifi với xe, mở máy ảnh quét hình đó, trang
+  hiện ra chỉ cách lấy mã khóa của Google rồi bấm **Gửi sang xe**. Google bắt mỗi người dùng mã khóa của riêng mình nên không nhét sẵn vào app được.
+  Không quét được thì gõ thẳng mã trên màn hình xe. Mã vừa tạo thì Google cần chừng một phút mới nhận, xe tự thử lại trong lúc đó.
+- Không bật Gemini thì vẫn ra lệnh giọng nói bình thường, không cần quét gì.
+- Bật xong thì máy tự tải thêm giọng đọc (64 MB, một lần) để trả lời thành tiếng. Tắt **Trò chuyện, trả lời thành tiếng** thì Gemini chỉ giúp hiểu lệnh.
 - Trả lời xong nó tự nghe tiếp, khỏi bấm nút. Im chừng 7 giây, nói "thôi", "thôi được rồi", "để tao yên", hoặc bấm nút là xong. Nhạc ngưng trong lúc trò chuyện.
 - **Tên và vai**: đặt cho nó một cái tên, giao một vai, ví dụ "em gái miền Tây, xưng em gọi anh Hai, hay chọc cười". Có sẵn vài vai để chạm.
   Đặt trong mục **Tên, vai, văn phong**, hoặc nói miệng lúc đang trò chuyện: "từ giờ em tên là Bống nha", "từ giờ xưng em gọi anh nha".
@@ -94,13 +102,14 @@ mới hỏi Gemini, cần có mạng. Là lệnh thì xe làm. Là chuyện phi�
   "nói bình thường lại đi".
 - Đang trò chuyện vẫn ra lệnh cho xe được. Mở app, bật nhạc, có điện thoại, hay đang lùi xem camera thì thôi trò chuyện.
 - Gemini không lên mạng tra cứu, không biết xe đang ở đâu: hỏi thời tiết, giá xăng, kẹt xe thì nó nói không biết. Chuyện nó kể có thể sai.
-- Mỗi người tự lấy mã khóa của mình ở [aistudio.google.com/apikey](https://aistudio.google.com/apikey) rồi dán vào. Google yêu cầu từ 18 tuổi,
+- Mã khóa lấy ở [aistudio.google.com/apikey](https://aistudio.google.com/apikey). Google yêu cầu từ 18 tuổi,
   và điều khoản của họ ghi API này cho người làm phần mềm, không phải cho người tiêu dùng. Gói miễn phí hiện cho 500 câu một ngày, 15 câu một phút;
   hết hay lúc Google quá tải thì AutoKey tự hỏi một mẫu Gemini dự phòng, cũng miễn phí, có lượt riêng. Tới chừng 3 giờ chiều là có lượt mới.
 - Chỉ gửi **chữ** của câu đó, giờ hiện tại, tên, vai và văn phong bạn đặt, mấy câu ngay trước (tối đa 10 lượt, rảnh 5 phút là quên), không gửi tiếng nói, không gửi gì về xe.
   Dùng gói miễn phí thì người của Google có thể đọc câu đã gửi.
 - Gemini chỉ được chọn trong danh sách lệnh có sẵn, AutoKey soát lại, lạ là bỏ. Kính và cửa sổ trời vẫn phải bấm nút đồng ý.
-- Mã khóa nằm trong thư mục riêng của AutoKey, app khác không đọc được. **Tắt** là xóa luôn. Tên, vai và văn phong thì app khác trên xe đọc được, đừng ghi chuyện riêng tư.
+- Mã khóa đi thẳng từ điện thoại sang xe trong wifi đó, đã trộn với chuỗi chỉ có trong hình mã, ai dùng chung wifi có nghe lén cũng không đọc được. Nó nằm trong
+  thư mục riêng của AutoKey, app khác không đọc được. **Tắt** là xóa luôn. Tên, vai và văn phong thì app khác trên xe đọc được, đừng ghi chuyện riêng tư.
 
 ### Nên biết
 
@@ -111,9 +120,8 @@ mới hỏi Gemini, cần có mạng. Là lệnh thì xe làm. Là chuyện phi�
   làm xong nó hỏi lại xe rồi ghi vào Nhật ký, ví dụ "Xe: cửa sổ trời 100%". **Chưa thử trên xe thật**: lần đầu thử lúc đậu xe.
 - "Đừng mở cửa sổ", "ai mở cửa sổ vậy": có chữ cấm hay chữ hỏi thì không làm. Xe nhận lệnh mà không làm thì báo "Xe chưa làm".
 - Không có lệnh mở khóa cửa, và không đụng tới phanh, lái, số.
-- **Dò chức năng xe**: hỏi xe có những chức năng nào. Chỉ hỏi và đọc.
-- **Ghi lại lúc bấm tay**: đậu xe, bấm Bắt đầu, tự tay hạ kính, mở cửa sổ trời, chỉnh điều hòa, rồi bấm Dừng.
-  App ghi xe báo mã nào lúc đó, lưu ở `Download/AutoKey-ghi-xe.txt`. Lệnh nào nói rồi mà xe không làm thì gửi file này là biết sai mã nào.
+- Mỗi bản xe có đồ khác nhau: trước khi làm, AutoKey hỏi xe có món đó không, chia vùng ra sao, chỉnh được tới đâu, rồi làm theo. Xe không có
+  cửa sổ trời hay ghế mát thì nó nói là không có.
 - **Chưa thử trên xe thật**: micro của xe có cho app dùng không, tiếng ồn trong xe ảnh hưởng tới đâu thì phải thử mới biết.
 - Phần nghe chạy ở tiến trình riêng, có sập cũng không ảnh hưởng nút vô lăng. Cần đầu máy chip ARM 64 bit.
 - Dùng thư viện [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0) và mô hình
@@ -271,6 +279,8 @@ bash test/may-ao/chay.sh nut nhac man-hinh noi
 
 | Nhóm | Thử gì |
 |---|---|
+| `cai-xong` | Như người vừa cài lần đầu: máy trắng, không bấm gì, bộ nghe thật phải tự tải rồi nút trò chuyện nói được liền; mất mạng, tắt ngang thì tải tiếp |
+| `dien-thoai` | Gửi mã khóa Gemini từ điện thoại: giải hình mã trên màn hình xe, mở trang, gửi mã; mã sai, mã mới tạo, mất mạng, không có wifi |
 | `nut`, `nhac` | MODE / GEELY / trò chuyện, cả lúc đang lùi xe; nút nhạc với hai app nhạc giả, một cái đóng vai YouTube, một cái đóng vai app theo xe |
 | `man-hinh`, `may-len` | Chạm từng ô, từng mục như người dùng; khởi động lại máy để thử ô "Lúc máy lên" |
 | `soat` | Đi hết mọi màn ở bốn cỡ màn hình, tìm chữ bị cắt, chữ mờ, nút nhỏ quá, câu lỗi của máy lọt ra; thử nút quay lại |
@@ -291,7 +301,7 @@ Máy không có KVM vẫn chạy được (chậm):
 | `axml.py` | Thêm vào manifest màn hình AutoKey, chỗ nhận tin máy vừa lên, việc tự cập nhật |
 | `arsc.py`, `icon/` | Đổi icon app sang icon AutoKey |
 | `src/` | Đếm số lần bấm, làm việc đã gán, quay về app trước, tự mở app lúc máy lên, nạp sẵn app, chọn app cho nút nhạc, tự cập nhật, màn hình cài đặt |
-| `assets/` | Ảnh vô lăng trên màn hình gán nút (lấy từ app Coon) |
+| `assets/` | Ảnh vô lăng trên màn hình gán nút (lấy từ app Coon), trang hiện trên điện thoại lúc gửi mã khóa Gemini |
 | `stubs/` | Khai báo giả các lớp có sẵn trong AutoKeyServer, chỉ để biên dịch |
 | `test/don-vi/` | Thử từng phần của mã: đếm bấm, mở app, nút nhạc, tự cập nhật, màn hình cài đặt |
 | `test/may-ao/` | "Xe giả" có bảng nút trên màn hình, app nhạc giả, GitHub giả và kịch bản chạy thử trên máy ảo |

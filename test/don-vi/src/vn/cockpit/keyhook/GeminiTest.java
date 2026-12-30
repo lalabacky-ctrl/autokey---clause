@@ -267,6 +267,8 @@ public class GeminiTest {
     @Test public void loiMayChu() {
         assertTrue(Gemini.refusal(400, "API key not valid. Please pass a valid API key.").badKey);
         assertTrue(Gemini.refusal(403, "").badKey);
+        for (int code : new int[]{401, 403}) assertTrue("mã vừa tạo cũng bị trả lời vậy", Gemini.refusal(code, "").maybeNew);
+        assertFalse("chép sai mã thì báo ngay, khỏi chờ", Gemini.refusal(400, "API key not valid. Please pass a valid API key.").maybeNew);
         assertFalse(Gemini.refusal(429, "").badKey);
         assertFalse(Gemini.refusal(503, "").badKey);
         assertTrue(Gemini.refusal(503, "").busy);

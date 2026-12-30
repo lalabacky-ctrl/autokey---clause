@@ -34,11 +34,14 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
 import android.os.SystemClock;
+import android.provider.Settings;
 import android.text.InputFilter;
 import android.text.InputType;
+import android.text.SpannableString;
 import android.text.SpannableStringBuilder;
 import android.text.TextUtils;
 import android.text.style.ForegroundColorSpan;
+import android.text.style.TypefaceSpan;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -180,11 +183,19 @@ public class SettingsActivity extends Activity {
     private TextView updateHead, updateBody, updateGo;
     /** Chữ và nút trong hộp ra lệnh giọng nói, null khi chưa mở lần nào. */
     private TextView voiceHead, voiceBody, voiceGo;
-    /** Dòng trạng thái và nút tắt trong hộp Gemini, null khi chưa mở lần nào. */
-    private TextView geminiHead, geminiAbout, geminiOff, talkMark, talkHint;
-    private EditText geminiKey;
+    /** Chữ và nút trong hộp Gemini, null khi chưa mở lần nào. */
+    private TextView geminiHead, geminiAbout, geminiOff, geminiAgain, talkMark, talkHint;
+    private Dialog geminiDialog;
+    /** Hộp Gemini đang hiện trang chỉnh (true) hay trang lấy mã khóa, và điện thoại đã mở trang của xe chưa. */
+    private boolean geminiSet, visited;
     /** Chữ trạng thái cuối dòng "Ra lệnh giọng nói" trong Cài đặt, và cuối dòng Gemini trong hộp giọng nói. null khi chưa mở lần nào. */
     private TextView voiceMark, geminiMark;
+    /** Thẻ nút trò chuyện ở màn chính, và bốn ô trong hộp của nó. */
+    private Slot talkCard;
+    private List<Slot> talkSlots = Collections.emptyList();
+    private TextView help;
+    /** Từ hộp giọng nói thì về đâu: Cài đặt, hay hộp nút trò chuyện. */
+    private Runnable voiceBack;
 
     private final Runnable refresh = new Runnable() {
         @Override public void run() {
@@ -204,11 +215,21 @@ public class SettingsActivity extends Activity {
     };
 
     private final ContentObserver voiceWatch = new ContentObserver(h) {
-        @Override public void onChange(boolean self) { showVoiceState(); }
+        @Override public void onChange(boolean self) {
+            showVoiceState();
+            if (Config.VOICE_READY.equals(Config.voiceState(SettingsActivity.this))) updateSlots(); // nút trò chuyện vừa được gán
+            else AsyncTask.SERIAL_EXECUTOR.execute(new Runnable() {
+                @Override public void run() { readSummary(talkCard); }
+            });
+        }
     };
 
     private final ContentObserver geminiWatch = new ContentObserver(h) {
-        @Override public void onChange(boolean self) { showGeminiState(); }
+        @Override public void onChange(boolean self) {
+            boolean turned = geminiHead != null && geminiHead.isAttachedToWindow() && Config.geminiOn(SettingsActivity.this) != geminiSet;
+            if (turned) showGemini(geminiDialog); // vừa bật hay vừa tắt: đổi trang
+            else showGeminiState();
+        }
     };
 
     private final ContentObserver readerWatch = new ContentObserver(h) {
@@ -255,10 +276,8 @@ public class SettingsActivity extends Activity {
         buildMiddle(row);
         buildKey(row, Config.MODE, WheelView.MODE_COLOR);
 
-        TextView help = text(root, 16, MUTED);
+        help = text(root, 16, MUTED);
         help.setGravity(Gravity.CENTER_HORIZONTAL);
-        help.setText("Chạm một ô để chọn việc   ·   App đang hiện mà bấm lại nút đó thì về app trước   ·   "
-                + "Nút  <  >  và con lăn điều khiển app nhạc đang phát");
 
         setContentView(root);
     }
@@ -304,9 +323,9 @@ public class SettingsActivity extends Activity {
         wheel = new WheelView(this);
         box.addView(wheel, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
-        final Slot voice = new Slot(Config.VOICE, SUMMARY);
-        middleCard(box, voice, WheelView.VOICE_COLOR, bubble(WheelView.VOICE_COLOR)).setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { showVoice(); }
+        talkCard = new Slot(Config.VOICE, SUMMARY);
+        middleCard(box, talkCard, WheelView.VOICE_COLOR, bubble(WheelView.VOICE_COLOR)).setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showTalkButton(new Box()); }
         });
         middleCard(box, new Slot(null, 0), START_COLOR, powerSign(START_COLOR));
     }
@@ -320,16 +339,24 @@ public class SettingsActivity extends Activity {
         return card;
     }
 
-    /** Hộp bốn ô của nút trò chuyện. Hai bên màn hình đã hết chỗ cho cột thứ ba. */
-    private void showVoice() {
-        Dialog dialog = new Box();
+    /** Hộp bốn ô của nút trò chuyện, hai bên màn hình đã hết chỗ cho cột thứ ba. Dưới cùng là chỗ xem nói được những gì. */
+    private void showTalkButton(final Dialog dialog) {
         LinearLayout list = column();
-        final List<Slot> mine = addCards(list, Config.VOICE, WheelView.VOICE_COLOR);
+        slots.removeAll(talkSlots);
+        talkSlots = addCards(list, Config.VOICE, WheelView.VOICE_COLOR);
         dialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
-            @Override public void onDismiss(DialogInterface d) { slots.removeAll(mine); }
+            @Override public void onDismiss(DialogInterface d) { slots.removeAll(talkSlots); }
         });
         updateSlots();
-        show(dialog, Config.keyName(Config.VOICE), scrolling(list), 560, null, null);
+        LinearLayout actions = hint("");
+        ghost(actions, "Nói được những gì", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                showVoice(dialog, new Runnable() {
+                    @Override public void run() { showTalkButton(dialog); }
+                });
+            }
+        }).setTextColor(WheelView.VOICE_COLOR);
+        show(dialog, Config.keyName(Config.VOICE), scrolling(list), 560, actions, null);
     }
 
     /** Một cột: tên nút, ba thẻ bấm 1 / 2 / 3 lần và thẻ giữ nút. */
@@ -418,6 +445,13 @@ public class SettingsActivity extends Activity {
         Update.watcher = updateWatch;
         Update.look(getApplicationContext());
         showUpdateState();
+        showVoiceState(); // lúc đi khỏi đây không ai canh, hộp đang mở có thể đã cũ
+        showTalkState();
+        geminiWatch.onChange(false);
+        final Context app = getApplicationContext();
+        AsyncTask.THREAD_POOL_EXECUTOR.execute(new Runnable() {
+            @Override public void run() { Voice.prepare(app); } // mở thư viện ra xem nên làm ở luồng phụ
+        });
     }
 
     @Override
@@ -503,6 +537,9 @@ public class SettingsActivity extends Activity {
 
     /** Hiện việc đã gán. Tên và icon phải mở file của app khác nên đọc ở luồng phụ. */
     private void updateSlots() {
+        String talk = Config.howToTalk(this);
+        help.setText("Chạm một ô để chọn việc   ·   " + (talk != null && Config.VOICE_READY.equals(Config.voiceState(this)) ? talk + " rồi nói, ví dụ “bật điều hòa”   ·   " : "")
+                + "App đang hiện mà bấm lại nút đó thì về app trước" + (talk != null ? "" : "   ·   Nút  <  >  và con lăn điều khiển app nhạc đang phát"));
         final List<Slot> now = new ArrayList<>(slots); // hộp nút trò chuyện thêm bớt ô giữa chừng
         AsyncTask.SERIAL_EXECUTOR.execute(new Runnable() {
             @Override public void run() {
@@ -533,8 +570,11 @@ public class SettingsActivity extends Activity {
             else more++;
         }
         final Slot slot = first != null ? first : new Slot(card.key, 1);
+        String voice = Config.voiceState(this);
         final String caption = Config.keyName(card.key) + "  ·  "
-                + (first == null ? "như xe" : slot.name().toLowerCase(Locale.ROOT) + (more == 0 ? "" : ", và " + more + " ô nữa"));
+                + (voice.startsWith(Config.VOICE_LOADING) ? "đang tải giọng nói " + voice.substring(Config.VOICE_LOADING.length()) + "%"
+                : voice.startsWith(Config.VOICE_FAILED) ? "chưa tải được giọng nói"
+                : first == null ? "như xe" : slot.name().toLowerCase(Locale.ROOT) + (more == 0 ? "" : ", và " + more + " ô nữa"));
         final String action = action(slot);
         final String label = Config.label(this, action);
         final Drawable icon = appIcon(action);
@@ -595,15 +635,17 @@ public class SettingsActivity extends Activity {
             choice(list, name, selected ? "✓" : "", selected, chosenColor, new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     assign(slot, action);
-                    // Chưa tải giọng nói thì bấm nút chưa có gì chạy: đưa tới chỗ tải luôn.
+                    // Chưa có bộ nghe thì tải luôn, và cho xem đang tải tới đâu.
                     if (Config.LISTEN.equals(action) && !Config.VOICE_READY.equals(Config.voiceState(SettingsActivity.this))) {
-                        showVoice(dialog);
+                        ask(Voice.LOAD);
+                        showVoice(dialog, null);
                     } else dialog.dismiss();
                 }
             });
         }
 
         String hint = slot.key == null ? "Màn hình chính hiện vài giây là mở. Đang lùi thì lùi xong mới mở."
+                : slot.clicks == Config.HOLD && Config.VOICE.equals(slot.key) ? "Giữ 0,7 giây. Không gán thì lúc nối CarPlay, Android Auto, giữ nút là gọi trợ lý của điện thoại."
                 : slot.clicks == Config.HOLD ? "Giữ 0,7 giây. Gán ô này thì bấm 1 lần phải nhả tay ra mới làm."
                 : slot.clicks > 1 ? "Gán ô này thì bấm 1 lần sẽ chậm hơn một nhịp." : "";
         TextView note = text(list, 15, MUTED);
@@ -629,7 +671,7 @@ public class SettingsActivity extends Activity {
         logView = null;
         LinearLayout list = column();
         voiceMark = choice(list, "Ra lệnh giọng nói", "", false, GHOST, new View.OnClickListener() {
-            @Override public void onClick(View v) { showVoice(dialog); }
+            @Override public void onClick(View v) { showVoice(dialog, settings(dialog)); }
         });
         showVoiceState();
         choice(list, "Nhịp bấm", Config.windowName(Config.window(this)) + "  ›", false, GHOST, new View.OnClickListener() {
@@ -662,12 +704,13 @@ public class SettingsActivity extends Activity {
 
     private Runnable voice(final Dialog dialog) {
         return new Runnable() {
-            @Override public void run() { showVoice(dialog); }
+            @Override public void run() { showVoice(dialog, voiceBack); }
         };
     }
 
-    /** Hộp ra lệnh giọng nói: tải về, nghe thử, và nói được những gì. */
-    private void showVoice(final Dialog dialog) {
+    /** Hộp ra lệnh giọng nói: tải tới đâu rồi, nghe thử, và nói được những gì. */
+    private void showVoice(final Dialog dialog, Runnable back) {
+        voiceBack = back;
         LinearLayout box = column();
         voiceHead = text(box, 22, TEXT);
         voiceHead.setPadding(px(18), px(4), px(18), px(8));
@@ -684,59 +727,72 @@ public class SettingsActivity extends Activity {
         sayings(right, "Kính, cửa sổ trời  ·  hỏi lại rồi mới làm", BAD, "mở cửa sổ trời", "hạ kính một nửa", "đóng hết kính rồi bật điều hòa");
         sayings(right, "App và màn hình", WheelView.GEELY_COLOR, "mở YouTube", "mở bản đồ", "mở camera", "về app trước", "về màn hình chính");
         if (Config.geminiOn(this)) sayings(left, "Nói tự nhiên với Gemini  ·  cần mạng", WheelView.VOICE_COLOR, "ngộp thở quá", "kể chuyện vui đi");
-        LinearLayout probe = column(), tools = halves(box, probe);
-        tools.setPadding(0, 0, 0, 0);
-        choice(probe, "Dò chức năng xe", "›", false, GHOST, new View.OnClickListener() {
-            @Override public void onClick(View v) { showProbe(dialog); }
-        });
-        choice((LinearLayout) tools.getChildAt(1), "Ghi lại lúc bấm tay", "›", false, GHOST, new View.OnClickListener() {
-            @Override public void onClick(View v) { showWatch(dialog); }
-        });
         LinearLayout actions = hint("Nghe ngay trên máy, không gửi tiếng nói đi đâu.");
         voiceGo = ghost(actions, "", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                try {
-                    if (!Config.VOICE_READY.equals(Config.voiceState(SettingsActivity.this))) Voice.ask(SettingsActivity.this, Voice.LOAD);
-                    else if (talkButtonFree()) {
-                        assign(new Slot(Config.VOICE, 1), Config.LISTEN);
-                        showVoiceState();
-                    } else {
-                        sendBroadcast(command(Voice.LISTEN));
-                        if (!connected) KeyHook.say(getApplicationContext(), "Phần xử lý phím chưa chạy");
-                    }
-                } catch (ReflectiveOperationException e) {
-                    KeyHook.say(getApplicationContext(), "Không gọi được phần giọng nói");
+                if (!Config.VOICE_READY.equals(Config.voiceState(SettingsActivity.this))) ask(Voice.LOAD);
+                else if (talkButtonFree()) {
+                    assign(new Slot(Config.VOICE, 1), Config.LISTEN);
+                    showVoiceState();
+                } else {
+                    sendBroadcast(command(Voice.LISTEN));
+                    if (!connected) KeyHook.say(getApplicationContext(), "Phần xử lý phím chưa chạy");
                 }
             }
         });
         showVoiceState();
-        show(dialog, "Ra lệnh giọng nói", scrolling(box), 1040, actions, settings(dialog));
+        show(dialog, "Ra lệnh giọng nói", scrolling(box), 1040, actions, back);
+    }
+
+    private void ask(String job) {
+        try {
+            Voice.ask(this, job);
+        } catch (ReflectiveOperationException e) {
+            KeyHook.say(getApplicationContext(), "Không gọi được phần giọng nói");
+        }
     }
 
     boolean canListen() {
         return Voice.possible(this);
     }
 
-    /** Ô đang gán "Ra lệnh giọng nói", null là chưa ô nào. */
-    private Slot listenSlot() {
-        for (String key : Config.KEYS) for (int n : Config.SLOTS) if (Config.LISTEN.equals(Config.get(this, key, n))) return new Slot(key, n);
-        return null;
-    }
-
     /** Chưa nút nào gọi được giọng nói, mà nút trò chuyện còn để như xe: mời gán luôn cho nút đó. */
     private boolean talkButtonFree() {
-        return listenSlot() == null && Config.DEFAULT.equals(Config.get(this, Config.VOICE, 1));
+        return Config.howToTalk(this) == null && Config.DEFAULT.equals(Config.get(this, Config.VOICE, 1));
     }
 
-    /** Hộp Gemini: để làm gì, chỗ dán mã khóa, và nói rõ gửi gì đi đâu. */
-    private void showGemini(final Dialog dialog) {
+    /** Hộp Gemini. Chưa bật thì chỉ cách lấy mã khóa, bật rồi thì để chỉnh. */
+    private void showGemini(Dialog dialog) {
+        geminiDialog = dialog;
+        geminiSet = Config.geminiOn(this);
+        visited = false;
         LinearLayout box = column();
         geminiHead = text(box, 22, TEXT);
-        geminiHead.setPadding(px(18), px(4), px(18), px(10));
+        geminiHead.setPadding(px(18), px(4), px(18), px(6));
         geminiAbout = text(box, 17, MUTED);
-        geminiAbout.setLineSpacing(px(4), 1);
-        geminiAbout.setPadding(px(18), 0, px(18), px(16));
-        final EditText typed = geminiKey = field(box, "", InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        geminiAbout.setLineSpacing(px(3), 1);
+        geminiAbout.setPadding(px(18), 0, px(18), px(14));
+        LinearLayout actions = hint(geminiSet ? "Tắt là xóa luôn mã khóa khỏi máy." : "");
+        geminiOff = ghost(actions, geminiSet ? "Tắt" : "Bỏ mã này", new View.OnClickListener() {
+            @Override public void onClick(View v) { gemini(null); }
+        });
+        geminiAgain = ghost(actions, "Thử lại", new View.OnClickListener() {
+            @Override public void onClick(View v) { gemini(""); }
+        });
+        geminiAgain.setTextColor(OK);
+        if (geminiSet) geminiChoices(box, dialog);
+        else geminiSetup(box);
+        TextView small = text(box, 15, MUTED);
+        small.setLineSpacing(px(3), 1);
+        small.setPadding(px(18), px(geminiSet ? 10 : 4), px(18), 0);
+        small.setText("Google nhận chữ của câu đó, mấy câu trước, giờ, tên, vai, văn phong; không nhận tiếng nói. Gói miễn phí thì người của Google có thể đọc, "
+                + "đừng nói chuyện riêng tư. Google yêu cầu từ 18 tuổi, và ghi API này cho người làm phần mềm.");
+        showGeminiState();
+        show(dialog, "Gemini", scrolling(box), geminiSet ? 760 : 940, actions, voice(dialog));
+    }
+
+    /** Trò chuyện có thành tiếng không, tên, vai, văn phong. */
+    private void geminiChoices(LinearLayout box, final Dialog dialog) {
         talkMark = choice(box, "Trò chuyện, trả lời thành tiếng", "", false, OK, new View.OnClickListener() {
             @Override public void onClick(View v) { talkTapped(); }
         });
@@ -748,19 +804,71 @@ public class SettingsActivity extends Activity {
         choice(box, "Tên, vai, văn phong", (!name.isEmpty() ? name : (Config.geminiRole(this) + Config.geminiStyle(this)).isEmpty() ? "Chưa đặt" : "Đã đặt") + "  ›", false, GHOST, new View.OnClickListener() {
             @Override public void onClick(View v) { showRole(dialog); }
         });
-        TextView small = text(box, 15, MUTED);
-        small.setLineSpacing(px(3), 1);
-        small.setPadding(px(18), px(10), px(18), 0);
-        small.setText("Google nhận chữ của câu đó, mấy câu ngay trước, giờ hiện tại, tên, vai, văn phong. Không gửi tiếng nói. Dùng gói miễn phí thì người của Google có thể đọc, "
-                + "đừng nói chuyện riêng tư. Google yêu cầu từ 18 tuổi, và ghi API này cho người làm phần mềm, không phải cho người tiêu dùng.");
-        LinearLayout actions = hint("Tắt là xóa luôn mã khóa khỏi máy.");
-        geminiOff = ghost(actions, "Tắt", new View.OnClickListener() {
-            @Override public void onClick(View v) { gemini(null); }
+    }
+
+    /** Hình để quét bằng điện thoại, ba bước, và ô để gõ cho ai không quét được. */
+    private void geminiSetup(LinearLayout box) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(px(18), 0, px(18), px(12));
+        box.addView(row);
+        LinearLayout steps = column();
+        steps.setPadding(px(26), 0, 0, 0);
+        final TextView join = step(steps, 1, ""), openWifi = text(steps, 16, WheelView.VOICE_COLOR);
+        final Intent wifi = new Intent(Settings.ACTION_WIFI_SETTINGS);
+        openWifi.setText("Mở cài đặt wifi  ›");
+        openWifi.setTypeface(medium());
+        openWifi.setPadding(px(50), px(2), px(18), px(12));
+        openWifi.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { startActivity(wifi); }
         });
-        ghost(actions, "Lưu và thử", new View.OnClickListener() {
+        step(steps, 2, "Mở máy ảnh trên điện thoại, quét hình này");
+        step(steps, 3, "Làm theo trang vừa hiện trên điện thoại");
+
+        FrameLayout frame = new FrameLayout(this);
+        frame.setBackground(rounded(0x14FFFFFF, 14, 0x2EFFFFFF));
+        final TextView none = new TextView(this);
+        none.setText("Xe chưa vào wifi nào");
+        none.setTextColor(MUTED);
+        none.setTextSize(TypedValue.COMPLEX_UNIT_PX, 17 * unit);
+        none.setGravity(Gravity.CENTER);
+        frame.addView(none);
+        Phone.Host host = new Phone.Host() {
+            @Override public void wifi(String name) {
+                visited = false;
+                none.setVisibility(name == null ? View.VISIBLE : View.GONE);
+                openWifi.setVisibility(name == null && wifi.resolveActivity(getPackageManager()) != null ? View.VISIBLE : View.GONE);
+                join.setText(name == null ? "Cho xe vào wifi. Không có thì bật điểm phát sóng trên điện thoại rồi cho xe bắt"
+                        : (name.isEmpty() ? "Cho điện thoại vào chung wifi với xe" : "Cho điện thoại vào wifi “" + name + "”") + ". Chính điện thoại đang phát wifi đó thì bỏ qua bước này");
+                showGeminiState();
+            }
+
+            @Override public void visited() {
+                visited = true;
+                showGeminiState();
+            }
+        };
+        join.setMinLines(2); // đổi wifi thì chữ dài ngắn khác nhau, để sẵn chỗ
+        host.wifi(Phone.wifi(this));
+        Phone code = new Phone(this, host);
+        code.setBackground(rounded(Color.WHITE, 14, 0));
+        frame.addView(code);
+        row.addView(frame, new LinearLayout.LayoutParams(px(270), px(270)));
+        row.addView(steps, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+
+        TextView other = text(box, 16, MUTED);
+        other.setText("Không quét được thì lấy mã khóa ở aistudio.google.com/apikey rồi gõ vào đây:");
+        other.setPadding(px(18), 0, px(18), px(8));
+        LinearLayout line = new LinearLayout(this);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        line.setBaselineAligned(false); // kẻo ô gõ bị đẩy lên, mất mép trên
+        box.addView(line);
+        final EditText typed = field(line, "Dán hoặc gõ mã khóa vào đây", InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        ((LinearLayout.LayoutParams) typed.getLayoutParams()).width = 0;
+        ((LinearLayout.LayoutParams) typed.getLayoutParams()).weight = 1;
+        TextView save = ghost(line, "Lưu và thử", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 String key = Gemini.clean(typed.getText().toString());
-                if (typed.length() == 0 && !Config.geminiState(SettingsActivity.this).isEmpty()) key = ""; // thử lại mã khóa đã lưu
                 if (key == null) {
                     KeyHook.say(getApplicationContext(), typed.length() == 0 ? "Dán mã khóa vào ô rồi bấm lại" : "Mã khóa này chưa đúng, xem lại có thiếu chữ nào không");
                     return;
@@ -768,9 +876,33 @@ public class SettingsActivity extends Activity {
                 gemini(key);
                 typed.setText("");
             }
-        }).setTextColor(OK);
-        showGeminiState();
-        show(dialog, "Gemini", scrolling(box), 760, actions, voice(dialog));
+        });
+        save.setTextColor(OK);
+        LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) save.getLayoutParams();
+        lp.leftMargin = 0;
+        lp.rightMargin = px(18);
+        lp.bottomMargin = px(8);
+    }
+
+    /** Một bước có số thứ tự. */
+    private TextView step(LinearLayout box, int number, String what) {
+        LinearLayout row = new LinearLayout(this);
+        row.setPadding(0, px(9), 0, px(9));
+        box.addView(row);
+        TextView mark = new TextView(this);
+        mark.setText(String.valueOf(number));
+        mark.setTextColor(WheelView.VOICE_COLOR);
+        mark.setTextSize(TypedValue.COMPLEX_UNIT_PX, 17 * unit);
+        mark.setTypeface(medium());
+        mark.setGravity(Gravity.CENTER);
+        mark.setBackground(oval(WheelView.VOICE_COLOR & 0x00FFFFFF | 0x26000000));
+        row.addView(mark, new LinearLayout.LayoutParams(px(34), px(34)));
+        TextView words = text(row, 20, TEXT);
+        words.setText(what);
+        words.setLineSpacing(px(3), 1);
+        words.setPadding(px(16), px(2), 0, 0);
+        words.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        return words;
     }
 
     /** Vai có sẵn: tên hiện trên viên, và lời dặn. Chạm là điền vào ô, muốn sửa thì sửa. */
@@ -855,7 +987,9 @@ public class SettingsActivity extends Activity {
         typed.setTextSize(TypedValue.COMPLEX_UNIT_PX, 19 * unit);
         typed.setTextColor(TEXT);
         typed.setHintTextColor(FAINT);
-        typed.setHint(hint);
+        SpannableString plain = new SpannableString(hint);
+        plain.setSpan(new TypefaceSpan("sans-serif"), 0, hint.length(), 0); // ô mã khóa dùng chữ đều nét cho dễ dò, lời nhắc thì không cần
+        typed.setHint(plain);
         typed.setSingleLine(true);
         typed.setInputType(InputType.TYPE_CLASS_TEXT | kind);
         typed.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
@@ -883,11 +1017,7 @@ public class SettingsActivity extends Activity {
             showTalkState();
             return;
         }
-        try {
-            Voice.ask(this, Voice.LOAD_READER);
-        } catch (ReflectiveOperationException e) {
-            KeyHook.say(getApplicationContext(), "Không gọi được phần giọng nói");
-        }
+        ask(Voice.LOAD_READER);
     }
 
     private void showTalkState() {
@@ -899,10 +1029,11 @@ public class SettingsActivity extends Activity {
             hint = "Nói câu không phải là lệnh thì Gemini trả lời, rồi nghe tiếp. Im vài giây hoặc bấm nút là thôi.";
         } else if (state.startsWith(Config.VOICE_LOADING)) {
             mark = "Đang tải " + state.substring(Config.VOICE_LOADING.length()) + "%";
-            hint = "Cứ để đó. Đứng im lâu quá thì chạm vào đây để tải lại.";
+            hint = "Cứ để đó, tải xong là Gemini trả lời thành tiếng.";
         } else {
             mark = failed ? "Tải lại" : "Tải về";
-            hint = failed ? "Chưa tải được: " + state.substring(Config.VOICE_FAILED.length()) + "." : "Cần tải thêm giọng đọc tiếng Việt, 64 MB, một lần.";
+            hint = failed ? "Chưa tải được: " + state.substring(Config.VOICE_FAILED.length()) + "." + (Voice.wants(this, Voice.READER) ? " Lát nữa máy tự tải lại." : "")
+                    : "Cần tải thêm giọng đọc tiếng Việt, 64 MB, một lần.";
         }
         talkMark.setText(mark);
         talkMark.setTextColor(ready && !Config.talks(this) ? GHOST : failed ? BAD : OK);
@@ -917,12 +1048,16 @@ public class SettingsActivity extends Activity {
             geminiMark.setTextColor(on ? OK : failed ? BAD : GHOST);
         }
         if (geminiHead == null) return;
-        geminiHead.setText(on ? "●  Đang bật" : failed ? state.substring(Config.GEMINI_FAILED.length()) : state.isEmpty() ? "Đang tắt" : "Đang thử mã khóa…");
+        boolean untried = Config.geminiUntried(this);
+        geminiHead.setText(on ? "●  Đang bật" : failed ? state.substring(Config.GEMINI_FAILED.length()) : !state.isEmpty() ? "Đang thử mã khóa…"
+                : visited ? "Điện thoại đã vào, làm tiếp trên đó" : "Nói sao xe cũng hiểu, và trò chuyện được");
         geminiHead.setTextColor(on ? OK : failed ? BAD : TEXT);
-        geminiKey.setHint(state.isEmpty() ? "Dán hoặc gõ mã khóa vào đây" : "Dán mã khóa khác nếu muốn đổi");
-        geminiAbout.setText("Câu nào máy không hiểu thì hỏi Gemini, cần có mạng. Kính và cửa sổ trời vẫn phải bấm nút đồng ý."
-                + (on ? "" : "\nLấy mã khóa miễn phí của riêng bạn ở aistudio.google.com/apikey rồi dán vào ô dưới."));
-        geminiOff.setVisibility(state.isEmpty() ? View.GONE : View.VISIBLE);
+        geminiAbout.setText(on ? "Câu nào máy không hiểu thì hỏi Gemini của Google, cần có mạng. Kính và cửa sổ trời vẫn phải bấm nút đồng ý."
+                : untried ? "Mã khóa đã giữ lại rồi, có mạng là máy tự thử lại."
+                : !state.isEmpty() && !failed ? "Mã vừa tạo thì Google cần chừng một phút mới nhận, máy tự thử lại trong lúc đó."
+                : "Google bắt mỗi người dùng một mã khóa riêng, miễn phí. Quét hình này để lấy mã và gửi qua xe bằng điện thoại, làm một lần. Không bật thì vẫn ra lệnh giọng nói bình thường.");
+        geminiOff.setVisibility(on || failed ? View.VISIBLE : View.GONE);
+        geminiAgain.setVisibility(failed ? View.VISIBLE : View.GONE);
     }
 
     /** Một nhóm câu mẫu, mỗi câu một viên. */
@@ -969,21 +1104,20 @@ public class SettingsActivity extends Activity {
             go = null;
         } else if (Config.VOICE_READY.equals(state)) {
             head = "Đã sẵn sàng";
-            Slot slot = listenSlot();
+            String how = Config.howToTalk(this);
             boolean offer = talkButtonFree();
-            String key = slot == null ? "" : "nút" + Config.keyName(slot.key).substring(3);
-            body = slot != null ? (slot.clicks == Config.HOLD ? "Giữ " + key : "Bấm " + key + " " + slot.clicks + " lần") + ", chờ tiếng bíp rồi nói."
+            body = how != null ? how + ", chờ tiếng bíp rồi nói."
                     : offer ? "Còn một bước: chọn nút để gọi. Muốn dùng nút khác thì đóng hộp này rồi chạm ô của nút đó."
                     : "Gán “Ra lệnh giọng nói” cho một nút, bấm nút đó, chờ tiếng bíp rồi nói.";
             go = offer ? "Gán cho nút trò chuyện" : "Nghe thử";
         } else if (state.startsWith(Config.VOICE_LOADING)) {
             head = "Đang tải  ·  " + state.substring(Config.VOICE_LOADING.length()) + "%";
-            body = "Cứ để đó, tải xong là dùng được. Đứng im lâu quá thì bấm Tải lại.";
-            go = "Tải lại";
+            body = "Cứ để đó hay qua app khác, tải xong là dùng được, máy sẽ báo.";
+            go = null;
         } else {
             boolean failed = state.startsWith(Config.VOICE_FAILED);
             head = failed ? "Chưa tải được" : "Chưa tải giọng nói";
-            body = failed ? Plain.sentence(state.substring(Config.VOICE_FAILED.length()))
+            body = failed ? Plain.sentence(state.substring(Config.VOICE_FAILED.length())) + (Voice.wants(this, Voice.EAR) ? " Lát nữa máy tự tải lại." : "")
                     : "Cần tải bộ nghe tiếng Việt, 30 MB, một lần. Sau đó không cần mạng.";
             go = failed ? "Tải lại" : "Tải về";
         }
@@ -993,83 +1127,6 @@ public class SettingsActivity extends Activity {
         voiceGo.setText(go);
         voiceGo.setTextColor(OK);
         voiceGo.setVisibility(go == null ? View.GONE : View.VISIBLE);
-    }
-
-    /** Hỏi xe có những chức năng gì, để biết sau này ra lệnh được cho cái nào. Chỉ đọc. */
-    private void showProbe(final Dialog dialog) {
-        LinearLayout box = column();
-        final TextView words = text(box, 17, TEXT);
-        words.setPadding(px(18), px(4), px(18), px(18));
-        words.setLineSpacing(px(4), 1);
-        words.setMinHeight(px(300));
-        words.setText("Đang hỏi xe, chờ chút…");
-        show(dialog, "Dò chức năng xe", scrolling(box), 820, hint("Chỉ hỏi và đọc, không điều khiển gì. Chụp màn hình này gửi người làm app."), voice(dialog));
-        final Context app = getApplicationContext();
-        AsyncTask.THREAD_POOL_EXECUTOR.execute(new Runnable() {
-            @Override public void run() {
-                final Probe.Report r = Probe.run(app);
-                h.post(new Runnable() {
-                    @Override public void run() {
-                        words.setText(r.summary + (r.file == null ? "" : "\n\nBản đầy đủ: " + r.file) + "\n\n" + r.full);
-                    }
-                });
-            }
-        });
-    }
-
-    /** Người lái tự bấm từng thứ, app ghi xe báo mã nào. Rời màn hình này vẫn ghi, quay lại bấm Dừng. */
-    private void showWatch(final Dialog dialog) {
-        LinearLayout box = column();
-        final TextView how = text(box, 17, TEXT);
-        how.setPadding(px(18), px(4), px(18), px(14));
-        how.setLineSpacing(px(4), 1);
-        how.setText("Đậu xe, nổ máy, rồi bấm Bắt đầu. Làm lần lượt, mỗi việc cách nhau chừng 5 giây:\n"
-                + "1. Hạ kính bên lái một chút, rồi kéo lên\n2. Hạ kính bên phụ một chút, rồi kéo lên\n"
-                + "3. Mở cửa sổ trời một chút, rồi đóng\n4. Tắt điều hòa, rồi bật lại\n5. Tăng 1 độ, rồi giảm 1 độ\n"
-                + "6. Tăng 1 mức gió, rồi giảm 1 mức\nXong thì quay lại đây bấm Dừng.");
-        final TextView words = text(box, 16, MUTED);
-        words.setPadding(px(18), 0, px(18), px(18));
-        words.setLineSpacing(px(3), 1);
-        LinearLayout actions = hint("Chỉ nghe, không điều khiển gì. Tự dừng sau 5 phút.");
-        final TextView[] go = new TextView[1];
-        final Runnable refresh = new Runnable() {
-            @Override public void run() {
-                h.removeCallbacks(this);
-                if (!dialog.isShowing() || go[0] == null || how.getRootView() != dialog.getWindow().getDecorView()) return; // đã sang màn khác
-                boolean on = Watch.on();
-                go[0].setText(on ? "Dừng" : "Bắt đầu");
-                String seen = Watch.text();
-                how.setVisibility(on || seen.isEmpty() ? View.VISIBLE : View.GONE); // chừa chỗ để chụp màn hình được hết
-                words.setText(seen.isEmpty() ? on ? "Đang ghi, chưa thấy gì đổi…" : "" : seen);
-                if (on) h.postDelayed(this, 1_000);
-            }
-        };
-        go[0] = ghost(actions, "", new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                if (Watch.on()) {
-                    String file = Watch.stop();
-                    refresh.run();
-                    KeyHook.say(getApplicationContext(), file == null ? "Không lưu được file, chụp màn hình này" : "Đã lưu " + file);
-                    return;
-                }
-                final Context app = getApplicationContext();
-                go[0].setText("Chờ chút…");
-                AsyncTask.THREAD_POOL_EXECUTOR.execute(new Runnable() {
-                    @Override public void run() {
-                        final String problem = Watch.start(app);
-                        h.post(new Runnable() {
-                            @Override public void run() {
-                                refresh.run();
-                                if (problem != null) words.setText("Không ghi được: " + problem);
-                            }
-                        });
-                    }
-                });
-            }
-        });
-        go[0].setTextColor(OK);
-        show(dialog, "Ghi lại lúc bấm tay", scrolling(box), 820, actions, voice(dialog));
-        refresh.run();
     }
 
     /** App của ai, hỏi han ở đâu. */

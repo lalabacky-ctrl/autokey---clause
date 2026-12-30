@@ -72,6 +72,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - {ten: Cài xong dùng liền, nhom: cai-xong}
+          - {ten: Gửi mã khóa từ điện thoại, nhom: dien-thoai}
           - {ten: Nút vô lăng, nhom: nut}
           - {ten: Nút nhạc, nhom: nhac}
           - {ten: Màn hình cài đặt, nhom: man-hinh}

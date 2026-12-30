@@ -7,7 +7,7 @@ import android.content.pm.PackageInstaller;
 
 /**
  * Tự gọi phần xử lý phím dậy, khỏi phải mở AutoKey:
- * lúc máy vừa lên (lỡ hệ thống xe không gọi), và lúc vừa cài đè (Android tắt nó khi cài).
+ * lúc máy vừa lên (lỡ hệ thống xe không gọi), và lúc vừa cài đè (Android tắt nó khi cài). Thiếu bộ nghe thì tải luôn.
  *
  * Cũng là lúc cài bản mới đã tải sẵn, và là chỗ Android báo cài được hay không.
  */
@@ -22,5 +22,6 @@ public class WakeReceiver extends BroadcastReceiver {
         KeyHook.wake(context);
         boolean replaced = result || Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction());
         Update.wake(app, !replaced);
+        Voice.prepare(app);
     }
 }

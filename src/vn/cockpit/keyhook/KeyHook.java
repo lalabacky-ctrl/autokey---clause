@@ -303,7 +303,7 @@ public final class KeyHook {
 
     private static void onKey(Context app, String key, int state) {
         ClickCounter counter = counter(app, key);
-        if (state == PRESS) counter.press(Config.maxClicks(app, key), Config.holds(app, key));
+        if (state == PRESS) counter.press(Config.maxClicks(app, key), Config.holds(app, key) || Config.VOICE.equals(key) && Config.phoneLinked(app));
         else if (state == RELEASE || state == CLICK) counter.release(Config.window(app));
     }
 
@@ -330,6 +330,13 @@ public final class KeyHook {
                 + (slot == Config.HOLD ? " giữ" : longHold ? " giữ lâu" : " bấm " + slot + " lần");
         try {
             String action = Config.get(app, key, slot);
+            // Giữ nút trò chuyện mà ô "giữ" chưa gán gì: gọi trợ lý của CarPlay / Android Auto, như xe vẫn làm.
+            if (Config.VOICE.equals(key) && (slot == Config.HOLD && Config.NONE.equals(action) || longHold && slot == 1 && Config.DEFAULT.equals(action))) {
+                lastApp = null;
+                note(app, line, Config.DEFAULT);
+                new VoiceKeyHandler().handleLongPress(app, true);
+                return;
+            }
             if (action.startsWith(Config.APP_PREFIX) || Config.LAST_APP.equals(action)) {
                 switchApp(app, key, line, action);
                 return;
@@ -340,19 +347,13 @@ public final class KeyHook {
                 note(app, line + " → không làm gì (như xe)", null);
                 return;
             }
-            // Giữ lâu nút trò chuyện mà chưa gán ô "giữ": làm đúng việc xe làm lúc giữ, là gọi trợ lý của CarPlay / Android Auto.
-            if (longHold && slot == 1 && Config.VOICE.equals(key) && Config.DEFAULT.equals(action)) {
-                note(app, line, action);
-                new VoiceKeyHandler().handleLongPress(app, true);
-                return;
-            }
             note(app, line, action);
             if (Config.DEFAULT.equals(action)) replayDefault(app, key);
             else if (Config.GO_HOME.equals(action)) replayDefault(app, Config.HOME);
             else if (Config.CAMERA_360.equals(action)) AVMManager.INSTANCE.controlAVM();
             else if (Config.LISTEN.equals(action)) listen(app, null);
         } catch (Throwable t) {
-            note(app, "lỗi: " + (t instanceof InvocationTargetException ? t.getCause() : t), null);
+            note(app, "Không làm được" + Config.WHY + (t instanceof InvocationTargetException ? t.getCause() : t), null);
             say(app, Config.keyName(key) + " bị lỗi, xem Nhật ký trong AutoKey.");
         }
     }
@@ -361,8 +362,7 @@ public final class KeyHook {
     private static void listen(Context app, String line) throws ReflectiveOperationException {
         if (line != null) note(app, line, null);
         if (inCall(app)) say(app, "Đang gọi điện, chưa nghe lệnh được");
-        else if (!Config.VOICE_READY.equals(Config.voiceState(app))) say(app, "Chưa tải giọng nói. Vào AutoKey, Cài đặt, Ra lệnh giọng nói.");
-        else Voice.ask(app, Voice.LISTEN);
+        else Voice.ask(app, Voice.LISTEN); // chưa tải bộ nghe thì bên đó tự tải
     }
 
     /** Làm lệnh vừa nghe được. @param action null là nghe mà không hiểu, chỉ ghi nhật ký */

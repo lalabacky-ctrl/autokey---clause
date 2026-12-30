@@ -15,13 +15,14 @@ import java.net.SocketException;
 import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
 import java.security.GeneralSecurityException;
+import java.util.regex.Pattern;
 
 import javax.net.ssl.SSLException;
 
 /** Đổi lỗi của Android thành câu ai cũng hiểu để hiện lên màn hình. Câu gốc tiếng Anh chỉ ghi ở logcat. */
 final class Plain {
     /** Lỗi do chính app báo, lời đã viết cho người dùng đọc. */
-    static final class Told extends IOException {
+    static class Told extends IOException {
         Told(String words) {
             super(words);
         }
@@ -31,6 +32,9 @@ final class Plain {
         }
     }
 
+    /** Phần cài đặt của Android báo hết chỗ bằng lời, không có mã lỗi. */
+    private static final Pattern NO_ROOM = Pattern.compile("(?i)enough space|no space left|no room|failed to allocate");
+
     private Plain() {
     }
 
@@ -38,7 +42,8 @@ final class Plain {
     static String why(Throwable t) {
         for (Throwable e = t; e != null; e = e.getCause()) {
             if (e instanceof Told) return e.getMessage();
-            if (e instanceof ErrnoException && ((ErrnoException) e).errno == OsConstants.ENOSPC) return "máy hết chỗ trống";
+            if (e instanceof ErrnoException && ((ErrnoException) e).errno == OsConstants.ENOSPC
+                    || e instanceof IOException && NO_ROOM.matcher(String.valueOf(e.getMessage())).find()) return "máy hết chỗ trống";
             if (e instanceof GeneralSecurityException) return "không nối an toàn được, xem lại ngày giờ trên máy";
             if (e instanceof SocketTimeoutException) return "mạng chậm quá";
             if (e instanceof UnknownHostException || e instanceof ConnectException || e instanceof NoRouteToHostException) return "không có mạng";
