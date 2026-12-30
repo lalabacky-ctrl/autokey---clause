@@ -1068,16 +1068,22 @@ public class FlowTest {
         assertFalse("bàn phím mà còn thì che mất dòng đang thử", org.robolectric.Shadows.shadowOf(keyboard).isSoftInputVisible());
     }
 
-    /** Mở bộ nghe lần nào cũng sập: tiến trình chết lúc còn ghi "đang tải", phải có người khác ghi lại là không được. */
+    /**
+     * Mở bộ nghe lần nào cũng sập: tiến trình chết lúc còn ghi "đang tải", phải có người ghi lại là không được.
+     * Nhưng lần mở thứ tư có thể vẫn đang chạy: chỉ VoiceService mới được kết luận, lịch hẹn thì chỉ gọi nó dậy.
+     */
     @Test public void aHeadUnitThatCannotRunTheVoiceIsNotLoadingForever() throws Exception {
         java.io.File folder = new java.io.File(app.getFilesDir(), "giong-noi");
         assertTrue(folder.isDirectory() || folder.mkdirs());
-        java.nio.file.Files.write(new java.io.File(folder, "dang-mo").toPath(), new byte[3]);
-        Config.setVoiceState(app, Config.VOICE_LOADING + 98); Voice.prepare(app);
-        assertEquals("còn một lần thử nữa", Config.VOICE_LOADING + 98, Config.voiceState(app));
         java.nio.file.Files.write(new java.io.File(folder, "dang-mo").toPath(), new byte[4]);
+        Config.setVoiceState(app, Config.VOICE_LOADING + 98);
         Voice.prepare(app);
+        assertEquals("có thể còn đang mở", Config.VOICE_LOADING + 98, Config.voiceState(app));
+        assertTrue(Voice.stuck(app, Voice.EAR)); // nên lịch hẹn gọi VoiceService dậy
+
+        org.robolectric.Robolectric.buildService(VoiceService.class, new Intent(Voice.PREPARE)).create().startCommand(0, 1);
         assertEquals("loi:đầu máy này không chạy được", Config.voiceState(app));
+        assertFalse("ghi rồi thì thôi hẹn", Voice.stuck(app, Voice.EAR) || Voice.wants(app, Voice.EAR));
         android.view.View root = open("Cài đặt").getWindow().getDecorView();
         tap(root, "Cài đặt"); tap(dialog(), "Ra lệnh giọng nói");
         assertTrue(texts(dialog()).toString(), texts(dialog()).containsAll(Arrays.asList("Chưa tải được", "Đầu máy này không chạy được.", "Tải lại")));

@@ -176,8 +176,10 @@ public class VoiceService extends Service {
 
     /** Không ai bấm, máy tự lo: thiếu gì tải nấy. */
     private void prepare() {
-        if (Voice.wants(this, Voice.EAR)) load(Voice.EAR, false);
-        if (Voice.wants(this, Voice.READER)) load(Voice.READER, false);
+        for (Voice.Kit kit : new Voice.Kit[]{Voice.EAR, Voice.READER}) {
+            if (Voice.wants(this, kit)) load(kit, false);
+            else if (Voice.stuck(this, kit) && !loading.contains(kit)) state(kit, Config.VOICE_FAILED + Voice.Kit.HOPELESS_WHY);
+        }
         if (trying == null && (Config.geminiUntried(this) || Config.GEMINI_TRYING.equals(Config.geminiState(this)))) setGemini("");
     }
 

@@ -134,7 +134,7 @@ final class Voice {
 
         private static final String OPENING = "dang-mo";
         private static final int BAD_OPENS = 2, HOPELESS = 4;
-        private static final String HOPELESS_WHY = "đầu máy này không chạy được";
+        static final String HOPELESS_WHY = "đầu máy này không chạy được";
 
         /**
          * File đủ dung lượng mà ruột hỏng (bộ nhớ xe lỗi) thì thư viện làm sập cả tiến trình, không báo gì.
@@ -229,11 +229,9 @@ final class Voice {
      * @return true là không còn gì phải làm
      */
     static boolean prepare(Context c) {
-        giveUp(c, EAR);
-        giveUp(c, READER);
         if (Config.VOICE_READY.equals(Config.voiceState(c))) Config.giveTalkButton(c); // đã tải từ bản trước mà chưa gán nút nào
         boolean untried = Config.geminiUntried(c) || Config.GEMINI_TRYING.equals(Config.geminiState(c)); // mất mạng, hay máy tắt lúc đang thử mã khóa
-        if (!wants(c, EAR) && !wants(c, READER) && !untried || !possible(c)) return true;
+        if (!wants(c, EAR) && !wants(c, READER) && !stuck(c, EAR) && !stuck(c, READER) && !untried || !possible(c)) return true;
         try {
             ask(c, PREPARE);
         } catch (ReflectiveOperationException e) {
@@ -242,12 +240,12 @@ final class Voice {
         return false;
     }
 
-    /** Mở lần nào cũng sập thì phần giọng nói chết trước khi kịp ghi kết quả. Ghi giùm nó, kẻo Cài đặt hiện "Đang tải 98%" hoài. */
-    private static void giveUp(Context c, Kit kit) {
-        if (!kit.hopeless(c) || !state(c, kit).startsWith(Config.VOICE_LOADING)) return;
-        String state = Config.VOICE_FAILED + Kit.HOPELESS_WHY;
-        if (kit == EAR) Config.setVoiceState(c, state);
-        else Config.setReaderState(c, state);
+    /**
+     * Mở lần nào cũng sập thì phần giọng nói chết trước khi kịp ghi kết quả, Cài đặt hiện "Đang tải 98%" hoài: phải có người ghi lại.
+     * Chỉ VoiceService mới được ghi: lần mở thứ tư có thể vẫn đang chạy, và chỉ nó biết.
+     */
+    static boolean stuck(Context c, Kit kit) {
+        return kit.hopeless(c) && state(c, kit).startsWith(Config.VOICE_LOADING);
     }
 
     /** Bộ này còn thiếu và máy nên tự tải. Tắt "Tự cập nhật" là thôi, trừ khi đang tải dở vì có người bấm. */

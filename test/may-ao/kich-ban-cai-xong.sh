@@ -23,10 +23,11 @@ trang; nhanh 8000; $ADB install -r "$1" >/dev/null
 cho 90 "settings get global autokey_giong_noi | grep -q ^tai:"; cham "Vừa cài xong, không bấm gì: máy tự tải bộ nghe" $? "$(gia_tri giong_noi)"
 mo; thay "Nút trò chuyện  ·  đang tải giọng nói [0-9]+%"; cham "Mở AutoKey ra thấy đang tải tới đâu" $?
 [ "$(gia_tri voice_1)" = null ]; cham "Chưa tải xong thì chưa giành nút của xe" $? "$(gia_tri voice_1)"
-cho 60 "[ \$(settings get global autokey_giong_noi | tr -dc 0-9) -ge 20 ]"; cu=$(phan_tram)
+# Mạng kẹt thì app tự thử lại, nên chờ rộng tay.
+cho 200 "p=\$(settings get global autokey_giong_noi); [ \"\${p#tai:}\" -ge 20 ] 2>/dev/null"; cu=$(phan_tram)
 $ADB shell "kill -9 \$(pidof $APP:autokey_noi)"; sleep 1; may_len; it=100
 for i in $(seq 1 12); do sleep 0.5; moi=$(phan_tram); [ -n "$moi" ] && [ "$moi" -lt "$it" ] && it=$moi; done
-[ "$it" -ge "$cu" ]; cham "Tắt máy lúc đang tải ${cu}%: lên lại thì tải tiếp, không tải lại từ đầu" $? "tụt về $it%"
+[ -n "$cu" ] && [ "$it" -ge "$cu" ]; cham "Tắt máy lúc đang tải ${cu}%: lên lại thì tải tiếp, không tải lại từ đầu" $? "tụt về $it%, đang ghi: $(gia_tri giong_noi)"
 nhanh full; cho 400 "$XONG"; cham "Tải xong bộ nghe" $? "$(gia_tri giong_noi)"
 [ "$(gia_tri voice_1)" = nghe_lenh ]; cham "Nút trò chuyện tự thành ra lệnh giọng nói" $? "$(gia_tri voice_1)"
 $ADB shell logcat -d -v raw | grep -q "^báo: Bấm nút trò chuyện rồi nói, ví dụ"; cham "Có báo cho người lái biết bấm gì, nói gì" $?
