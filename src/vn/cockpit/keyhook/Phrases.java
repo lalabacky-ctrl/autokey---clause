@@ -268,6 +268,36 @@ final class Phrases {
         return found;
     }
 
+    private static final Pattern CALL = Pattern.compile("^(?:\\S+ ){1,3}?ơi (?:à |này |nè )?(?=\\S)"), CALL_NOISE = Pattern.compile("ơi|à|nha|nhé|này|nè"),
+            CALL_AFTER = Pattern.compile("(?<=\\S) (?!trời )\\S+ ơi$");
+
+    /**
+     * "Bống ơi bật điều hòa đi Bống" thành "bật điều hòa đi": bỏ tiếng gọi, còn lại để dò lệnh.
+     * Tên hay bị nghe chệch, "Bống ơi" ra "bốn ơi", nên đứng trước chữ "ơi" là gì cũng bỏ, trừ khi có chữ cấm. Không có chữ "ơi" thì phải đúng tên, khỏi xét dấu.
+     */
+    static String uncalled(String heard, String name) {
+        String s = heard.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}°%]+", " ").trim();
+        Matcher call = CALL.matcher(s);
+        if (call.find() && !FORBIDS.matcher(bare(call.group())).find()) s = s.substring(call.end());
+        call = CALL_AFTER.matcher(s);
+        if (call.find() && !FORBIDS.matcher(bare(call.group())).find()) s = s.substring(0, call.start());
+        if (name.isEmpty()) return s;
+        String[] called = bare(name).split(" ");
+        List<String> said = Arrays.asList(s.split(" "));
+        if (said.size() > called.length && named(said.subList(0, called.length), called)) said = said.subList(called.length, said.size());
+        while (said.size() > 1 && CALL_NOISE.matcher(said.get(0)).matches()) said = said.subList(1, said.size());
+        int end = said.size();
+        while (end > 1 && CALL_NOISE.matcher(said.get(end - 1)).matches()) end--;
+        if (end > called.length && named(said.subList(end - called.length, end), called)) said = said.subList(0, end - called.length);
+        String left = String.join(" ", said);
+        return CALL_NOISE.matcher(left).matches() ? s : left; // chỉ gọi tên thôi, không nói gì thêm
+    }
+
+    private static boolean named(List<String> said, String[] name) {
+        for (int i = 0; i < name.length; i++) if (!bare(said.get(i)).equals(name[i])) return false;
+        return true;
+    }
+
     private static final Pattern AC_ON = Pattern.compile("^(?:\\w+ ){0,2}(?:bat|mo) (?:cai )?(?:dieu hoa|may lanh)\\b"),
             BROKEN = Pattern.compile("\\b(?:hu|hong|ket|rach) (?:roi|mat|qua)\\b|\\bkeu .*\\bkia$");
     private static final Pattern UP_GLASS = Pattern.compile("len (?:cua )?kinh(?: (?:di|lai|len|nha|nhe))?");
@@ -506,7 +536,7 @@ final class Phrases {
     }
 
     /** Bỏ dấu, bỏ chữ hoa. */
-    private static String bare(String s) {
+    static String bare(String s) {
         return MARKS.matcher(Normalizer.normalize(s.toLowerCase(Locale.ROOT), Normalizer.Form.NFD)).replaceAll("").replace('đ', 'd');
     }
 
@@ -515,7 +545,7 @@ final class Phrases {
         String plain = bare(s);
         plain = NOT_WORDS.matcher(plain).replaceAll(" ").trim();
         plain = NUMBER_360.matcher(plain).replaceAll("360");
-        plain = plain.replace("ca me ra", "camera").replace("cam ra", "camera").replace("google maps", "google map").replace("you tube", "youtube");
+        plain = plain.replace("ca me ra", "camera").replace("cam ra", "camera").replace("google maps", "google map").replaceAll("\\byou(?:t| (?:tube|thuoc|tup|tut|tuc|top|theo))?\\b", "youtube"); // "mở you thuốc" là YouTube
         plain = POLITE.matcher(plain).replaceFirst("");
         return plain.isEmpty() ? new String[0] : plain.split(" ");
     }

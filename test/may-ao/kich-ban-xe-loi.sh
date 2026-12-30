@@ -10,14 +10,15 @@ $ADB shell "chown -R system:system $NHA/giong-noi $NHA/tieng; restorecon -R $NHA
 
 # "logcat -c" có khi xóa không hết (máy bận, có người đang đọc), nên mỗi bài ghi một mốc rồi chỉ xét từ mốc đó.
 MOI="logcat -c; log -t AutoKeyThu ==moi=="
+SAP="Process: com.flyme.auto.keyserver|Fatal signal.*(keyserver|autokey)|ANR in com.flyme" # chỉ tính AutoKey: trên máy ảo mấy phần khác của Android lâu lâu cũng sập
 nk() { $ADB logcat -d -v ${1:-raw} | awk '/==moi==/{s="";next}{s=s $0 "\n"}END{printf "%s", s}'; }
 cho() { $ADB shell "for i in \$(seq 1 ${2:-900}); do logcat -d -v raw | tac | sed '/==moi==/q' | grep -qE '$1' && break; sleep 0.5; done"; } # chờ dòng nhật ký
 noi() { $ADB shell "settings put global test_tieng $NHA/tieng/$1.wav; $K >/dev/null"; }
 xet() { # tên, phải có (nhiều cái cách nhau bằng @, đúng thứ tự), không được có, app đang hiện
-  local log=$(nk | grep -vE "Fatal signal.*\(cmd\)") loi="" cu=0 n; IFS=@ read -ra can <<<"$2"
+  local log=$(nk) loi="" cu=0 n; IFS=@ read -ra can <<<"$2"
   for c in "${can[@]}"; do n=$(grep -nE "$c" <<<"$log" | cut -d: -f1 | awk -v c=$cu '$1>c{print;exit}'); if [ -z "$n" ]; then loi+=" thiếu: $c"; else cu=$n; fi; done
   [ -n "$3" ] && grep -qE "$3" <<<"$log" && loi+=" không được có: $(grep -m1 -E "$3" <<<"$log")"
-  grep -qE "FATAL EXCEPTION|Fatal signal|ANR in com.flyme" <<<"$log" && loi+=" sập: $(grep -m1 -A2 -E "FATAL EXCEPTION|Fatal signal|ANR in" <<<"$log" | tr '\n' ' ')"
+  grep -qE "$SAP" <<<"$log" && loi+=" sập: $(grep -m1 -A2 -E "$SAP" <<<"$log" | tr '\n' ' ')"
   [ -n "$4" ] && { local o=$($ADB shell "dumpsys activity activities | grep mResumedActivity" 2>/dev/null | head -1); [[ $o == *"$4"* ]] || loi+=" đang ở: ${o##*u0 }"; }
   dat "$1" "$loi"; [ -z "$loi" ] || grep -E "^(nghe:|thẻ giọng|hỏi lại|Xe:|báo:|không |Nút|gửi xe|đường nối)" <<<"$log" | tail -12 | sed 's/^/        /'
 }

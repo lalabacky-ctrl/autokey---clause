@@ -10,6 +10,7 @@ NOI=1090651392
 hong=0
 # "logcat -c" có khi xóa không hết (máy bận, có người đang đọc), nên mỗi bài ghi một mốc rồi chỉ xét từ mốc đó.
 MOI="logcat -c; log -t AutoKeyThu ==moi=="
+SAP="Process: com.flyme.auto.keyserver|Fatal signal.*(keyserver|autokey)|ANR in com.flyme" # chỉ tính AutoKey: trên máy ảo mấy phần khác của Android lâu lâu cũng sập
 nk() { $ADB logcat -d -v ${1:-raw} | awk '/==moi==/{s="";next}{s=s $0 "\n"}END{printf "%s", s}'; }
 SAU="tac | sed '/==moi==/q'"
 dat() { if [ -z "$2" ]; then echo "ĐẠT   $1"; else echo "HỎNG  $1 | $2"; hong=$((hong + 1)); fi; }
@@ -27,11 +28,11 @@ noi() { # tên, file tiếng, app phải hiện (rỗng là không xét), chuỗ
     for i in \$(seq 1 20); do logcat -d -v brief | $SAU | grep -qE '$4' && break; sleep 1; done"
   local o log loi=""
   o=$($ADB shell dumpsys activity activities | grep -m1 mResumedActivity)
-  log=$(nk brief | grep -vE "Fatal signal.*\(cmd\)") # cmd là công cụ giả bấm nút, Android 9 đôi khi sập lúc nó thoát
+  log=$(nk brief)
   [[ $o == *"$3"* ]] || loi+=" đang ở: ${o##*u0 }"
   grep -qE "$4" <<<"$log" || loi+=" thiếu: $4, nghe: $(grep -m1 -oE 'nghe: .*' <<<"$log")"
   [ -n "$5" ] && grep -qE "$5" <<<"$log" && loi+=" không được có: $5"
-  grep -qE "FATAL EXCEPTION|Fatal signal|ANR in com.flyme" <<<"$log" && loi+=" sập: $(grep -m1 -E "FATAL EXCEPTION|Fatal signal|ANR in com.flyme" <<<"$log")"
+  grep -qE "$SAP" <<<"$log" && loi+=" sập: $(grep -m1 -E "$SAP" <<<"$log")"
   dat "$1" "$loi"
 }
 CAI="cmd activity start-activity -W -a android.settings.SETTINGS >/dev/null 2>&1; sleep 1"

@@ -20,6 +20,7 @@ hoi() { local dong=; echo "$1|$2|$3" >&"${TAY[1]}"; read -r -t 60 dong <&"${TAY[
 thay() { hoi thay 1 "$1"; }        # chữ (mẫu) phải hiện trên màn hình
 an() { hoi cham "${2:-1}" "$1"; }  # chạm vào chữ này, cái thứ mấy
 an_lai() { hoi lai; }              # chạm lại chỗ vừa rồi
+go() { hoi go "" "$1"; }           # thay hết chữ trong ô đang gõ
 gia_tri() { $ADB shell settings get global "autokey_$1"; }
 dang_o() { $ADB shell dumpsys activity activities | grep -m1 mResumedActivity; }
 bam() { # nút, số lần, giữ (ms)
@@ -33,6 +34,7 @@ chon() { # tên ô, cột (1 GELLY, 2 MODE), tựa hộp, chữ để chạm tro
 
 $ADB shell "for k in mode home voice; do for n in 1 2 3 giu; do settings delete global autokey_\${k}_\$n; done; done >/dev/null
   settings delete global autokey_khoi_dong >/dev/null; settings delete global autokey_thoi_gian_cho >/dev/null; settings delete global autokey_nhat_ky >/dev/null
+  for k in ten vai giong; do settings delete global autokey_gemini_\$k >/dev/null; done
   input keyevent HOME; sleep 1; kill -9 \$(pidof $APP:autokey) 2>/dev/null; sleep 1; am start -W -n $MAN_HINH >/dev/null; logcat -c"
 thay "●  Đang chạy từ [0-9:]+"; cham "Mở AutoKey: báo phần phím đang chạy" $?
 thay "Bấm thử nút trên vô lăng để kiểm tra"; cham "Chưa bấm gì: nhắc bấm thử" $?
@@ -99,6 +101,21 @@ cham "Mở Thông tin: có tên chủ sở hữu và nhóm Zalo" $?
 an "Đóng" && an "Cài đặt" && an "Cập nhật" && thay "Đang chạy bản [0-9]+.*|Có bản mới [0-9]+|Không hỏi được GitHub.*"
 cham "Mở Cập nhật: có bản đang chạy, bản mới hoặc lý do chưa hỏi được" $?
 an "Đóng" && thay "Nút GELLY"; cham "Đóng hộp Cập nhật" $?
+
+DAN="Bạn thân lâu năm, xưng tao gọi mày, nói thẳng, hay chọc ghẹo."; toi_vai() { an "Đóng"; an "Cài đặt" && an "Ra lệnh giọng nói" && an "Gemini: hiểu câu lạ, trò chuyện"; }
+an "Cài đặt" && an "Ra lệnh giọng nói" && an "Gemini: hiểu câu lạ, trò chuyện" && thay "Chưa đặt  ›" && an "Tên, vai, văn phong" && thay "Vai có sẵn, chạm để dùng"
+cham "Mở Gemini, Tên, vai, văn phong: chưa đặt gì" $?
+an "Tên, ví dụ: Bống" && go "  Bống \"ơi\" " && an "Bạn thân" && thay "$DAN"; cham "Gõ tên, chạm vai có sẵn: vai điền vào ô" $?
+an "Lưu" && thay "Bống ơi  ›" && [ "$(gia_tri gemini_ten)" = "Bống ơi" ] && [ "$(gia_tri gemini_vai)" = "$DAN" ]
+cham "Bấm Lưu: nhớ tên và vai, bỏ dấu ngoặc" $? "$(gia_tri gemini_ten) | $(gia_tri gemini_vai)"
+toi_vai && an "Tên, vai, văn phong" && thay "Bống ơi" && an "$DAN" && go "Em gái miền Tây, xưng em gọi anh Hai" && an "Đóng" && [ "$(gia_tri gemini_vai)" = "$DAN" ]
+cham "Mở lại: còn nguyên. Sửa vai rồi bấm Đóng: không đổi gì" $? "$(gia_tri gemini_vai)"
+an "Cài đặt" && an "Ra lệnh giọng nói" && an "Gemini: hiểu câu lạ, trò chuyện" && an "Tên, vai, văn phong" && an "Bống ơi" && go "" && an "Lưu" && thay "Đã đặt  ›" && [ -z "$(gia_tri gemini_ten)" ]
+cham "Xóa tên, còn vai: báo đã đặt" $? "$(gia_tri gemini_ten)"
+an "Tên, vai, văn phong" && an "$DAN" && go "" && an "Lưu" && thay "Chưa đặt  ›" && [ -z "$(gia_tri gemini_vai)" ]; cham "Xóa hết: về như chưa đặt" $? "$(gia_tri gemini_vai)"
+an "Tên, vai, văn phong" && an "Lịch sự" && an "Xéo xắt" && an "Lưu" && thay "Đã đặt  ›" && [ "$(gia_tri gemini_giong)" = "Xéo xắt" ]; cham "Chọn văn phong: chạm cái sau thì bỏ cái trước, Lưu là nhớ" $? "$(gia_tri gemini_giong)"
+an "Tên, vai, văn phong" && an "Xéo xắt" && an "Lưu" && thay "Chưa đặt  ›" && [ -z "$(gia_tri gemini_giong)" ]; cham "Chạm lại văn phong đang chọn: thôi chọn" $? "$(gia_tri gemini_giong)"
+an "Đóng" && thay "Nút GELLY"; cham "Đóng hộp Gemini" $?
 ! sap; cham "Hết bài vẫn không sập, không treo" $?
 
 $ADB shell "for k in mode home voice; do for n in 1 2 3 giu; do settings delete global autokey_\${k}_\$n; done; done >/dev/null"

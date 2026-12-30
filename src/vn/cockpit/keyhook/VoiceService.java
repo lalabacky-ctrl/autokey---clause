@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -80,6 +81,8 @@ public class VoiceService extends Service {
     private volatile boolean chatting;
     /** Mấy câu gần nhất, để Gemini biết đang nói tới đâu. Mất khi phần này tự tắt. */
     private final List<Gemini.Turn> turns = new CopyOnWriteArrayList<>();
+    /** Mấy câu đó nói lúc nó mang tên gì, vai gì, văn phong nào. */
+    private String turnsRole = "";
     private AudioFocusRequest held;
     private final Runnable more = new Runnable() {
         @Override public void run() {
@@ -284,8 +287,8 @@ public class VoiceService extends Service {
         return at != 0 && SystemClock.elapsedRealtime() - at < CUT_IN_MS;
     }
 
-    private void remember(String heard, String wish, List<String> titles, String words) {
-        turns.add(new Gemini.Turn(heard, new Gemini.Answer(wish, titles, words)));
+    private void remember(String heard, Gemini.Answer answer) {
+        turns.add(new Gemini.Turn(heard, answer));
         while (turns.size() > Gemini.MOST_TURNS) turns.remove(0);
     }
 
@@ -484,11 +487,13 @@ public class VoiceService extends Service {
     private void understand(Sound from, String heard) throws ReflectiveOperationException, IOException, InterruptedException {
         List<Phrases.Command> commands = commands();
         boolean talks = Voice.talks(this), wordy = chatting && talks && heard.split(" ").length > WORDY;
-        Phrases.Command command = wordy ? null : Phrases.match(heard, commands);
+        Phrases.Command command = wordy ? null : match(heard, commands);
         List<String> reply = Collections.emptyList();
         String unsure = "Nghe được: “" + heard + "”", wish = "ra lệnh cho xe";
         if (command == null && Gemini.ready(this)) {
             waiting(from, "“" + heard + "”");
+            if (!role().equals(turnsRole)) turns.clear(); // vai mới mà còn mấy câu theo vai cũ thì nó nói theo kiểu cũ
+            turnsRole = role();
             try {
                 Gemini.Answer answer = Gemini.ask(this, heard, talks ? new ArrayList<>(turns) : null);
                 wish = answer.wish;
@@ -496,9 +501,11 @@ public class VoiceService extends Service {
                 command = Phrases.chosen(heard, answer.titles, commands);
                 wordy = false;
                 if (command == null && talks) {
+                    boolean told = keep(heard, answer);
                     reply = Speaker.sentences(answer.words);
+                    if (reply.isEmpty() && told) reply = Collections.singletonList("Nhớ rồi nha.");
                     if (reply.isEmpty() && chatting) reply = Collections.singletonList(answer.titles.isEmpty() ? "Câu này chưa nghe rõ, nói lại giúp nhé." : "Cái đó chưa làm được.");
-                    else if (!reply.isEmpty()) remember(heard, answer.wish, Collections.<String>emptyList(), String.join(" ", reply));
+                    else if (!reply.isEmpty()) remember(heard, new Gemini.Answer(answer.wish, Collections.<String>emptyList(), String.join(" ", reply), answer.name, answer.role, answer.style));
                 }
             } catch (Gemini.Refused e) {
                 unsure = e.getMessage();
@@ -512,8 +519,8 @@ public class VoiceService extends Service {
                 return;
             }
         }
-        if (wordy) command = Phrases.match(heard, commands); // không hỏi được Gemini thì tự hiểu lấy
-        if (command != null && talks) remember(heard, wish, Arrays.asList(command.title.split(", ")), "");
+        if (wordy) command = match(heard, commands); // không hỏi được Gemini thì tự hiểu lấy
+        if (command != null && talks) remember(heard, new Gemini.Answer(wish, Arrays.asList(command.title.split(", ")), ""));
         if (command == null && !reply.isEmpty()) speak(from, reply);
         else if (command == null) result(null, "Không rõ lệnh", unsure);
         else if (Config.NONE.equals(command.action)) result(null, "Đã thôi", "");
@@ -521,9 +528,44 @@ public class VoiceService extends Service {
         else result(command, command.title, "“" + heard + "”");
     }
 
-    private void waiting(final Sound from, final String heard) {
+    /** "Từ giờ em tên là Bống nha": nhớ luôn cho những lần sau. */
+    private boolean keep(String heard, Gemini.Answer answer) {
+        String name = changed(Gemini.told(heard, answer.name), Config.geminiName(this)), role = changed(Gemini.told(heard, answer.role), Config.geminiRole(this)),
+                style = changed(Gemini.told(heard, answer.style), Config.geminiStyle(this));
+        if (style != null && !style.isEmpty() && (style = Gemini.style(style)).isEmpty()) style = null; // không phải một trong bốn văn phong
+        if (name == null && role == null && style == null) return false;
+        Config.setGeminiRole(this, name == null ? Config.geminiName(this) : name, role == null ? Config.geminiRole(this) : role, style == null ? Config.geminiStyle(this) : style);
+        turnsRole = role(); // vẫn là cuộc trò chuyện này, đừng quên mấy câu vừa nói
+        List<String> kept = new ArrayList<>();
+        if (name != null) kept.add(name.isEmpty() ? "bỏ tên" : "nhớ tên " + Config.geminiName(this));
+        if (role != null) kept.add(role.isEmpty() ? "bỏ vai" : "nhớ vai mới");
+        if (style != null) kept.add(style.isEmpty() ? "bỏ văn phong" : "đổi văn phong " + style.toLowerCase(Locale.ROOT));
+        final String done = "Đã " + String.join(", ", kept);
         main.post(new Runnable() {
-            @Override public void run() { if (sound == from && !from.stopped) show(VoiceCard.BUSY, "Đang hỏi Gemini", heard); }
+            @Override public void run() { KeyHook.say(getApplicationContext(), done); }
+        });
+        return true;
+    }
+
+    /** Có khi nó chép lại y cái đang dùng: vậy là không đổi gì. */
+    private static String changed(String said, String now) {
+        return said == null || Phrases.bare(said).equals(Phrases.bare(now)) ? null : said;
+    }
+
+    private String role() {
+        return Config.geminiName(this) + "\n" + Config.geminiRole(this) + "\n" + Config.geminiStyle(this);
+    }
+
+    /** Gọi tên trước rồi mới ra lệnh thì bỏ cái tên ra mà dò. */
+    private Phrases.Command match(String heard, List<Phrases.Command> commands) {
+        Phrases.Command command = Phrases.match(heard, commands);
+        return command != null ? command : Phrases.match(Phrases.uncalled(heard, Config.geminiName(this)), commands);
+    }
+
+    private void waiting(final Sound from, final String heard) {
+        final String name = Config.geminiName(this);
+        main.post(new Runnable() {
+            @Override public void run() { if (sound == from && !from.stopped) show(VoiceCard.BUSY, name.isEmpty() ? "Đang hỏi Gemini" : name + " đang nghĩ", heard); }
         });
     }
 

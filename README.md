@@ -85,14 +85,21 @@ mới hỏi Gemini, cần có mạng. Là lệnh thì xe làm. Là chuyện phi�
 
 - Muốn nó trả lời thành tiếng thì tải thêm giọng đọc ở cùng chỗ đó (64 MB, một lần). Không tải thì Gemini chỉ giúp hiểu lệnh.
 - Trả lời xong nó tự nghe tiếp, khỏi bấm nút. Im chừng 7 giây, nói "thôi", hoặc bấm nút là xong. Nhạc ngưng trong lúc trò chuyện.
+- **Tên và vai**: đặt cho nó một cái tên, giao một vai, ví dụ "em gái miền Tây, xưng em gọi anh Hai, hay chọc cười". Có sẵn vài vai để chạm.
+  Đặt trong mục **Tên, vai, văn phong**, hoặc nói miệng lúc đang trò chuyện: "từ giờ em tên là Bống nha", "từ giờ xưng em gọi anh nha".
+  Đặt một lần là nó nhớ, giữ đúng vai và cách xưng hô. Dặn được cả lệnh: "khi tôi nói đi ngủ thì lấy gió trong, để 26 độ và giảm gió".
+  Gọi tên lúc ra lệnh cũng được: "Bống ơi, bật điều hòa". Vẫn phải bấm nút trước, gọi tên không thì nó không nghe.
+- **Văn phong**: chạm chọn Lịch sự, Xéo xắt, Chuyên nghiệp hay Nhỏ nhẹ, đi chung với tên và vai. Nói miệng cũng được: "từ giờ nói xéo xắt nha",
+  "nói bình thường lại đi".
 - Đang trò chuyện vẫn ra lệnh cho xe được. Mở app, bật nhạc, có điện thoại, hay đang lùi xem camera thì thôi trò chuyện.
 - Gemini không lên mạng tra cứu, không biết xe đang ở đâu: hỏi thời tiết, giá xăng, kẹt xe thì nó nói không biết. Chuyện nó kể có thể sai.
 - Mỗi người tự lấy mã khóa của mình ở [aistudio.google.com/apikey](https://aistudio.google.com/apikey) rồi dán vào. Google yêu cầu từ 18 tuổi,
-  và điều khoản của họ ghi API này cho người làm phần mềm, không phải cho người tiêu dùng.
-- Chỉ gửi **chữ** của câu đó, giờ hiện tại và mấy câu ngay trước (tối đa 10 lượt, rảnh 5 phút là quên), không gửi tiếng nói, không gửi gì về xe.
+  và điều khoản của họ ghi API này cho người làm phần mềm, không phải cho người tiêu dùng. Gói miễn phí hiện cho 500 câu một ngày, 15 câu một phút;
+  hết thì câu quen vẫn chạy trên máy, tới chừng 3 giờ chiều là có lại.
+- Chỉ gửi **chữ** của câu đó, giờ hiện tại, tên, vai và văn phong bạn đặt, mấy câu ngay trước (tối đa 10 lượt, rảnh 5 phút là quên), không gửi tiếng nói, không gửi gì về xe.
   Dùng gói miễn phí thì người của Google có thể đọc câu đã gửi.
 - Gemini chỉ được chọn trong danh sách lệnh có sẵn, AutoKey soát lại, lạ là bỏ. Kính và cửa sổ trời vẫn phải bấm nút đồng ý.
-- Mã khóa nằm trong thư mục riêng của AutoKey, app khác không đọc được. **Tắt** là xóa luôn.
+- Mã khóa nằm trong thư mục riêng của AutoKey, app khác không đọc được. **Tắt** là xóa luôn. Tên, vai và văn phong thì app khác trên xe đọc được, đừng ghi chuyện riêng tư.
 
 ### Nên biết
 
@@ -246,40 +253,28 @@ Giả lập phải dùng khóa platform của AOSP thì mới cài được. M�
 `mvn -f test/don-vi test` thử từng phần của mã trên máy tính, không cần máy ảo, chừng nửa phút. GitHub cũng chạy nó mỗi lần
 đẩy mã lên.
 
-Chấm tự động trên máy ảo: cài thêm hai app nhạc giả, một cái đóng vai YouTube (có hai icon để thử đổi icon), một cái đóng vai
-app theo xe, rồi chạy kịch bản. `kich-ban.sh` thử MODE / GELLY / trò chuyện, cả lúc đang lùi xe. `kich-ban-nhac.sh` thử nút nhạc.
-`kich-ban-man-hinh.sh` chạm từng ô, từng mục trên màn hình AutoKey như người dùng. `kich-ban-may-len.sh` khởi động lại máy ảo
-để thử ô "Lúc máy lên":
+### Chấm tự động
 
-```
-adb root
-adb shell am startservice -n com.flyme.auto.keyserver/.service.AutoKeyService
-bash test/may-ao/app-nhac/build.sh app-nhac-gia keys/platform.p12
-adb install -r app-nhac-gia/test.youtube.apk
-adb install -r app-nhac-gia/com.flyme.auto.testmusic.apk
-bash test/may-ao/kich-ban.sh
-bash test/may-ao/kich-ban-nhac.sh
-bash test/may-ao/kich-ban-man-hinh.sh
-bash test/may-ao/kich-ban-may-len.sh
-```
+Trên GitHub: tab **Actions** → **Build APK** → **Run workflow**, hoặc ghi `[thử máy ảo]` trong lời nhắn commit. GitHub dựng APK rồi thử
+chính file đó trên chừng một tá máy ảo cùng lúc, mỗi máy một nhóm bài. Trang của lần chạy hiện từng máy tới đâu, bài nào hỏng.
 
-`kich-ban-giong-noi.sh` thử ra lệnh giọng nói: phát file tiếng vào micro giả. Bản giả lập phải dựng kèm
-`VOICE_LIBS=<gói thư viện>`, là file ở `VOICE_URL` trong `patch.py`. Cách chuẩn bị mô hình và file tiếng ghi ở đầu kịch bản.
+Trên máy tính có KVM thì cũng chạy y vậy (cần Android SDK, Java 17, Python 3):
 
 ```bash
-bash test/may-ao/kich-ban-giong-noi.sh mo-hinh tieng-noi
-bash test/may-ao/kich-ban-xe-loi.sh mo-hinh tieng-noi
-bash test/may-ao/kich-ban-gemini.sh mo-hinh tieng-noi
-bash test/may-ao/kich-ban-tro-chuyen.sh mo-hinh tieng-noi giong-doc
+bash test/may-ao/chay.sh chuan-bi AutoKey.apk
 ```
 
-`kich-ban-cap-nhat.sh` thử tự cập nhật, với hai bản cũ / mới và một GitHub giả chạy trên máy tính: lúc suôn sẻ, và lúc mất mạng,
-đứt giữa chừng, máy hết chỗ, giờ sai, file ký lạ. Máy ảo phải mở với `-writable-system`:
+```bash
+bash test/may-ao/chay.sh nut nhac man-hinh noi
+```
 
-```
-bash test/may-ao/cap-nhat/build.sh cap-nhat-gia keys/platform.p12
-bash test/may-ao/kich-ban-cap-nhat.sh cap-nhat-gia
-```
+| Nhóm | Thử gì |
+|---|---|
+| `nut`, `nhac` | MODE / GELLY / trò chuyện, cả lúc đang lùi xe; nút nhạc với hai app nhạc giả, một cái đóng vai YouTube, một cái đóng vai app theo xe |
+| `man-hinh`, `may-len` | Chạm từng ô, từng mục như người dùng; khởi động lại máy để thử ô "Lúc máy lên" |
+| `noi`, `xe-loi`, `gemini`, `tro-chuyen` | Phát câu nói thử vào micro giả: ra lệnh, xe trở chứng, câu lạ nhờ Gemini, trò chuyện. Gemini ở đây là giả, không cần mã khóa |
+| `cap-nhat` | Tự cập nhật với hai bản cũ / mới và một GitHub giả: lúc suôn sẻ, và lúc mất mạng, đứt giữa chừng, máy hết chỗ, giờ sai, file ký lạ |
+| `ben` | Bấm loạn xạ và ra lệnh liên tục, coi có sập, treo, phình bộ nhớ không |
 
 Máy không có KVM vẫn chạy được (chậm):
 `ANDROID_I_WANT_MY_TCG=yes emulator -avd hu9 -accel off -no-window`.

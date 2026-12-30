@@ -179,6 +179,35 @@ final class Config {
         return Settings.Global.getUriFor(GEMINI);
     }
 
+    /** Tên, vai, văn phong chủ xe đặt cho Gemini, rỗng là chưa đặt. App khác đọc được như mọi cài đặt ở đây, hộp đặt tên có dặn đừng ghi chuyện riêng tư. */
+    private static final String GEMINI_NAME = "autokey_gemini_ten", GEMINI_ROLE = "autokey_gemini_vai", GEMINI_STYLE = "autokey_gemini_giong";
+    static final int MOST_NAME = 24, MOST_ROLE = 400;
+
+    static String geminiName(Context c) {
+        return tidy(Settings.Global.getString(c.getContentResolver(), GEMINI_NAME), MOST_NAME);
+    }
+
+    static String geminiRole(Context c) {
+        return tidy(Settings.Global.getString(c.getContentResolver(), GEMINI_ROLE), MOST_ROLE);
+    }
+
+    /** Một trong các tên ở Gemini.STYLES. */
+    static String geminiStyle(Context c) {
+        return Gemini.style(tidy(Settings.Global.getString(c.getContentResolver(), GEMINI_STYLE), MOST_NAME));
+    }
+
+    static void setGeminiRole(Context c, String name, String role, String style) {
+        Settings.Global.putString(c.getContentResolver(), GEMINI_NAME, tidy(name, MOST_NAME));
+        Settings.Global.putString(c.getContentResolver(), GEMINI_ROLE, tidy(role, MOST_ROLE));
+        Settings.Global.putString(c.getContentResolver(), GEMINI_STYLE, style);
+    }
+
+    /** Gọn trong một dòng, không có dấu ngoặc kép: chữ này nằm giữa hai dấu ngoặc trong lời dặn Gemini. */
+    static String tidy(String s, int most) {
+        String one = s == null ? "" : s.replaceAll("[\\s\"“”]+", " ").trim();
+        return one.length() <= most ? one : one.substring(0, most).trim();
+    }
+
     /** Mô hình giọng nói: rỗng là chưa tải, còn lại là một trong ba trạng thái dưới. */
     static final String VOICE_READY = "xong", VOICE_LOADING = "tai:", VOICE_FAILED = "loi:";
 

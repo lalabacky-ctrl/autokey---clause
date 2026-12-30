@@ -33,10 +33,11 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
 import android.os.SystemClock;
+import android.text.InputFilter;
+import android.text.InputType;
 import android.text.SpannableStringBuilder;
 import android.text.TextUtils;
 import android.text.style.ForegroundColorSpan;
-import android.text.InputType;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -652,13 +653,7 @@ public class SettingsActivity extends Activity {
                 false, Config.geminiOn(this) ? OK : gemini.startsWith(Config.GEMINI_FAILED) ? BAD : GHOST, new View.OnClickListener() {
             @Override public void onClick(View v) { showGemini(dialog); }
         });
-        LinearLayout halves = new LinearLayout(this), left = column(), right = column();
-        halves.setPadding(px(18), px(10), px(18), px(6));
-        halves.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        LinearLayout.LayoutParams beside = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-        beside.leftMargin = px(28);
-        halves.addView(right, beside);
-        box.addView(halves);
+        LinearLayout left = column(), right = (LinearLayout) halves(box, left).getChildAt(1);
         sayings(left, "Điều hòa, ghế, rèm", WheelView.MODE_COLOR, "bật điều hòa", "hai mươi bốn độ", "nóng quá", "tăng gió", "lấy gió trong", "bật ghế mát", "mở rèm");
         sayings(left, "Nhạc", START_COLOR, "bài kế", "bài trước", "dừng nhạc", "phát nhạc", "tăng âm lượng");
         sayings(right, "Kính, cửa sổ trời  ·  hỏi lại rồi mới làm", BAD, "mở cửa sổ trời", "hạ kính một nửa", "đóng hết kính rồi bật điều hòa");
@@ -696,22 +691,10 @@ public class SettingsActivity extends Activity {
         about.setLineSpacing(px(4), 1);
         about.setPadding(px(18), 0, px(18), px(16));
         about.setText("Câu quen vẫn làm ngay trên máy. Câu nào máy không hiểu mới hỏi Gemini, cần có mạng. Kính và cửa sổ trời vẫn phải bấm nút đồng ý.\n"
-                + "Chỉ gửi chữ của câu đó và mấy câu ngay trước cho Google, không gửi tiếng nói. Dùng gói miễn phí thì người của Google có thể đọc, đừng nói chuyện riêng tư.\n"
+                + "Chỉ gửi cho Google chữ của câu đó, mấy câu ngay trước, giờ hiện tại, tên, vai, văn phong bạn đặt. Không gửi tiếng nói. Dùng gói miễn phí thì người của Google có thể đọc, đừng nói chuyện riêng tư.\n"
                 + "Lấy mã khóa của riêng bạn ở aistudio.google.com/apikey. Google yêu cầu từ 18 tuổi, và ghi API này cho người làm phần mềm, không phải cho người tiêu dùng.");
-        final EditText typed = new EditText(this);
-        typed.setTextSize(TypedValue.COMPLEX_UNIT_PX, 19 * unit);
-        typed.setTextColor(TEXT);
-        typed.setHintTextColor(FAINT);
-        typed.setHint(Config.geminiState(this).isEmpty() ? "Dán hoặc gõ mã khóa vào đây" : "Dán mã khóa khác nếu muốn đổi");
-        typed.setSingleLine(true);
-        typed.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        typed.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
-        typed.setPadding(px(18), px(13), px(18), px(13));
-        typed.setBackground(rounded(0x14FFFFFF, 14, 0x2EFFFFFF));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.leftMargin = lp.rightMargin = px(18);
-        lp.bottomMargin = px(8);
-        box.addView(typed, lp);
+        final EditText typed = field(box, Config.geminiState(this).isEmpty() ? "Dán hoặc gõ mã khóa vào đây" : "Dán mã khóa khác nếu muốn đổi",
+                InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         talkMark = choice(box, "Trò chuyện, trả lời thành tiếng", "", false, OK, new View.OnClickListener() {
             @Override public void onClick(View v) { talkTapped(); }
         });
@@ -719,6 +702,10 @@ public class SettingsActivity extends Activity {
         talkHint.setPadding(px(18), 0, px(18), px(10));
         talkHint.setLineSpacing(px(3), 1);
         showTalkState();
+        String name = Config.geminiName(this);
+        choice(box, "Tên, vai, văn phong", (!name.isEmpty() ? name : (Config.geminiRole(this) + Config.geminiStyle(this)).isEmpty() ? "Chưa đặt" : "Đã đặt") + "  ›", false, GHOST, new View.OnClickListener() {
+            @Override public void onClick(View v) { showRole(dialog); }
+        });
         LinearLayout actions = hint("Tắt là xóa luôn mã khóa khỏi máy.");
         geminiOff = ghost(actions, "Tắt", new View.OnClickListener() {
             @Override public void onClick(View v) { gemini(null); }
@@ -737,6 +724,96 @@ public class SettingsActivity extends Activity {
         }).setTextColor(OK);
         showGeminiState();
         show(dialog, "Gemini", scrolling(box), 760, actions);
+    }
+
+    /** Vai có sẵn: tên hiện trên viên, và lời dặn. Chạm là điền vào ô, muốn sửa thì sửa. */
+    private static final String[][] ROLES = {
+            {"Bạn thân", "Bạn thân lâu năm, xưng tao gọi mày, nói thẳng, hay chọc ghẹo."},
+            {"Trợ lý riêng", "Trợ lý riêng, xưng em gọi anh chị, lễ phép, nói gọn."},
+            {"Bạn đường", "Bạn đường vui tính, rành món ngon và chuyện xưa các vùng miền, hay đố vui cho tỉnh ngủ."},
+            {"Kể chuyện cho bé", "Người kể chuyện cho trẻ nhỏ, xưng cô gọi con, dịu dàng, lời dễ hiểu, hay đố vui."}};
+
+    /** Đặt tên, giao vai, chọn văn phong cho Gemini. */
+    private void showRole(final Dialog dialog) {
+        LinearLayout box = column();
+        final EditText name = field(box, "Tên, ví dụ: Bống", InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        name.setFilters(new InputFilter[]{new InputFilter.LengthFilter(Config.MOST_NAME)});
+        name.setText(Config.geminiName(this));
+        final EditText role = field(box, "Vai, ví dụ: em gái miền Tây, xưng em gọi anh Hai, hay chọc cười", InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        role.setSingleLine(false);
+        role.setMinLines(3);
+        role.setGravity(Gravity.TOP);
+        role.setFilters(new InputFilter[]{new InputFilter.LengthFilter(Config.MOST_ROLE)});
+        role.setText(Config.geminiRole(this));
+        LinearLayout left = column(), halves = halves(box, left);
+        Wrap roles = chips(left, "Vai có sẵn, chạm để dùng", WheelView.VOICE_COLOR);
+        for (final String[] one : ROLES) {
+            TextView chip = chip(roles, one[0], WheelView.VOICE_COLOR);
+            chip.setBackground(ripple(chip.getBackground(), 19));
+            chip.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { role.setText(one[1]); }
+            });
+        }
+        final String[] style = {Config.geminiStyle(this)};
+        final Wrap styles = chips((LinearLayout) halves.getChildAt(1), "Văn phong", WheelView.MODE_COLOR);
+        for (final String[] one : Gemini.STYLES) {
+            chip(styles, one[0], WheelView.MODE_COLOR).setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    style[0] = one[0].equals(style[0]) ? "" : one[0]; // chạm lần nữa là bỏ chọn
+                    showStyle(styles, style[0]);
+                }
+            });
+        }
+        showStyle(styles, style[0]);
+        LinearLayout actions = hint("Nói miệng cũng được: “từ giờ em tên là Bống”, “từ giờ nói xéo xắt nha”. Đừng ghi chuyện riêng tư.");
+        ghost(actions, "Lưu", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                Config.setGeminiRole(SettingsActivity.this, name.getText().toString(), role.getText().toString(), style[0]);
+                showGemini(dialog);
+            }
+        }).setTextColor(OK);
+        show(dialog, "Tên, vai, văn phong", scrolling(box), 760, actions);
+    }
+
+    /** Viên đang chọn thì sáng lên. */
+    private void showStyle(Wrap styles, String chosen) {
+        for (int i = 0; i < styles.getChildCount(); i++) {
+            TextView chip = (TextView) styles.getChildAt(i);
+            boolean on = chosen.contentEquals(chip.getText());
+            chip.setSelected(on);
+            chip.setBackground(ripple(on ? rounded(WheelView.MODE_COLOR & 0x00FFFFFF | 0x5C000000, 19, WheelView.MODE_COLOR) : chipShape(WheelView.MODE_COLOR), 19));
+        }
+    }
+
+    /** Hai cột cạnh nhau, cột phải là con thứ hai. */
+    private LinearLayout halves(LinearLayout box, LinearLayout left) {
+        LinearLayout halves = new LinearLayout(this);
+        halves.setPadding(px(18), px(10), px(18), px(6));
+        halves.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        LinearLayout.LayoutParams beside = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        beside.leftMargin = px(28);
+        halves.addView(column(), beside);
+        box.addView(halves);
+        return halves;
+    }
+
+    /** Ô để gõ chữ. */
+    private EditText field(LinearLayout box, String hint, int kind) {
+        EditText typed = new EditText(this);
+        typed.setTextSize(TypedValue.COMPLEX_UNIT_PX, 19 * unit);
+        typed.setTextColor(TEXT);
+        typed.setHintTextColor(FAINT);
+        typed.setHint(hint);
+        typed.setSingleLine(true);
+        typed.setInputType(InputType.TYPE_CLASS_TEXT | kind);
+        typed.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        typed.setPadding(px(18), px(13), px(18), px(13));
+        typed.setBackground(rounded(0x14FFFFFF, 14, 0x2EFFFFFF));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.leftMargin = lp.rightMargin = px(18);
+        lp.bottomMargin = px(8);
+        box.addView(typed, lp);
+        return typed;
     }
 
     private void gemini(String key) {
@@ -791,23 +868,35 @@ public class SettingsActivity extends Activity {
 
     /** Một nhóm câu mẫu, mỗi câu một viên. */
     private void sayings(LinearLayout box, String name, int color, String... sayings) {
+        Wrap chips = chips(box, name, color);
+        for (String one : sayings) chip(chips, one, color);
+    }
+
+    private Wrap chips(LinearLayout box, String name, int color) {
         TextView above = text(box, 15, color);
         above.setText(name);
         above.setTypeface(medium());
         above.setPadding(0, px(4), 0, px(9));
         Wrap chips = new Wrap(this, px(8));
-        for (String one : sayings) {
-            TextView chip = new TextView(this);
-            chip.setText(one);
-            chip.setTextSize(TypedValue.COMPLEX_UNIT_PX, 18 * unit);
-            chip.setTextColor(TEXT);
-            chip.setPadding(px(14), px(7), px(14), px(8));
-            chip.setBackground(rounded(color & 0x00FFFFFF | 0x1C000000, 19, color & 0x00FFFFFF | 0x38000000));
-            chips.addView(chip);
-        }
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.bottomMargin = px(18);
         box.addView(chips, lp);
+        return chips;
+    }
+
+    private TextView chip(Wrap chips, String s, int color) {
+        TextView chip = new TextView(this);
+        chip.setText(s);
+        chip.setTextSize(TypedValue.COMPLEX_UNIT_PX, 18 * unit);
+        chip.setTextColor(TEXT);
+        chip.setPadding(px(14), px(7), px(14), px(8));
+        chip.setBackground(chipShape(color));
+        chips.addView(chip);
+        return chip;
+    }
+
+    private GradientDrawable chipShape(int color) {
+        return rounded(color & 0x00FFFFFF | 0x1C000000, 19, color & 0x00FFFFFF | 0x38000000);
     }
 
     private void showVoiceState() {

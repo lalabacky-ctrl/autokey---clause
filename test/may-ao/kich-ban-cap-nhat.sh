@@ -13,7 +13,7 @@ python3 "$(dirname "$0")/cap-nhat/may-chu.py" "$D" > "$D/may-chu.log" 2>&1 & may
 CA=/system/etc/security/cacerts/$(openssl x509 -subject_hash_old -noout -in "$D/ca/ca.pem").0
 dung_gio() { $ADB shell "date -u $(date -u +%m%d%H%M%Y.%S) >/dev/null; settings put global auto_time 1"; }
 trap 'kill $may_chu; dung_gio; $ADB shell "rm -f $CA /data/local/tmp/cu.apk /data/local/tmp/chiem-cho; setprop pm.dexopt.install speed-profile"' EXIT
-$ADB shell "mount -o rw,remount / 2>/dev/null"; $ADB push -q "$D/ca/ca.pem" "$CA"
+$ADB shell "mount -o rw,remount / 2>/dev/null; rm -f /data/local/tmp/chiem-cho"; $ADB push -q "$D/ca/ca.pem" "$CA" # lần trước bị dừng ngang thì file chiếm chỗ còn nằm lại
 $ADB shell "chmod 644 $CA; setprop pm.dexopt.install extract" # cài nhanh, khỏi biên dịch
 $ADB push -q "$D/cu/AutoKey.apk" /data/local/tmp/cu.apk
 

@@ -1,6 +1,7 @@
 import android.accessibilityservice.AccessibilityServiceInfo;
 import android.app.UiAutomation;
 import android.graphics.Rect;
+import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.InputDevice;
 import android.view.MotionEvent;
@@ -22,6 +23,7 @@ import java.util.regex.Pattern;
  *   thay|1|chữ     chờ tới khi thấy đủ chừng này chỗ có chữ đó
  *   cham|2|chữ     chờ như trên rồi chạm vào chỗ thứ mấy
  *   lai            chạm lại đúng chỗ vừa rồi, dù đang có gì phủ lên
+ *   go||chữ        thay hết chữ trong ô đang gõ
  */
 public final class Tay {
     private static final long WAIT_MS = 15_000;
@@ -38,7 +40,16 @@ public final class Tay {
         Rect last = null;
         for (String line; (line = in.readLine()) != null; ) {
             String[] part = line.split("\\|", 3);
+            if (part[0].equals("go")) {
+                System.out.println(type(part[2]) ? "co" : "khong");
+                continue;
+            }
             Rect place = part[0].equals("lai") ? last : find(Pattern.compile(part[2], Pattern.DOTALL), Integer.parseInt(part[1]));
+            if (part[0].equals("cham")) for (Rect before = null; place != null && !place.equals(before); ) { // hộp còn đang dời chỗ thì chờ nó đứng yên
+                before = place;
+                SystemClock.sleep(450); // app cố ý bỏ qua cái chạm ngay sau khi vừa mở hay đóng hộp
+                place = find(Pattern.compile(part[2], Pattern.DOTALL), Integer.parseInt(part[1]));
+            }
             if (place != null && !part[0].equals("thay")) tap(last = place);
             System.out.println(place != null ? "co" : "khong");
         }
@@ -86,6 +97,18 @@ public final class Tay {
         return null;
     }
 
+    /** Gõ vào ô đang có con trỏ. "input text" của Android không gõ được chữ có dấu. */
+    private static boolean type(String text) {
+        for (long end = SystemClock.uptimeMillis() + WAIT_MS; SystemClock.uptimeMillis() < end; SystemClock.sleep(150)) {
+            AccessibilityNodeInfo root = root(), field = root == null ? null : root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+            if (field == null || !field.isEditable()) continue;
+            Bundle all = new Bundle();
+            all.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
+            if (field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, all)) return true;
+        }
+        return false;
+    }
+
     private static void collect(AccessibilityNodeInfo node, Pattern words, List<Rect> found) {
         if (node == null || !node.isVisibleToUser()) return;
         if (node.getText() != null && words.matcher(node.getText()).matches()) {
@@ -97,7 +120,6 @@ public final class Tay {
     }
 
     private static void tap(Rect place) {
-        SystemClock.sleep(450); // app cố ý bỏ qua cái chạm ngay sau khi vừa mở hay đóng hộp
         long down = SystemClock.uptimeMillis();
         for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
             MotionEvent e = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, place.centerX(), place.centerY(), 0);

@@ -32,7 +32,7 @@ BASE_VERSION = 2026111301
 NEW_VERSION = 2026122908
 # Bản này có gì mới: hiện trong hộp "Cập nhật" trên xe.
 NEWS = ("Ra lệnh bằng giọng nói tiếng Việt, không cần mạng: gán cho một nút rồi nói “mở YouTube”, “bật điều hòa”, “hạ kính một nửa”... "
-        "Có mã khóa Gemini miễn phí thì nói tự nhiên và trò chuyện thành tiếng được. "
+        "Có mã khóa Gemini miễn phí thì nói tự nhiên, trò chuyện thành tiếng, đặt tên, giao vai, chọn văn phong cho nó được. "
         "Tải bộ nghe trong Cài đặt.")
 PLATFORM_SHA1 = "27196e386b875e76adf700e7ea84e4c6eee33dfa"
 

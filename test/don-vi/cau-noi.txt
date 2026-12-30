@@ -639,3 +639,10 @@ khong|hôm qua ghế lạnh quá
 khong|sao em lạnh lùng quá vậy
 khong|ghế ở rạp phim lạnh lắm
 khong|bàn ghế nhà tao cũ quá
+yt|mở you thuốc
+yt|mở yout
+yt|mở du túc
+yt|mời youtube
+khong|đi mua thuốc
+khong|mở tủ thuốc
+khong|mở thuốc ra

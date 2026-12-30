@@ -1,6 +1,7 @@
 #!/bin/bash
 # Bấm loạn xạ và ra lệnh liên tục, xem có sập, treo, phình bộ nhớ không: chay-ben.sh <số phút> <thư mục mô hình> <thư mục tiếng nói>
 ADB=$ANDROID_HOME/platform-tools/adb; APP=com.flyme.auto.keyserver; NHA=/data/user_de/0/$APP/files
+SAP="Process: com.flyme.auto.keyserver|Fatal signal.*(keyserver|autokey)|ANR in com.flyme" # chỉ tính AutoKey: trên máy ảo mấy phần khác của Android lâu lâu cũng sập
 $ADB shell "setprop ctl.stop goldfish-logcat; mkdir -p $NHA/giong-noi $NHA/tieng"; $ADB push -q "$2/." $NHA/giong-noi/; $ADB push -q "$3/." $NHA/tieng/
 $ADB shell "chown -R system:system $NHA/giong-noi $NHA/tieng; restorecon -R $NHA; settings put global autokey_giong_noi xong; settings put global autokey_voice_1 nghe_lenh
   settings put global autokey_home_2 app:com.android.settings/com.android.settings.Settings; settings put global autokey_mode_3 cam360; logcat -G 16M; logcat -c"
@@ -14,9 +15,9 @@ while [ $SECONDS -lt $het ]; do
   for i in $(seq 1 12); do lenh+="cmd activity broadcast -a test.fakecar.KEY --ei prop ${nut[RANDOM % 6]} --ei clicks $((RANDOM % 3 + 1)) --ei hold $((RANDOM % 5 ? 60 + RANDOM % 120 : 1500)) --ei gap $((60 + RANDOM % 200)) >/dev/null 2>&1; sleep 0.$((RANDOM % 9)); "; done
   $ADB shell "settings put global test_tieng $NHA/tieng/${tieng[RANDOM % ${#tieng[@]}]}; $lenh"; lan=$((lan + 12))
   if [ $((lan % 240)) = 0 ]; then
-    xau=$($ADB logcat -d -v raw | grep -vE "Fatal signal.*\(cmd\)" | grep -E "FATAL EXCEPTION|Fatal signal|ANR in com.flyme|lỗi khi làm lệnh" | sort | uniq -c)
+    xau=$($ADB logcat -d -v raw | grep -E "$SAP|lỗi khi làm lệnh" | sort | uniq -c)
     nay=$($ADB shell pidof $APP); echo "$(date +%T) $lan lượt bấm, tiến trình $nay, $(bo_nho) MB ${xau:+| $xau}"
-    [ -n "$xau" ] && { loi=1; $ADB logcat -d -v time | grep -A25 -E "FATAL EXCEPTION|Fatal signal|ANR in com.flyme|lỗi khi làm lệnh" | grep -v "(cmd)" | head -60; }
+    [ -n "$xau" ] && { loi=1; $ADB logcat -d -v time | grep -A25 -E "$SAP|lỗi khi làm lệnh" | head -60; }
     [ "$nay" = "$dau" ] || { echo "tiến trình phím đã chết và chạy lại"; loi=1; dau=$nay; }
     $ADB logcat -c
   fi

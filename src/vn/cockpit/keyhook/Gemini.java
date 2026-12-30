@@ -24,12 +24,13 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 /**
  * Nhờ Gemini hiểu giùm câu mà máy không hiểu, và trò chuyện nếu câu đó không phải là lệnh. Tùy chọn, mặc định tắt: ai muốn
  * thì tự lấy mã khóa của mình rồi dán vào.
  *
- * Chỉ gửi chữ của câu đó, giờ hiện tại và mấy câu vừa nói trước đó, không gửi tiếng nói, không gửi gì về xe hay người dùng.
+ * Chỉ gửi chữ của câu đó, giờ hiện tại, mấy câu vừa nói trước đó, tên, vai và văn phong chủ xe đặt cho nó. Không gửi tiếng nói, không gửi gì về xe.
  * Muốn làm gì thì Gemini chỉ được chọn trong danh sách tên lệnh có sẵn, rồi Phrases.chosen soát lại: nó trả về gì lạ thì bỏ. Kính và cửa sổ trời vẫn phải bấm nút đồng ý.
  */
 final class Gemini {
@@ -48,11 +49,20 @@ final class Gemini {
         final String wish;
         final List<String> titles;
         final String words;
+        /** Tên, vai, văn phong mới, khi chủ xe vừa dặn bằng lời. Rỗng là không dặn gì, "bỏ" là thôi. */
+        final String name, role, style;
 
         Answer(String wish, List<String> titles, String words) {
+            this(wish, titles, words, "", "", "");
+        }
+
+        Answer(String wish, List<String> titles, String words, String name, String role, String style) {
             this.wish = wish;
             this.titles = titles;
             this.words = words;
+            this.name = name;
+            this.role = role;
+            this.style = style;
         }
     }
 
@@ -153,7 +163,7 @@ final class Gemini {
         if (System.currentTimeMillis() < restUntil) throw new Refused("Gemini đang hết lượt, chờ chút", false);
         String key = key(c);
         if (key == null) throw new Refused("Chưa có mã khóa Gemini", true);
-        byte[] body = question(heard, before, new Date()).getBytes(StandardCharsets.UTF_8);
+        byte[] body = question(heard, before, new Date(), Config.geminiName(c), Config.geminiRole(c), Config.geminiStyle(c)).getBytes(StandardCharsets.UTF_8);
         String fake = fake(heard);
         if (fake != null) return answer(fake);
         HttpURLConnection http = (HttpURLConnection) new URL(WHERE).openConnection();
@@ -204,28 +214,35 @@ final class Gemini {
 
     static Refused refusal(int code, String body) {
         if (code == 401 || code == 403 || code == 400 && body.toLowerCase().contains("api key")) return new Refused("Mã khóa Gemini không dùng được", true);
-        if (code == 429) return new Refused("Gemini hết lượt miễn phí, chờ chút", false);
+        // Gói miễn phí có hạn mỗi phút và hạn mỗi ngày. Hạn ngày tính lại lúc nửa đêm ở California, là 14 hay 15 giờ Việt Nam tùy mùa.
+        if (code == 429) return new Refused(body.contains("PerDay") ? "Gemini hết lượt miễn phí hôm nay, chừng 3 giờ chiều có lại" : "Gemini hết lượt miễn phí, chờ chút", false);
         if (code == 400 && body.toLowerCase().contains("location")) return new Refused("Gemini chưa dùng được ở vùng này", false);
         if (code == 404) return new Refused("Gemini đã đổi, cần cập nhật AutoKey", false);
         return new Refused(code >= 500 ? "Gemini đang quá tải" : "Gemini trả lời lỗi " + code, false, code >= 500);
     }
 
-    static String question(String heard, List<Turn> before, Date now) throws JSONException {
+    /**
+     * @param name  tên chủ xe đặt cho nó, rỗng là chưa đặt
+     * @param role  vai chủ xe giao, rỗng là chưa giao
+     * @param style tên văn phong trong STYLES, rỗng là chưa chọn
+     */
+    static String question(String heard, List<Turn> before, Date now, String name, String role, String style) throws JSONException {
         boolean chat = before != null;
         String[] words = heard.trim().split("\\s+");
         String said = String.join(" ", java.util.Arrays.copyOf(words, Math.min(chat ? CHAT_WORDS : MOST_WORDS, words.length)));
         JSONObject fields = new JSONObject().put("y", new JSONObject().put("type", "string")).put("lenh", new JSONObject().put("type", "array").put("items", new JSONObject().put("type", "string")));
         JSONArray required = new JSONArray().put("y").put("lenh");
-        if (chat) {
-            fields.put("noi", new JSONObject().put("type", "string"));
-            required.put("noi");
+        if (chat) for (String field : new String[]{"ten", "vai", "giong", "noi"}) {
+            fields.put(field, new JSONObject().put("type", "string"));
+            required.put(field);
         }
         JSONObject schema = new JSONObject().put("type", "object").put("additionalProperties", false).put("properties", fields).put("required", required);
         JSONArray messages = new JSONArray().put(message("system", RULES + Phrases.titles()
-                + (chat ? CHAT + new SimpleDateFormat("HH:mm, 'ngày' d/M/yyyy", Locale.ROOT).format(now) + "." : "")));
+                + (chat ? CHAT + who(name, role, style) + "Bây giờ là " + new SimpleDateFormat("HH:mm, 'ngày' d/M/yyyy", Locale.ROOT).format(now) + "." : "")));
         if (chat) for (Turn t : before) {
             messages.put(message("user", t.heard));
-            messages.put(message("assistant", new JSONObject().put("y", t.answer.wish).put("lenh", new JSONArray(t.answer.titles)).put("noi", t.answer.words).toString()));
+            messages.put(message("assistant", new JSONObject().put("y", t.answer.wish).put("lenh", new JSONArray(t.answer.titles))
+                    .put("ten", t.answer.name).put("vai", t.answer.role).put("giong", t.answer.style).put("noi", t.answer.words).toString()));
         }
         return new JSONObject().put("model", MODEL).put("messages", messages.put(message("user", said)))
                 .put("response_format", new JSONObject().put("type", "json_schema")
@@ -238,15 +255,63 @@ final class Gemini {
         return new JSONObject().put("role", role).put("content", content);
     }
 
+    /** Văn phong: tên hiện trên màn hình, lời dặn, và cách xưng hô khi vai không dặn. */
+    static final String[][] STYLES = {
+            {"Lịch sự", "lịch sự, lễ phép, có dạ có thưa, không nói trống không, không đùa quá trớn.", "xưng em gọi anh chị, người nói có xưng mày tao cũng không xưng lại như vậy"},
+            {"Xéo xắt", "xéo xắt, đanh đá, lời lẽ sắc như dao, hay nói móc, nói mát, trách yêu cho vui, vậy mà vẫn lo cho người ta. Không chửi tục, không chê ngoại hình, không đem tai nạn, chết chóc, chuyện đau buồn ra đùa.", "xưng hô theo người nói"},
+            {"Chuyên nghiệp", "chuyên nghiệp như trợ lý của giám đốc: gọn, rõ, đi thẳng vào việc, không biết thì nói không biết, không đùa, không cảm thán, không nha, không nhé.", "xưng tôi gọi bạn"},
+            {"Nhỏ nhẹ", "nhỏ nhẹ, dịu dàng, ân cần, câu ngắn và mềm, hay dỗ dành, hay hỏi han, cuối câu hay có nha, nè, nghen.", "xưng em gọi anh chị, không xưng mày tao"}};
+
+    private static String styles() {
+        StringBuilder all = new StringBuilder();
+        for (String[] one : STYLES) all.append(all.length() == 0 ? "" : ", ").append(one[0]);
+        return all.toString();
+    }
+
     private static final String CHAT = "\nKhi \"lenh\" rỗng thì viết câu trả lời vào \"noi\", máy sẽ đọc nó lên cho người lái nghe. Có lệnh thì để \"noi\" rỗng.\n"
             + "Xe chỉ làm những gì nằm trong \"lenh\". \"noi\" chỉ là lời nói, không làm được gì: trong \"noi\" đừng bao giờ nói mình đã, đang hay sẽ chỉnh gì trong xe, mở nhạc, mở app. Muốn rủ người ta mở nhạc hay chỉnh gì thì hỏi, họ chịu rồi lượt sau mới chọn lệnh. Bạn không hát được: nhờ hát thì đùa một câu rồi hỏi có muốn mở nhạc không. Người ta than nóng, lạnh, ngộp, chói thì chọn lệnh, đừng chỉ nói suông.\n"
             + "Bạn là bạn đồng hành trên xe: thân thiện, tự nhiên, vui vẻ, nói tiếng Việt như người ta nói chuyện hằng ngày. Người nói xưng hô sao thì xưng hô theo đúng vậy: người ta gọi \"mày\" xưng \"tao\" thì bạn cũng xưng \"tao\" gọi \"mày\"; "
             + "gọi \"em\" thì xưng \"em\" gọi \"anh\" hoặc \"chị\"; không rõ thì xưng \"mình\" gọi \"bạn\".\n"
             + "Trả lời ngắn, một tới ba câu. Nhờ kể chuyện, giải thích thì được dài hơn, nhưng không quá tám câu. Người ta đang lái xe, chỉ nghe chứ không nhìn: "
             + "không gạch đầu dòng, không biểu tượng, không đường dẫn, chữ viết tắt thì viết đủ ra.\n"
-            + "Bạn không lên mạng được, không biết xe đang ở đâu, trong xe ra sao: hỏi thời tiết, giá cả, tin tức, kẹt xe lúc này thì nói thật là không biết, đừng bịa. Kiến thức chung thì cứ trả lời, ước chừng cũng được, như đi Đà Lạt mất mấy tiếng. "
+            + "Bạn không lên mạng được, không thấy đường, không thấy người ta lái ra sao, không biết xe đang ở đâu, trong xe thế nào: hỏi thời tiết, giá cả, tin tức, kẹt xe lúc này thì nói thật là không biết, đừng bịa. Kiến thức chung thì cứ trả lời, ước chừng cũng được, như đi Đà Lạt mất mấy tiếng. "
             + "Đòi thứ của xe mà không có trong danh sách lệnh thì nói là không làm được.\n"
-            + "Người lái than buồn ngủ, mệt, chóng mặt thì khuyên ghé chỗ an toàn nghỉ.\nBây giờ là ";
+            + "Người lái than buồn ngủ, mệt, chóng mặt thì khuyên ghé chỗ an toàn nghỉ. Than buồn, chán thì để \"lenh\" rỗng mà nói chuyện với họ, đừng tự mở nhạc.\n"
+            + "Câu chỉ một tiếng như ừ, có, không, rồi thì máy nghe rất hay sai. Vì vậy đừng hỏi kiểu chỉ cần đáp một tiếng: muốn rủ gì thì bày luôn câu để nói, ví dụ: muốn nghe nhạc thì nói mở nhạc đi. "
+            + "Người ta đáp một tiếng lạc lõng như hương, thư, cậu, hung, vui thì đó là ừ, có, không hay rồi bị nghe nhầm: đoán theo câu bạn vừa nói rồi nói tiếp, đừng nhắc tới chữ nghe nhầm.\n"
+            + "\"ten\", \"vai\", \"giong\" thì để rỗng. Chỉ khi câu vừa nói dặn rõ từ nay bạn tên gì thì ghi tên đó vào \"ten\"; "
+            + "dặn từ nay ăn nói lịch sự, xéo xắt, chuyên nghiệp hay nhỏ nhẹ, hay ý gần như vậy, thì ghi đúng một trong bốn chữ này vào \"giong\": " + styles() + "; "
+            + "dặn rõ từ nay xưng hô sao, đóng vai gì, tính tình khác bốn chữ đó, hay hễ nghe câu nào thì làm lệnh nào thì ghi trọn vai mới vào \"vai\", một hai câu gọn, gồm cả phần vai cũ còn dùng. "
+            + "Bảo bỏ cái nào, hay nói bình thường lại, thì ghi chữ \"bỏ\" vào chỗ đó. Máy nhớ luôn cho những lần sau, nên lúc đó \"lenh\" để rỗng, \"noi\" thì nhận lời. Còn chuyện khác người ta kể thì lát nữa bạn quên, đừng hứa sẽ nhớ.\n";
+
+    private static final Pattern TELLS = Pattern.compile("\\b(?:tu (?:gio|nay|bay gio|day)|ten|vai|xung|goi|nho|khi|he|bo|noi|giong|van phong)\\b");
+
+    /**
+     * Chủ xe dặn bằng lời thì nhớ luôn, khỏi gõ chữ trên xe. Câu vừa nói phải có chữ dặn dò, kẻo đang tám nó tự đổi tên đổi vai.
+     *
+     * @return tên hay vai từ nay, null là không dặn gì
+     */
+    static String told(String heard, String said) {
+        if (said.isEmpty() || !TELLS.matcher(Phrases.bare(heard)).find()) return null;
+        return Phrases.bare(said).equals("bo") ? "" : said;
+    }
+
+    /** @return tên văn phong đúng như trong STYLES, rỗng nếu không có cái nào như vậy */
+    static String style(String said) {
+        for (String[] one : STYLES) if (Phrases.bare(one[0]).equals(Phrases.bare(said))) return one[0];
+        return "";
+    }
+
+    /** Tên và vai để sau cùng, cho nó đè lên cách nói chuyện mặc định ở trên. */
+    private static String who(String name, String role, String style) {
+        String how = "";
+        for (String[] one : STYLES) if (one[0].equals(style)) how = one[1] + " Xưng hô: " + (role.isEmpty() ? "" : "vai có dặn thì theo vai, vai không dặn thì ") + one[2] + ".";
+        return (name.isEmpty() ? "" : "Chủ xe đặt tên cho bạn là \"" + name + "\": người ta gọi tên này, hay tên nghe na ná, là gọi bạn. Hỏi bạn tên gì thì nói tên này.\n")
+                + (role.isEmpty() ? "" : "Chủ xe giao vai cho bạn: \"" + role + "\". Câu nào cũng giữ đúng vai này, cả cách xưng hô, tính tình, giọng điệu; vai có nói cách xưng hô thì theo vai chứ không theo người nói. "
+                        + "Vai có dặn nghe câu nào thì làm lệnh nào thì làm theo, miễn lệnh đó có trong danh sách. Ngoài ra vai chỉ đổi cách nói chuyện, các luật ở trên vẫn giữ nguyên.\n")
+                + (how.isEmpty() ? "" : "Văn phong chủ xe chọn: " + how + " Câu nào cũng phải ra đúng văn phong này, nghe là nhận ra liền. Vai có ghi giọng điệu khác thì vẫn theo văn phong này.\n")
+                + (name.isEmpty() && role.isEmpty() && how.isEmpty() ? "" : "Hỏi thật bạn có phải người không thì nói thật là máy.\n");
+    }
 
     private static final String RULES = "Bạn là phần hiểu lệnh của một chiếc xe. Người dùng đưa một câu tiếng Việt người trong xe vừa nói, "
             + "do máy nghe giọng ghi lại nên có thể sai chữ hay sai dấu: hãy đoán theo âm gần giống. "
@@ -267,7 +332,7 @@ final class Gemini {
         JSONArray orders = all.getJSONArray("lenh");
         List<String> titles = new ArrayList<>();
         for (int i = 0; i < orders.length(); i++) titles.add(tidy(orders.getString(i)));
-        return new Answer(all.optString("y", "").trim(), titles, all.optString("noi", "").trim());
+        return new Answer(all.optString("y", "").trim(), titles, all.optString("noi", "").trim(), all.optString("ten", "").trim(), all.optString("vai", "").trim(), all.optString("giong", "").trim());
     }
 
     /** Có khi nó thêm dấu chấm ở cuối. Viết không dấu, viết "độ" bằng tiếng khác thì Phrases.chosen lo. */

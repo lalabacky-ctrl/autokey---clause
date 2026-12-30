@@ -10,16 +10,17 @@ $ADB shell "echo -n gia-gia-gia-gia-gia-gia-gia > $NHA/gemini; chown -R system:s
   settings put global autokey_gemini co; settings put global test_doc 1; settings delete global test_xe; input keyevent HOME" >/dev/null
 # "logcat -c" có khi xóa không hết (máy bận, có người đang đọc), nên mỗi bài ghi một mốc rồi chỉ xét từ mốc đó.
 MOI="logcat -c; log -t AutoKeyThu ==moi=="
+SAP="Process: com.flyme.auto.keyserver|Fatal signal.*(keyserver|autokey)|ANR in com.flyme" # chỉ tính AutoKey: trên máy ảo mấy phần khác của Android lâu lâu cũng sập
 nk() { $ADB logcat -d -v ${1:-raw} | awk '/==moi==/{s="";next}{s=s $0 "\n"}END{printf "%s", s}'; }
 cho() { $ADB shell "for i in \$(seq 1 ${2:-900}); do logcat -d -v raw | tac | sed '/==moi==/q' | grep -qE '$1' && break; sleep 0.5; done"; }
 # noi <Gemini trả lời từng lượt, cách nhau bằng |> <file tiếng từng lượt>
 noi() { local t=""; for f in ${@:2}; do [ $f = - ] && t+="|-" || t+="|$T/$f.wav"; done; $ADB shell "$MOI; settings put global test_gemini '$1'; settings put global test_tieng '${t#|}'; $K >/dev/null"; }
 xet() { # tên, phải có (đúng thứ tự, cách nhau bằng @), không được có, app phải đang hiện
-  local log loi="" rest can n; log=$(nk | grep -vE "Fatal signal.*\(cmd\)") # cmd là công cụ giả bấm nút, Android 9 đôi khi sập lúc nó thoát
+  local log loi="" rest can n; log=$(nk)
   rest=$log; IFS=@ read -ra can <<<"$2"
   for c in "${can[@]}"; do n=$(grep -nE -m1 "$c" <<<"$rest" | cut -d: -f1); [ -z "$n" ] && loi+=" thiếu: $c" || rest=$(tail -n +$((n + 1)) <<<"$rest"); done
   [ -n "$3" ] && grep -qE "$3" <<<"$log" && loi+=" không được có: $(grep -m1 -E "$3" <<<"$log")"
-  grep -qE "FATAL EXCEPTION|Fatal signal|ANR in com.flyme" <<<"$log" && loi+=" sập: $(grep -m1 -A2 -E "FATAL EXCEPTION|Fatal signal|ANR in com.flyme" <<<"$log" | tr '\n' ' ')"
+  grep -qE "$SAP" <<<"$log" && loi+=" sập: $(grep -m1 -A2 -E "$SAP" <<<"$log" | tr '\n' ' ')"
   [ -n "$4" ] && ! $ADB shell dumpsys activity activities | grep -m1 mResumedActivity | grep -q "$4" && loi+=" app đang hiện không phải $4"
   if [ -z "$loi" ]; then echo "ĐẠT   $1"; else echo "HỎNG  $1 | $loi"; hong=$((hong + 1)); grep -E "^(nghe:|đọc:|Gemini|thẻ giọng|hỏi lại|Xe:|báo:|không )" <<<"$log" | tail -12 | sed 's/^/        /'; fi
 }
@@ -67,6 +68,22 @@ chen() { # app chỉ đường nói chen vào
   noi trong tre; cho "START u0 .*test.youtube|thẻ giọng nói: Không"; sleep 2
   xet "...còn người lái nói đúng câu đó thì mở" "START u0 .*test.youtube" "app khác nói chen vào"; $ADB shell input keyevent HOME
 }
+ten() { # đặt tên, giao vai, đổi văn phong bằng lời
+  nho() { local co=$($ADB shell "for k in ten vai giong; do settings get global autokey_gemini_\$k; done" | tr '\n' '|'); [ "$co" = "$2|" ] && echo "ĐẠT   $1" || { echo "HỎNG  $1 | đang nhớ: $co"; hong=$((hong + 1)); }; }
+  $ADB shell "for k in ten vai giong; do settings delete global autokey_gemini_\$k; done; input keyevent HOME" >/dev/null
+  noi "ten:Bống;vai:Xưng em gọi anh;noi:Dạ, từ giờ em tên Bống nha.|$LOI" dat-ten $CHUYEN -; cho "$XONG"; sleep 1
+  xet "“Từ giờ em tên là Bống nha”: nhớ tên và vai, trả lời, rồi nói tiếp được" "nghe: @báo: Đã nhớ tên Bống, nhớ vai mới@đọc: Dạ@nghe: @đọc: Chào@$XONG" "gửi xe"; nho "...lưu lại cho lần sau" "Bống|Xưng em gọi anh|"
+  noi trong bong-nong; cho "Xe: nhiệt độ|thẻ giọng nói: Không"; sleep 1
+  xet "“Bống ơi, nóng quá”: bỏ tên ra mà hiểu, không hỏi Gemini" "nghe: .* ơi @Xe: nhiệt độ" "Gemini: "
+  noi "vai:Bác tài già;$LOI" $CHUYEN -; cho "$XONG"; sleep 1
+  xet "Đang tám mà Gemini tự đổi vai: không nghe theo" "đọc: Chào@$XONG" "báo: Đã"; nho "...vẫn giữ tên và vai cũ" "Bống|Xưng em gọi anh|"
+  noi "giong:Xéo xắt;noi:Rồi, xéo thì xéo." xeo-xat -; cho "$XONG"; sleep 1
+  xet "“Từ giờ nói xéo xắt nha”: đổi văn phong" "báo: Đã đổi văn phong xéo xắt@đọc: Rồi@$XONG" ""; nho "...lưu lại, tên và vai còn nguyên" "Bống|Xưng em gọi anh|Xéo xắt"
+  noi "ten:Bống;giong:Xéo xắt;noi:Ừ, thì đang xéo đây." xeo-xat -; cho "$XONG"; sleep 1
+  xet "Dặn lại y cái đang dùng: không báo đổi gì" "đọc: Ừ@$XONG" "báo: Đã"
+  noi "ten:bỏ;vai:bỏ;noi:Dạ, bỏ rồi nha." bo-ten -; cho "$XONG"; sleep 1
+  xet "“Bỏ cái tên đó đi”: bỏ" "báo: Đã bỏ tên, bỏ vai@đọc: Dạ@$XONG" ""; nho "...không còn tên và vai, văn phong thì còn" "||Xéo xắt"; $ADB shell settings delete global autokey_gemini_giong >/dev/null
+}
 that() { # giọng đọc thật, chờ lâu
   $ADB shell "settings delete global test_doc; kill \$(pidof $APP:autokey_noi); sleep 2"
   noi "$LOI" $CHUYEN -; cho "$XONG" 2400; sleep 2
@@ -84,6 +101,6 @@ tat() {
   [ "$($ADB shell settings get global autokey_giong_doc)" != xong ] && echo "ĐẠT   ...và Cài đặt bảo tải lại" || { echo "HỎNG  ...Cài đặt vẫn ghi là tốt"; hong=$((hong + 1)); }
   $ADB shell "rm -rf $NHA/giong-doc; mv $NHA/cat $NHA/giong-doc; settings put global autokey_giong_doc xong"
 }
-for p in ${@:4}; do $p; done; [ $# -lt 4 ] && { co_ban; ngat; chen; that; tat; }
+for p in ${@:4}; do $p; done; [ $# -lt 4 ] && { co_ban; ngat; chen; ten; that; tat; }
 $ADB shell "for k in autokey_gemini autokey_giong_doc autokey_tro_chuyen test_gemini test_tieng test_doc; do settings delete global \$k; done; rm -rf $NHA/gemini $NHA/giong-doc" >/dev/null
 [ $hong = 0 ] && echo "Tất cả đều đạt." || echo "$hong tình huống hỏng."; exit $((hong > 0))

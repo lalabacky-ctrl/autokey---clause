@@ -7,16 +7,17 @@ $ADB shell "echo -n gia-gia-gia-gia-gia-gia-gia > $NHA/gemini; chown -R system:s
   settings put global autokey_voice_1 nghe_lenh; settings put global autokey_giong_noi xong; settings delete global test_xe; input keyevent HOME" >/dev/null
 # "logcat -c" có khi xóa không hết (máy bận, có người đang đọc), nên mỗi bài ghi một mốc rồi chỉ xét từ mốc đó.
 MOI="logcat -c; log -t AutoKeyThu ==moi=="
+SAP="Process: com.flyme.auto.keyserver|Fatal signal.*(keyserver|autokey)|ANR in com.flyme" # chỉ tính AutoKey: trên máy ảo mấy phần khác của Android lâu lâu cũng sập
 nk() { $ADB logcat -d -v ${1:-raw} | awk '/==moi==/{s="";next}{s=s $0 "\n"}END{printf "%s", s}'; }
 cho() { $ADB shell "for i in \$(seq 1 ${2:-900}); do logcat -d -v raw | tac | sed '/==moi==/q' | grep -qE '$1' && break; sleep 0.5; done"; }
 noi() { $ADB shell "$MOI; settings put global test_gemini '$2'; settings put global test_tieng $NHA/tieng/$1.wav; $K >/dev/null"; }
 bat() { $ADB shell "settings put global autokey_gemini co"; }
 xet() { # tên, phải có (cách nhau bằng @), không được có
-  local log loi="" can; log=$(nk | grep -vE "Fatal signal.*\(cmd\)") # cmd là công cụ giả bấm nút, Android 9 đôi khi sập lúc nó thoát
+  local log loi="" can; log=$(nk)
   IFS=@ read -ra can <<<"$2"
   for c in "${can[@]}"; do grep -qE "$c" <<<"$log" || loi+=" thiếu: $c"; done
   [ -n "$3" ] && grep -qE "$3" <<<"$log" && loi+=" không được có: $(grep -m1 -E "$3" <<<"$log")"
-  grep -qE "FATAL EXCEPTION|Fatal signal|ANR in com.flyme" <<<"$log" && loi+=" sập: $(grep -m1 -A2 -E "FATAL EXCEPTION|Fatal signal|ANR in com.flyme" <<<"$log" | tr '\n' ' ')"
+  grep -qE "$SAP" <<<"$log" && loi+=" sập: $(grep -m1 -A2 -E "$SAP" <<<"$log" | tr '\n' ' ')"
   if [ -z "$loi" ]; then echo "ĐẠT   $1"; else echo "HỎNG  $1 | $loi"; hong=$((hong + 1)); grep -E "^(nghe:|Gemini|thẻ giọng|hỏi lại|Xe:|báo:|không )" <<<"$log" | tail -12 | sed 's/^/        /'; fi
 }
 $ADB shell "settings delete global autokey_gemini" >/dev/null; noi khong-phai-lenh "Giảm 1 độ"; cho "thẻ giọng nói"; sleep 2

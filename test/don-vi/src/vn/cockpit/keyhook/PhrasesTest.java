@@ -109,6 +109,21 @@ public class PhrasesTest {
     }
 
     /** Rủ trò chuyện không phải là lệnh: để Gemini trả lời, máy không có Gemini thì báo không rõ. */
+    /** "Bống ơi, bật điều hòa đi Bống": gọi tên thì bỏ tên ra mà hiểu. */
+    @Test public void goiTen() {
+        String[][] all = {{"bống ơi bật điều hòa", "bật điều hòa"}, {"Bống ơi, nóng quá", "nóng quá"}, {"bóng ơi mở youtube đi", "mở youtube đi"}, {"ê bống ơi bài kế", "bài kế"},
+                {"bống bật nhạc lên", "bật nhạc lên"}, {"bống à hai mươi bốn độ", "hai mươi bốn độ"}, {"mở nhạc đi bống ơi", "mở nhạc đi"}, {"mở nhạc đi bống", "mở nhạc đi"}, {"tắt điều hòa nha bống nha", "tắt điều hòa nha"},
+                {"trời ơi nóng quá", "nóng quá"}, {"mở nhạc đi bốn ơi", "mở nhạc đi"}, {"bật điều hòa đi em ơi", "bật điều hòa đi"}, {"cúng ơi nóng quá", "nóng quá"},
+                {"mở cửa sổ trời ơi", "mở cửa sổ trời ơi"}, {"mở cửa sổ trời em ơi", "mở cửa sổ trời"}, {"mở nhạc đừng ơi", "mở nhạc đừng ơi"}, {"bống chuyển bài khác", "chuyển bài khác"}, {"bống ơi đừng mở cửa sổ trời", "đừng mở cửa sổ trời"}, {"đừng bống ơi mở cửa sổ trời", "đừng bống ơi mở cửa sổ trời"},
+                {"bống ơi", "bống ơi"}, {"bống", "bống"}, {"", ""}, {"hai mươi bốn độ", "hai mươi bốn độ"}};
+        for (String[] one : all) assertEquals(one[0], one[1], Phrases.uncalled(one[0], "Bống"));
+        assertEquals("tên hai tiếng", "mở camera", Phrases.uncalled("cu tèo mở camera cu tèo", "Cu Tèo"));
+        assertEquals("chưa đặt tên thì chỉ bỏ chữ trước ơi", "bật điều hòa đi bống", Phrases.uncalled("bống ơi bật điều hòa đi bống", ""));
+        assertEquals(Config.SAY_NEXT, Phrases.match(Phrases.uncalled("bống ơi bài kế", "Bống"), commands()).action);
+        assertEquals(Vehicle.warmer(-1), Phrases.match(Phrases.uncalled("bóng ơi nóng quá đi", "Bống"), commands()).action);
+        assertNull("câu cấm vẫn là cấm", Phrases.match(Phrases.uncalled("bống ơi đừng mở cửa sổ trời", "Bống"), commands()));
+    }
+
     @Test public void ruTroChuyenKhongPhaiLenh() {
         means(null, "tâm sự", "nói chuyện", "trò chuyện", "nói chuyện với nhau", "tâm sự với tao đi", "kể chuyện vui đi", "buồn quá nói chuyện đi");
     }
