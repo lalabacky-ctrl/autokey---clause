@@ -646,3 +646,58 @@ yt|mời youtube
 khong|đi mua thuốc
 khong|mở tủ thuốc
 khong|mở thuốc ra
+# "đóng" máy lạnh là tắt, "tắt" cửa sổ trời là đóng: mấy câu này từng bị làm ngược ý
+tat|đóng máy lạnh
+tat|đóng điều hòa lại đi
+tat|đóng cái máy lạnh lại giùm
+tat|mày đóng máy lạnh đi
+tat|tắt cái máy lạnh đi
+tat|tắt gió
+tat|tắt quạt gió đi
+tat|tắt điều hòa tự động
+ghes0|đóng ghế sưởi
+ghesp0|đóng sưởi ghế bên phụ
+ghem0|đóng ghế mát lại
+k65536:0|tắt cửa sổ trời
+k65536:100|mở cái cửa sổ trời ra
+k65536:50|bật cửa sổ trời một nửa
+tat+k65536:100|đóng máy lạnh rồi mở cửa sổ trời
+bat|mở quạt
+bat|bật cái quạt lên
+g+|mở gió lớn lên
+g-|mở gió nhỏ lại
+g-|bật quạt nhỏ lại
+trong|mở gió trong
+ngoai|bật gió ngoài
+khong|tắt gió ngoài đi
+khong|tăng máy lạnh
+khong|giảm điều hòa xuống
+khong|tăng ghế sưởi
+khong|tắt điện đi
+khong|tắt đi
+khong|đóng cửa lại
+khong|đóng tiền lại
+khong|dòng gió xuống
+t-|lạnh thêm chút nữa
+t-|cho lạnh thêm
+t-|tăng độ lạnh
+t+|giảm độ lạnh xuống
+t+|ấm hơn chút
+t+|tăng độ lên
+t-|giảm độ xuống
+dung|tắt tiếng
+dung|tắt âm lượng đi
+# người mình đọc "ca mê ra", "cam mơ ra", bộ nghe viết đủ kiểu
+cam0|đóng camera ba sáu mươi
+cam0|đóng camera ba trăm sáu mươi độ lại
+cam0|đóng cam mê ra lại
+cam0|đóng ca mưa ra lại
+cam1|mở ca mơ ra ba sáu mươi
+cam1|bật cam mưa ra lên
+cam1|mở cam ba trăm sáu mươi
+cam1|mở camer ra ba sáu mươi
+khong|đừng mở camera
+khong|cam ranh
+khong|đi cam ranh chơi
+khong|cảm giác buồn quá
+khong|mở ca ra ô kê

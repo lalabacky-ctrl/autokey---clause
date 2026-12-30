@@ -108,7 +108,22 @@ public class PhrasesTest {
         for (Phrases.Command c : ALL) assertEquals(c.title, c.title.contains("kính") || c.title.contains("cửa sổ trời"), Vehicle.needsConfirm(c.action));
     }
 
-    /** Rủ trò chuyện không phải là lệnh: để Gemini trả lời, máy không có Gemini thì báo không rõ. */
+    /** Ghép mọi động từ với mọi thứ trong xe: hiểu hay không thì tùy, nhưng không bao giờ được làm ngược ý. "Đóng máy lạnh" từng ra bật. */
+    @Test public void khongBaoGioLamNguoc() {
+        String[][] verbs = {{"mở", "bật", "hé", "tăng"}, {"đóng", "tắt", "giảm"}};
+        String[] things = {"cửa sổ trời", "cửa nóc", "rèm", "kính", "cửa kính", "cửa sổ", "kính lái", "kính bên phụ", "kính sau trái", "hết kính", "điều hòa", "máy lạnh", "cái máy lạnh", "ghế mát", "sưởi ghế",
+                "ghế sưởi", "làm mát ghế", "ghế mát bên phụ", "quạt", "gió", "quạt gió", "nhiệt độ", "âm lượng", "âm thanh", "tiếng", "camera", "ca mê ra", "cam mơ ra", "nhạc", "điều hòa tự động", "gió trong",
+                "gió ngoài", "YouTube", "Zalo", "bản đồ", "cửa", "đèn", "màn hình"};
+        String[] tails = {"", " đi", " lại", " lên", " xuống", " giùm cái", " một chút", " một nửa", " ba mươi phần trăm", " bên phụ", " ba sáu mươi", " đi nóng quá"};
+        List<String> wrong = new ArrayList<>();
+        for (int shut = 0; shut < 2; shut++) for (String verb : verbs[shut]) for (String thing : things) for (int i = 0; i < tails.length + 5; i++) {
+            String said = i < tails.length ? verb + " " + thing + tails[i] : "mày " + verb + " " + thing + tails[i - tails.length];
+            Phrases.Command c = Phrases.match(said, ALL);
+            if (c != null && c.title.matches(shut == 0 ? "(?:Đóng|Tắt|Giảm|Dừng) .*" : "(?:Mở|Bật|Hé|Tăng|Phát|Lấy) .*")) wrong.add(said + " -> " + c.title);
+        }
+        assertEquals("", String.join("\n", wrong));
+    }
+
     /** "Bống ơi, bật điều hòa đi Bống": gọi tên thì bỏ tên ra mà hiểu. */
     @Test public void goiTen() {
         String[][] all = {{"bống ơi bật điều hòa", "bật điều hòa"}, {"Bống ơi, nóng quá", "nóng quá"}, {"bóng ơi mở youtube đi", "mở youtube đi"}, {"ê bống ơi bài kế", "bài kế"},
@@ -124,6 +139,7 @@ public class PhrasesTest {
         assertNull("câu cấm vẫn là cấm", Phrases.match(Phrases.uncalled("bống ơi đừng mở cửa sổ trời", "Bống"), commands()));
     }
 
+    /** Rủ trò chuyện không phải là lệnh: để Gemini trả lời, máy không có Gemini thì báo không rõ. */
     @Test public void ruTroChuyenKhongPhaiLenh() {
         means(null, "tâm sự", "nói chuyện", "trò chuyện", "nói chuyện với nhau", "tâm sự với tao đi", "kể chuyện vui đi", "buồn quá nói chuyện đi");
     }

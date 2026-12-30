@@ -31,7 +31,7 @@ CAU = {
     "suoi-ghe": ("mở ghế mát lên", "mở ghế m[áắ]t lên"),
     "tam-su": ("tâm sự",),
     "tang-am-luong": ("tăng âm lượng",),
-    "tat-camera": ("đóng ca mê ra lại", "đóng camera lại"),
+    "tat-camera": ("tắt ca mê ra đi", "tắt camera đi"),
     "xeo-xat": ("từ giờ nói xéo xắt nha", "từ giờ nói .*"),
     "youtube": ("mở diu túp", "mở (youtube|you t.*|diu t.*)"),
 }
