@@ -449,6 +449,13 @@ final class Phrases {
             names.add(c.title);
         }
         if (picked.size() == 1) return picked.get(0);
+        // Cửa sổ trời còn mở thì xe không cho đóng rèm, mà một việc hỏng là các việc sau bỏ hết: để rèm làm sau cùng.
+        String shade = Vehicle.glass(Vehicle.SHADE, 0);
+        int at = actions.indexOf(shade);
+        if (at >= 0) {
+            actions.add(actions.remove(at));
+            names.add(names.remove(at));
+        }
         for (Command c : picked) if (!c.action.startsWith(Vehicle.PREFIX)) return null; // làm chung một lượt thì chỉ có việc của xe
         return new Command(Vehicle.together(actions), String.join(", ", names));
     }

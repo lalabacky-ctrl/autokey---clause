@@ -71,6 +71,8 @@ public class GeminiTest {
     @Test public void nhieuViec() {
         assertEquals(Vehicle.together(Arrays.asList(Vehicle.power(true), Vehicle.temperature(22))), chosen("x", "Bật điều hòa", "Nhiệt độ 22°"));
         assertEquals("trùng thì làm một lần", Vehicle.power(true), chosen("x", "Bật điều hòa", "Bật điều hòa"));
+        assertEquals("rèm làm sau cùng", Vehicle.together(Arrays.asList(Vehicle.glass(Vehicle.ROOF, 0), Vehicle.glass(Vehicle.SHADE, 0))),
+                chosen("x", "Đóng rèm che nắng", "Đóng cửa sổ trời"));
         assertNull("xe với app thì không gộp được", chosen("x", "Bật điều hòa", "Mở app YouTube"));
     }
 
@@ -92,24 +94,26 @@ public class GeminiTest {
 
     @Test public void cauHoiGuiDi() throws Exception {
         JSONObject o = new JSONObject(Gemini.question("nực \"quá\" trời"));
-        assertEquals("nực \"quá\" trời", o.getString("input"));
-        assertTrue(o.getString("system_instruction").contains("Mở cửa sổ trời"));
-        assertFalse("đừng để Google giữ lại", o.getBoolean("store"));
+        assertEquals("nực \"quá\" trời", input(o));
+        assertTrue(o.getJSONArray("messages").getJSONObject(0).getString("content").contains("Mở cửa sổ trời"));
         StringBuilder far = new StringBuilder();
         for (int i = 0; i < 200; i++) far.append("a ");
-        assertEquals("câu dài thì cắt", 40, new JSONObject(Gemini.question(far.toString())).getString("input").split(" ").length);
+        assertEquals("câu dài thì cắt", 40, input(new JSONObject(Gemini.question(far.toString()))).split(" ").length);
     }
 
     private static String says(String text) throws Exception {
-        return new JSONObject().put("status", "completed").put("steps", new org.json.JSONArray()
-                .put(new JSONObject().put("type", "thought").put("summary", "nghĩ"))
-                .put(new JSONObject().put("type", "model_output").put("content", new org.json.JSONArray().put(new JSONObject().put("type", "text").put("text", text))))).toString();
+        return new JSONObject().put("choices", new org.json.JSONArray().put(new JSONObject().put("message", new JSONObject().put("content", text)))).toString();
+    }
+
+    private static String input(JSONObject question) throws Exception {
+        return question.getJSONArray("messages").getJSONObject(1).getString("content");
     }
 
     @Test public void cauTraLoi() throws Exception {
         assertEquals(Collections.singletonList("Giảm 1 độ"), Gemini.answer(says("{\"lenh\":[\"Giảm 1 độ\"]}")));
+        assertEquals(Collections.singletonList("Giảm 1 độ"), Gemini.answer(says("{\"lenh\":[\"Giảm 1度.\"]}")));
         assertEquals(Collections.<String>emptyList(), Gemini.answer(says("```json\n{\"lenh\":[]}\n```")));
-        for (String bad : new String[]{"", "[]", "{}", "{\"steps\":[]}", says("dạ có ngay"), says("{\"lenh\":\"Bật điều hòa\"}")}) {
+        for (String bad : new String[]{"", "[]", "{}", "{\"choices\":[]}", says("dạ có ngay"), says("{\"lenh\":\"Bật điều hòa\"}")}) {
             try {
                 Gemini.answer(bad);
                 throw new AssertionError(bad);
@@ -129,6 +133,8 @@ public class GeminiTest {
         assertTrue(Gemini.refusal(403, "").badKey);
         assertFalse(Gemini.refusal(429, "").badKey);
         assertFalse(Gemini.refusal(503, "").badKey);
+        assertTrue(Gemini.refusal(503, "").busy);
+        assertFalse(Gemini.refusal(429, "").busy);
         assertFalse(Gemini.refusal(400, "User location is not supported").badKey);
         assertEquals("Gemini hết lượt miễn phí, chờ chút", Gemini.refusal(429, "").getMessage());
     }

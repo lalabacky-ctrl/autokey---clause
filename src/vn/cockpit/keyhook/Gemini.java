@@ -3,6 +3,7 @@ package vn.cockpit.keyhook;
 import android.content.Context;
 import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
+import android.os.SystemClock;
 import android.util.Log;
 
 import org.json.JSONArray;
@@ -18,6 +19,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -29,20 +31,27 @@ import java.util.List;
  */
 final class Gemini {
     private static final String TAG = "AutoKey";
-    private static final String WHERE = "https://generativelanguage.googleapis.com/v1beta/interactions";
+    private static final String WHERE = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
     private static final String MODEL = "gemini-3.5-flash-lite";
     private static final int CONNECT_MS = 3_000, READ_MS = 6_000, MOST_BYTES = 64 * 1024, MOST_WORDS = 40;
     /** Hết lượt thì nghỉ chừng này, kẻo câu nào cũng phải chờ để rồi bị từ chối. */
-    private static final long REST_MS = 60_000;
+    private static final long REST_MS = 60_000, AGAIN_MS = 700;
 
     /** Không dùng được, lời để hiện cho người lái. */
     static final class Refused extends Exception {
         /** Mã khóa sai: hỏi nữa cũng vậy. */
         final boolean badKey;
+        /** Máy chủ đang bận: hỏi lại liền có khi được. */
+        final boolean busy;
 
         Refused(String message, boolean badKey) {
+            this(message, badKey, false);
+        }
+
+        Refused(String message, boolean badKey, boolean busy) {
             super(message);
             this.badKey = badKey;
+            this.busy = busy;
         }
     }
 
@@ -90,6 +99,16 @@ final class Gemini {
 
     /** @return tên các lệnh, rỗng nếu câu này không phải ra lệnh */
     static List<String> ask(Context c, String heard) throws Refused, IOException, JSONException {
+        try {
+            return askOnce(c, heard);
+        } catch (Refused e) {
+            if (!e.busy) throw e;
+            SystemClock.sleep(AGAIN_MS); // gói miễn phí hay bị quá tải chốc lát
+            return askOnce(c, heard);
+        }
+    }
+
+    private static List<String> askOnce(Context c, String heard) throws Refused, IOException, JSONException {
         if (System.currentTimeMillis() < restUntil) throw new Refused("Gemini đang hết lượt, chờ chút", false);
         String key = key(c);
         if (key == null) throw new Refused("Chưa có mã khóa Gemini", true);
@@ -108,8 +127,7 @@ final class Gemini {
             http.setFixedLengthStreamingMode(body.length);
             http.setRequestProperty("User-Agent", "AutoKey");
             http.setRequestProperty("Content-Type", "application/json");
-            http.setRequestProperty("Api-Revision", "2026-05-20"); // ghim cách trả lời, Google đổi thì không vỡ
-            http.setRequestProperty("x-goog-api-key", key);
+            http.setRequestProperty("Authorization", "Bearer " + key);
             try (OutputStream out = http.getOutputStream()) {
                 out.write(body);
             }
@@ -147,7 +165,7 @@ final class Gemini {
         if (code == 429) return new Refused("Gemini hết lượt miễn phí, chờ chút", false);
         if (code == 400 && body.toLowerCase().contains("location")) return new Refused("Gemini chưa dùng được ở vùng này", false);
         if (code == 404) return new Refused("Gemini đã đổi, cần cập nhật AutoKey", false);
-        return new Refused(code >= 500 ? "Gemini đang quá tải" : "Gemini trả lời lỗi " + code, false);
+        return new Refused(code >= 500 ? "Gemini đang quá tải" : "Gemini trả lời lỗi " + code, false, code >= 500);
     }
 
     static String question(String heard) throws JSONException {
@@ -157,17 +175,18 @@ final class Gemini {
                 .put("properties", new JSONObject().put("lenh", new JSONObject().put("type", "array").put("items", new JSONObject().put("type", "string"))))
                 .put("required", new JSONArray().put("lenh"));
         return new JSONObject().put("model", MODEL)
-                .put("system_instruction", RULES + Phrases.titles())
-                .put("input", said)
-                .put("response_format", new JSONObject().put("type", "text").put("mime_type", "application/json").put("schema", schema))
-                .put("generation_config", new JSONObject().put("thinking_level", "minimal").put("max_output_tokens", 400))
-                .put("store", false).toString();
+                .put("messages", new JSONArray()
+                        .put(new JSONObject().put("role", "system").put("content", RULES + Phrases.titles()))
+                        .put(new JSONObject().put("role", "user").put("content", said)))
+                .put("response_format", new JSONObject().put("type", "json_schema")
+                        .put("json_schema", new JSONObject().put("name", "lenh").put("strict", true).put("schema", schema)))
+                .put("max_tokens", 400).toString();
     }
 
     private static final String RULES = "Bạn là phần hiểu lệnh của một chiếc xe. Người dùng đưa một câu tiếng Việt người trong xe vừa nói, "
             + "do máy nghe giọng ghi lại nên có thể sai chữ hay sai dấu: hãy đoán theo âm gần giống. "
             + "Đổi câu đó thành tên lệnh trong danh sách dưới đây, chép đúng nguyên văn, tối đa 3 lệnh, theo thứ tự cần làm.\n"
-            + "Người nói thường nói cảm giác chứ không nói lệnh: nóng, ngộp thì làm mát; rét, run thì làm ấm; chói nắng thì đóng rèm; ồn vì nhạc thì giảm âm lượng.\n"
+            + "Người nói thường nói cảm giác chứ không nói lệnh: nóng, ngộp thì làm mát; rét, run thì làm ấm (người khác trong xe nóng hay lạnh cũng vậy); chói nắng thì đóng rèm; ồn thì giảm âm lượng; mưa thì đóng hết kính và đóng cửa sổ trời, để yên rèm.\n"
             + "Trả về danh sách rỗng khi: câu chuyện phiếm, câu hỏi, câu kể chuyện đã qua; câu cấm hay câu phủ định (đừng, khoan, không cần); "
             + "đòi thứ không có trong danh sách (đèn, cốp, cửa xe, phanh, ga, tốc độ, gạt nước, chỉ đường tới nơi nào đó); hoặc không chắc người nói muốn gì. "
             + "Làm sai trên xe đang chạy thì nguy hiểm, thà để rỗng.\n"
@@ -175,20 +194,17 @@ final class Gemini {
             + "Danh sách lệnh:\n";
 
     static List<String> answer(String body) throws JSONException {
-        JSONArray steps = new JSONObject(body).getJSONArray("steps");
-        StringBuilder all = new StringBuilder();
-        for (int i = 0; i < steps.length(); i++) {
-            JSONObject step = steps.getJSONObject(i);
-            if (!"model_output".equals(step.optString("type"))) continue; // còn lại là phần nó nghĩ
-            JSONArray parts = step.getJSONArray("content");
-            for (int k = 0; k < parts.length(); k++) if ("text".equals(parts.getJSONObject(k).optString("type"))) all.append(parts.getJSONObject(k).getString("text"));
-        }
-        String text = all.toString().trim();
+        String text = new JSONObject(body).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content").trim();
         if (text.startsWith("```")) text = text.replaceAll("^```\\w*|```$", "").trim();
         JSONArray orders = new JSONObject(text).getJSONArray("lenh");
         List<String> titles = new ArrayList<>();
-        for (int i = 0; i < orders.length(); i++) titles.add(orders.getString(i).trim());
+        for (int i = 0; i < orders.length(); i++) titles.add(tidy(orders.getString(i)));
         return titles;
+    }
+
+    /** Có khi nó viết "độ" bằng chữ Hán, hay thêm dấu chấm ở cuối. */
+    private static String tidy(String title) {
+        return Normalizer.normalize(title, Normalizer.Form.NFC).replaceAll("\\s*度", " độ").replaceAll("[\\s.]+$", "").replaceAll("\\s+", " ").trim();
     }
 
     private static String read(InputStream in) throws IOException {

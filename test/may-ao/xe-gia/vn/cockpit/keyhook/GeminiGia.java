@@ -16,6 +16,6 @@ final class GeminiGia {
         SystemClock.sleep(v.equals("cham") ? 5_000 : 700);
         if (v.matches("\\d{3}")) throw new Exception(v);
         String all = v.equals("trong") ? "" : v.equals("cham") ? "\\\"Bật điều hòa\\\"" : "\\\"" + v.replace(";", "\\\",\\\"") + "\\\"";
-        return "{\"steps\":[{\"type\":\"model_output\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"lenh\\\":[" + all + "]}\"}]}]}";
+        return "{\"choices\":[{\"message\":{\"content\":\"{\\\"lenh\\\":[" + all + "]}\"}}]}";
     }
 }
