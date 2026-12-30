@@ -18,6 +18,8 @@ import android.os.Process;
 import android.os.SystemClock;
 import android.util.Log;
 import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
 import android.view.WindowManager;
 
 import com.k2fsa.sherpa.onnx.OfflineRecognizer;
@@ -26,13 +28,17 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CopyOnWriteArraySet;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.FutureTask;
 
 /**
  * Ra lệnh bằng giọng nói: nghe một câu, đoán là lệnh gì rồi nhờ phần xử lý phím làm.
@@ -46,8 +52,10 @@ public class VoiceService extends Service {
     private static final long IDLE_MS = 5 * 60_000;
     /** Thẻ kết quả nằm lại chừng này. */
     private static final long SHOW_MS = 2_500;
-    /** Chờ đồng ý chừng này. */
-    private static final long ASK_MS = 6_000;
+    /** Đọc câu hỏi xong thì chờ trả lời chừng này. Đang trả lời dở thì ráng thêm chút. */
+    private static final long ASK_MS = 6_000, ASK_MORE_MS = 2_000;
+    /** Đọc câu hỏi lâu lắm là chừng này, kể cả lúc phải chờ app chỉ đường nói xong. Quá nữa là loa treo. */
+    private static final long ALOUD_MS = 14_000;
     /** Sớm hơn chừng này thì chưa ai kịp đọc câu hỏi. */
     private static final long READ_MS = 1_000;
     /** Lời báo không được, hay còn phải chờ gì, thì để lâu hơn cho kịp đọc. */
@@ -97,14 +105,43 @@ public class VoiceService extends Service {
         }
     };
 
-    /** Lệnh đang chờ người lái bấm nút đồng ý. */
-    private Phrases.Command asking;
-    private long askedAt;
+    /** Câu máy đang hỏi, chờ người lái gật. */
+    private static final class Question {
+        final Phrases.Command command;
+        /** Câu đọc to. */
+        final String aloud;
+        final long lasts, at = SystemClock.uptimeMillis();
+        /** Nghe được câu trả lời không. Đang gọi điện thì không: chỉ hiện thẻ, chờ bấm nút. */
+        final boolean hears, silent;
+        /** Đang nghe câu trả lời, null là chưa. */
+        volatile Sound answer;
+        volatile boolean over;
+
+        Question(Phrases.Command command, String aloud, long lasts, boolean hears, boolean silent) {
+            this.command = command;
+            this.aloud = aloud;
+            this.lasts = lasts;
+            this.hears = hears;
+            this.silent = silent;
+        }
+    }
+
+    /** Chỉ đổi ở luồng chính. */
+    private volatile Question asking;
+    private long giveUpAt;
+    /** Để yên là thôi. */
     private final Runnable forget = new Runnable() {
         @Override public void run() {
-            main.removeCallbacks(this);
-            if (asking == null) return;
-            asking = null;
+            Question q = asking;
+            if (q == null) return;
+            if (q.answer != null && q.answer.talking() && SystemClock.uptimeMillis() < giveUpAt + ASK_MORE_MS) {
+                main.postDelayed(this, 200);
+                return;
+            }
+            Log.i(TAG, "không ai trả lời, thôi");
+            answered(q);
+            free();
+            hide.run();
             if (chatting) next(0);
         }
     };
@@ -113,7 +150,7 @@ public class VoiceService extends Service {
 
     private final Runnable quit = new Runnable() {
         @Override public void run() {
-            if (!loading.isEmpty() || sound != null || trying != null) return;
+            if (!loading.isEmpty() || sound != null || asking != null || trying != null) return;
             stopSelf();
             Process.killProcess(Process.myPid()); // thư viện giữ cả trăm MB, chỉ tắt hẳn mới trả lại
         }
@@ -148,6 +185,10 @@ public class VoiceService extends Service {
             else if (intent != null && Voice.ENOUGH.equals(intent.getAction())) enough();
             else if (intent != null && Voice.REPORT.equals(intent.getAction())) report(intent.getStringExtra("loi"));
             else if (intent != null && Voice.GEMINI.equals(intent.getAction())) setGemini(intent.getStringExtra("ma"));
+            else if (intent != null && Voice.TYPED.equals(intent.getAction())) typed(intent.getStringExtra("cau"));
+            else if (intent != null && Voice.DO.equals(intent.getAction())) perform(intent.getStringExtra("viec"), intent.getBooleanExtra("tay", false));
+            else if (intent != null && Voice.GREET.equals(intent.getAction())) greet(intent.getStringExtra("do"));
+            else if (intent != null && Voice.REMIND.equals(intent.getAction())) remind(Integer.parseInt(intent.getStringExtra("kinh")));
         } catch (Throwable t) {
             Log.w(TAG, "lỗi phần giọng nói", t);
             finish(VoiceCard.FAIL, "Giọng nói bị lỗi", Plain.sentence(Plain.why(t)));
@@ -355,17 +396,11 @@ public class VoiceService extends Service {
 
     private void listen() {
         main.removeCallbacks(more);
-        if (asking != null && SystemClock.uptimeMillis() - askedAt < READ_MS) { // lỡ bấm dồn, chưa kịp đọc câu hỏi
-            Log.i(TAG, "bấm sớm quá, bỏ qua");
-            return;
-        }
         if (asking != null) { // đang hỏi lại mà bấm nút: đồng ý
-            Phrases.Command yes = asking;
-            asking = null;
-            main.removeCallbacks(forget);
-            result(yes, yes.title, "");
+            pressed();
             return;
         }
+        stopGreeting();
         if (sound != null && sound.stopped) return; // vừa bấm thôi, đang dọn
         if (sound != null) { // đang nghe mà bấm lần nữa: thôi
             final Sound old = sound;
@@ -377,9 +412,7 @@ public class VoiceService extends Service {
                     Process.killProcess(Process.myPid());
                 }
             }, STUCK_MS);
-            new Thread("thoi") {
-                @Override public void run() { Gemini.cancel(); }
-            }.start();
+            dropGemini();
             if (chatting) enough();
             else finish(VoiceCard.INFO, "Đã thôi", "");
             return;
@@ -394,10 +427,35 @@ public class VoiceService extends Service {
             return;
         }
         final Sound mine = newSound();
-        mine.chat = chatting;
+        if (chatting) mine.chat();
+        byHand = false;
         sound = mine;
+        prepareToListen();
         show(VoiceCard.LISTEN, "Đang nghe", chatting ? "Bấm nút để thôi" : "Thử nói “" + HINTS[hint++ % HINTS.length] + "”");
-        // Mở bộ nhận giọng cùng lúc với thu tiếng: lần đầu mất chừng một giây, người nói khỏi chờ.
+        ear.execute(new Runnable() {
+            @Override public void run() { hear(mine); }
+        });
+    }
+
+    private static void dropGemini() {
+        new Thread("thoi") {
+            @Override public void run() { Gemini.cancel(); }
+        }.start();
+    }
+
+    /** Mọi lệnh hiểu được, kể cả app và câu tự đặt. Hỏi tên từng app thì lâu, nên hỏi sẵn trong lúc người ta còn đang nói. */
+    private volatile FutureTask<List<Phrases.Command>> known;
+
+    private void learnNames() {
+        FutureTask<List<Phrases.Command>> asked = known = new FutureTask<>(new Callable<List<Phrases.Command>>() {
+            @Override public List<Phrases.Command> call() { return commands(); }
+        });
+        new Thread(asked, "ten-app").start();
+    }
+
+    /** Mở bộ nhận giọng cùng lúc với thu tiếng: lần đầu mất chừng một giây, người nói khỏi chờ. */
+    private void prepareToListen() {
+        learnNames();
         work.execute(new Runnable() {
             @Override public void run() {
                 try {
@@ -407,9 +465,23 @@ public class VoiceService extends Service {
                 }
             }
         });
-        ear.execute(new Runnable() {
-            @Override public void run() { hear(mine); }
-        });
+    }
+
+    private List<Phrases.Command> known() {
+        try {
+            return known.get();
+        } catch (InterruptedException | ExecutionException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Giải ra chữ, chỉ giữ chữ với số: tiếng ồn hay ra mấy dấu lạ như "<". */
+    private String decode(float[] samples) throws IOException {
+        return recognizer().recognize(samples).toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}°%.,/ ]+", " ").replaceAll("\\s+", " ").trim();
+    }
+
+    private static String capital(String s) {
+        return s.isEmpty() ? s : s.substring(0, 1).toUpperCase(Locale.ROOT) + s.substring(1);
     }
 
     /** Máy ảo đọc giọng thật mất cả phút một câu, nên bản giả lập có thêm giọng giả để thử cho nhanh. */
@@ -434,6 +506,21 @@ public class VoiceService extends Service {
         boolean talks = Voice.talks(this);
         float[] said = null;
         String problem = null;
+        final Live live = new Live(work) {
+            @Override String decode(float[] samples) throws IOException { return VoiceService.this.decode(samples); }
+
+            @Override int heard(final String text) {
+                Log.i(TAG, "nghe dở: " + text);
+                main.post(new Runnable() {
+                    @Override public void run() { if (card != null && sound == from && !from.stopped) card.words(capital(text)); }
+                });
+                if (Routines.teaching(text)) { // dạy câu mới thì kể dài
+                    from.chat();
+                    return 0;
+                }
+                return Phrases.pause(text, match(text, known()), known());
+            }
+        };
         try {
             hold();
             beep();
@@ -447,6 +534,8 @@ public class VoiceService extends Service {
                         @Override public void run() { pulse(level); }
                     });
                 }
+
+                @Override public int soFar(float[] all, int length) { return live.soFar(all, length); }
             });
         } catch (Throwable t) {
             Log.w(TAG, "không thu được tiếng", t);
@@ -456,6 +545,7 @@ public class VoiceService extends Service {
             from.close();
             if (!talks) free(); // có thể Gemini sắp trả lời: khoan cho nhạc phát lại
         }
+        final String sofar = live.end();
         if (from.stopped) {
             done();
             return;
@@ -471,12 +561,12 @@ public class VoiceService extends Service {
         }
         final float[] samples = said;
         main.post(new Runnable() {
-            @Override public void run() { if (sound == from && !from.stopped) show(VoiceCard.BUSY, "Chờ chút", ""); }
+            @Override public void run() { if (sound == from && !from.stopped) show(VoiceCard.BUSY, sofar.isEmpty() ? "Chờ chút" : capital(sofar), ""); }
         });
         work.execute(new Runnable() {
             @Override public void run() {
                 try {
-                    String heard = recognizer().recognize(samples).trim().toLowerCase();
+                    String heard = decode(samples);
                     if (from.stopped) { // bấm thôi trong lúc đang hiểu
                         done();
                         return;
@@ -492,12 +582,21 @@ public class VoiceService extends Service {
                 }
             }
         });
-        if (talks) try {
-            reader(); // mở sẵn trong lúc còn đang hiểu câu nói
-        } catch (Throwable t) {
-            Log.w(TAG, "không mở được giọng đọc", t); // lát nữa mở lại, báo lỗi ở đó
-            if (t instanceof Voice.Broken) reload(((Voice.Broken) t).kit); // file hỏng vừa bị bỏ, từ đây không ai mở nó nữa: phải tải lại từ chỗ này
-        }
+        if (talks) openReader();
+    }
+
+    /** Mở sẵn giọng đọc trong lúc còn đang hiểu câu nói. Ở luồng riêng: luồng ear còn phải đọc câu hỏi lại. */
+    private void openReader() {
+        new Thread("mo-giong-doc") {
+            @Override public void run() {
+                try {
+                    reader();
+                } catch (Throwable t) {
+                    Log.w(TAG, "không mở được giọng đọc", t); // lát nữa mở lại, báo lỗi ở đó
+                    if (t instanceof Voice.Broken) reload(((Voice.Broken) t).kit); // file hỏng vừa bị bỏ, từ đây không ai mở nó nữa: phải tải lại từ chỗ này
+                }
+            }
+        }.start();
     }
 
     private static final String STILL_LOADING = "Đang tải ";
@@ -516,8 +615,10 @@ public class VoiceService extends Service {
     }
 
     private void understand(Sound from, String heard) throws ReflectiveOperationException, IOException, InterruptedException {
-        List<Phrases.Command> commands = commands();
-        boolean talks = Voice.talks(this), wordy = chatting && talks && heard.split(" ").length > WORDY;
+        List<Phrases.Command> commands = known();
+        if (taught(from, heard, commands)) return;
+        // Câu "từ giờ tao nói..." mà chưa hiểu thì vẫn là lời dặn: đừng thấy trong đó có "hạ kính" mà hạ liền.
+        boolean rule = Routines.teaching(heard), talks = Voice.talks(this), wordy = rule || chatting && talks && heard.split(" ").length > WORDY;
         Phrases.Command command = wordy ? null : match(heard, commands);
         List<String> reply = Collections.emptyList();
         String unsure = "Nghe được: “" + heard + "”", title = "Không rõ lệnh", wish = "ra lệnh cho xe";
@@ -529,7 +630,7 @@ public class VoiceService extends Service {
                 Gemini.Answer answer = Gemini.ask(this, heard, talks ? new ArrayList<>(turns) : null);
                 wish = answer.wish;
                 Log.i(TAG, "Gemini: " + answer.titles);
-                command = Phrases.chosen(heard, answer.titles, commands);
+                if (!rule) command = Phrases.chosen(heard, answer.titles, commands);
                 wordy = false;
                 if (command == null && talks) {
                     boolean told = keep(heard, answer);
@@ -556,13 +657,127 @@ public class VoiceService extends Service {
                 return;
             }
         }
-        if (wordy) command = match(heard, commands); // không hỏi được Gemini thì tự hiểu lấy
+        if (wordy && !rule) command = match(heard, commands); // không hỏi được Gemini thì tự hiểu lấy
         if (command != null && talks) remember(heard, new Gemini.Answer(wish, Arrays.asList(command.title.split(", ")), ""));
         if (command == null && !reply.isEmpty()) speak(from, reply);
         else if (command == null) result(null, title, unsure);
-        else if (Config.NONE.equals(command.action)) result(null, "Đã thôi", "");
-        else if (Vehicle.needsConfirm(command.action)) ask(command);
+        else take(command, heard);
+    }
+
+    /** Hiểu rồi: việc nào phải hỏi lại thì hỏi, còn lại làm luôn. */
+    private void take(Phrases.Command command, String heard) {
+        List<String> actions = actions(command);
+        if (Config.NONE.equals(command.action)) result(null, "Đã thôi", "");
+        else if (command.action.startsWith(Routines.PREFIX)) {
+            if (needsConfirm(actions)) ask(command, command.title + " nha?", told(command) + ".\n", Clips.question(actions), ASK_MS);
+            else result(command, command.title, told(command));
+        } else if (needsConfirm(actions)) ask(command, command.title + " nha?", "", Clips.question(actions), ASK_MS);
         else result(command, command.title, "“" + heard + "”");
+    }
+
+    /** Từng việc của lệnh này: câu tự đặt thì có nhiều việc. */
+    private List<String> actions(Phrases.Command command) {
+        Routines.Routine routine = command.action.startsWith(Routines.PREFIX) ? Routines.find(this, command.action) : null;
+        List<String> all = new ArrayList<>();
+        for (String one : routine == null ? Collections.singletonList(command.action) : routine.actions()) all.addAll(one.startsWith(Vehicle.PREFIX) ? Vehicle.parts(one) : Collections.singletonList(one));
+        return all;
+    }
+
+    private String told(Phrases.Command command) {
+        Routines.Routine routine = Routines.find(this, command.action);
+        return routine == null ? "" : routine.told();
+    }
+
+    private static boolean needsConfirm(List<String> actions) {
+        for (String one : actions) if (one.startsWith(Vehicle.PREFIX) && Vehicle.needsConfirm(one)) return true;
+        return false;
+    }
+
+    /** "Từ giờ tao nói đi làm thì mở bản đồ, bật điều hòa", "quên câu đi làm đi". @return true là đúng kiểu câu đó, đã lo xong */
+    private boolean taught(Sound from, String heard, List<Phrases.Command> commands) {
+        Routines.Lesson lesson = Routines.learn(heard, commands);
+        String forget = lesson == null ? Routines.forgets(heard) : null;
+        if (lesson == null && forget == null) return false;
+        boolean talks = Gemini.ready(this) && Voice.talks(this); // không phải dạy câu mới thì để Gemini trò chuyện tiếp
+        if (forget != null) {
+            Routines.Routine old = Routines.named(this, forget);
+            if (old == null && talks) return false;
+            if (old != null) Routines.delete(this, old);
+            tell(old == null ? VoiceCard.FAIL : VoiceCard.DONE, old == null ? "Không có câu “" + forget + "”" : "Đã quên “" + old.name + "”", "");
+            return true;
+        }
+        if (lesson.routine == null && !lesson.list.isEmpty() && Gemini.ready(this)) { // tên app nằm giữa câu hay bị nghe chệch
+            waiting(from, "“" + heard + "”");
+            try {
+                List<String> titles = Gemini.jobs(this, lesson.list);
+                Log.i(TAG, "Gemini đoán việc: " + titles);
+                Routines.Lesson guessed = lesson.with(Phrases.taught(titles, commands));
+                if (guessed != null) lesson = guessed;
+            } catch (Exception e) {
+                Log.w(TAG, "không nhờ Gemini đoán việc được", e);
+            }
+            if (from.stopped) { // bấm thôi trong lúc chờ
+                done();
+                return true;
+            }
+            if (lesson.routine == null && !lesson.list.isEmpty() && talks) return false;
+        }
+        if (lesson.routine == null) tell(VoiceCard.FAIL, lesson.problem, lesson.more);
+        else if (!Routines.save(this, null, lesson.routine)) tell(VoiceCard.FAIL, "Đủ " + Routines.MOST + " câu rồi", "Nói “quên câu…” để bớt.");
+        else tell(VoiceCard.DONE, "Nhớ rồi: “" + lesson.routine.name + "”", lesson.routine.told());
+        return true;
+    }
+
+    /** Báo kết quả của việc làm ngay ở đây, không nhờ phần xử lý phím. */
+    private void tell(final int state, final String title, final String more) {
+        main.post(new Runnable() {
+            @Override public void run() {
+                finish(state, title, more);
+                sendBroadcast(KeyHook.command(VoiceService.this, "noi").putExtra("nghe", more.isEmpty() ? title : title + ". " + more));
+                if (chatting) next(NEXT_FAIL_MS);
+            }
+        });
+        done();
+    }
+
+    /** Việc này do chạm trên màn hình mà ra: hỏi lại thì chỉ cách chạm. */
+    private boolean byHand;
+
+    /** Chạm câu mẫu trong Cài đặt: làm y như vừa nói câu đó. */
+    private void typed(final String words) {
+        stopGreeting();
+        if (words == null || sound != null || asking != null) return;
+        byHand = true;
+        final Sound mine = new Sound(); // không mở micro, chỉ để giữ lượt
+        sound = mine;
+        chatting = false;
+        learnNames();
+        show(VoiceCard.BUSY, capital(words), "");
+        work.execute(new Runnable() {
+            @Override public void run() {
+                try {
+                    Log.i(TAG, "chạm: " + words);
+                    understand(mine, words.toLowerCase(Locale.ROOT));
+                } catch (Throwable t) {
+                    Log.w(TAG, "không làm được câu vừa chạm", t);
+                    result(null, "Giọng nói bị lỗi", Plain.sentence(Plain.why(t)));
+                }
+            }
+        });
+    }
+
+    /** Nút gán cho một câu tự đặt. Đang hỏi lại đúng câu đó mà bấm nữa là đồng ý. */
+    private void perform(String action, boolean byHand) {
+        if (asking != null) {
+            if (asking.command.action.equals(action)) pressed();
+            return;
+        }
+        stopGreeting();
+        if (sound != null) return; // đang nghe hay đang nói
+        this.byHand = byHand;
+        Routines.Routine routine = Routines.find(this, action);
+        if (routine == null) finish(VoiceCard.FAIL, "Câu này đã xóa", "Mở AutoKey chọn việc khác cho nút.");
+        else take(routine.command(), "");
     }
 
     /** "Từ giờ em tên là Bống nha": nhớ luôn cho những lần sau. */
@@ -647,22 +862,291 @@ public class VoiceService extends Service {
         }
     }
 
-    /** Kính và cửa sổ trời: hỏi lại bằng thẻ nổi, bấm nút lần nữa mới làm. */
-    private void ask(final Phrases.Command command) {
-        free();
+    // ---------------- hỏi lại ----------------
+
+    /**
+     * Kính với cửa sổ trời thì đọc to câu hỏi, gật rồi mới làm. Gật bằng nút hay bằng lời đều được, để yên là thôi.
+     *
+     * @param before lời dặn thêm, nằm trên dòng chỉ cách trả lời
+     */
+    private void ask(final Phrases.Command command, final String title, final String before, final String aloud, final long lasts) {
         main.post(new Runnable() {
             @Override public void run() {
+                if (asking != null) answered(asking);
                 sound = null;
-                asking = command;
-                askedAt = SystemClock.uptimeMillis();
+                boolean silent = KeyHook.inCall(VoiceService.this), hears = !silent && Voice.possible(VoiceService.this) && Voice.EAR.ready(VoiceService.this) && !loading.contains(Voice.EAR);
+                final Question q = asking = new Question(command, aloud, lasts, hears, silent);
                 Log.i(TAG, "hỏi lại: " + command.title);
-                show(VoiceCard.ASK, command.title + "?", "Bấm nút lần nữa để đồng ý");
-                main.removeCallbacks(forget);
-                main.postDelayed(forget, ASK_MS);
-                main.postDelayed(hide, ASK_MS);
+                boolean button = !byHand && (Config.howToTalk(VoiceService.this) != null || command.action.startsWith(Routines.PREFIX));
+                String how = button ? hears ? "Bấm nút, hay nói “đồng ý”" : "Bấm nút để đồng ý" : hears ? "Chạm vào đây, hay nói “đồng ý”" : "Chạm vào đây để đồng ý";
+                show(VoiceCard.ASK, title, before + how + "\nĐể yên là thôi");
+                waitFor(ALOUD_MS);
                 rest();
+                ear.execute(new Runnable() {
+                    @Override public void run() { askAloud(q); }
+                });
             }
         });
+    }
+
+    /** Hết chừng này mà chưa ai trả lời thì thôi. */
+    private void waitFor(long ms) {
+        main.removeCallbacks(forget);
+        main.postDelayed(forget, ms);
+        giveUpAt = SystemClock.uptimeMillis() + ms;
+    }
+
+    /** Câu hỏi này có câu trả lời rồi, hoặc hết giờ. Chạy ở luồng chính. @return false là đã xong từ trước */
+    private boolean answered(Question q) {
+        if (asking != q) return false;
+        asking = null;
+        q.over = true;
+        if (q.answer != null) q.answer.stopped = true;
+        main.removeCallbacks(forget);
+        return true;
+    }
+
+    /** Bấm nút, hay chạm vào thẻ, lúc đang hỏi. */
+    private void pressed() {
+        Question q = asking;
+        if (q == null) return;
+        if (SystemClock.uptimeMillis() - q.at < READ_MS) { // lỡ bấm dồn, chưa kịp đọc câu hỏi
+            Log.i(TAG, "bấm sớm quá, bỏ qua");
+            return;
+        }
+        Log.i(TAG, "đồng ý bằng tay");
+        if (answered(q)) result(q.command, q.command.title, told(q.command));
+    }
+
+    /** Đọc to câu hỏi rồi nghe trả lời. Loa hay micro có trục trặc thì vẫn còn cái thẻ với nút bấm. Chạy ở luồng ear. */
+    private void askAloud(final Question q) {
+        if (q.over) return;
+        if (q.silent) {
+            step(q, VoiceCard.PRESS);
+            return;
+        }
+        try {
+            hold();
+            if (q.hears) prepareToListen();
+            try {
+                Speaker.play(Clips.RATE, q.aloud, Clips.read(this, q.aloud), new Speaker.Listener() {
+                    @Override public boolean stopped() { return q.over || stopForCall(q); }
+
+                    @Override public boolean cutIn() { return othersTalk(); }
+
+                    @Override public void reading(String sentence) { Log.i(TAG, "hỏi to: " + sentence); }
+
+                    @Override public void level(final float level) {
+                        main.post(new Runnable() {
+                            @Override public void run() { pulse(level); }
+                        });
+                    }
+                });
+            } catch (Exception e) {
+                Log.w(TAG, "không đọc được câu hỏi", e);
+            }
+            step(q, q.hears ? VoiceCard.HEARS : VoiceCard.PRESS);
+            long until = SystemClock.uptimeMillis() + q.lasts;
+            while (q.hears && !q.over && SystemClock.uptimeMillis() < until - 200) hearAnswer(q, until - SystemClock.uptimeMillis());
+        } catch (Throwable t) {
+            Log.w(TAG, "không nghe được câu trả lời, còn nút bấm", t);
+            step(q, VoiceCard.PRESS);
+        } finally {
+            if (q.over || !q.hears) free();
+        }
+    }
+
+    private void step(final Question q, final int step) {
+        main.post(new Runnable() {
+            @Override public void run() {
+                if (asking != q || card == null) return;
+                waitFor(q.lasts);
+                card.ask(step, q.lasts);
+            }
+        });
+    }
+
+    /** Nghe một câu trả lời. Câu không phải trả lời thì bỏ qua, nghe tiếp tới hết giờ. Chạy ở luồng ear. */
+    private void hearAnswer(final Question q, long left) throws IOException, InterruptedException, ExecutionException {
+        final Sound from = newSound().answer(left);
+        q.answer = from;
+        if (q.over) return;
+        final float[] said;
+        final Live live = new Live(work) {
+            @Override String decode(float[] samples) throws IOException { return VoiceService.this.decode(samples); }
+
+            @Override int heard(String text) {
+                Log.i(TAG, "trả lời dở: " + text);
+                return Phrases.reply(text, q.aloud) == Phrases.UNCLEAR ? 0 : ANSWERED_MS;
+            }
+        };
+        try {
+            from.open();
+            said = from.listen(new Sound.Level() {
+                @Override public boolean cutIn() { return othersTalk() && !stopForCall(q); }
+
+                @Override public void at(final float level) {
+                    stopForCall(q);
+                    main.post(new Runnable() {
+                        @Override public void run() { pulse(level); }
+                    });
+                }
+
+                @Override public int soFar(float[] all, int length) { return live.soFar(all, length); }
+            });
+        } finally {
+            from.close();
+            live.end();
+        }
+        if (q.over || !from.spoke) return;
+        final String heard = work.submit(new Callable<String>() {
+            @Override public String call() throws IOException { return decode(said); }
+        }).get();
+        final int reply = Phrases.reply(heard, q.aloud);
+        Log.i(TAG, "nghe trả lời: " + heard + (reply == Phrases.YES ? " → đồng ý" : reply == Phrases.NO ? " → thôi" : ""));
+        final Phrases.Command other = reply == Phrases.UNCLEAR ? otherOrder(q, heard) : null;
+        if (reply == Phrases.UNCLEAR && other == null) return;
+        q.over = true; // khỏi nghe thêm. Luồng chính còn chốt lại: có khi vừa hết giờ
+        main.post(new Runnable() {
+            @Override public void run() {
+                if (!answered(q)) return;
+                if (reply == Phrases.YES) result(q.command, q.command.title, told(q.command));
+                else if (other != null) take(other, heard);
+                else {
+                    free();
+                    finish(VoiceCard.INFO, "Đã thôi", "");
+                    if (chatting) next(NEXT_MS);
+                }
+            }
+        });
+    }
+
+    /** Trả lời dứt khoát rồi thì im chừng này là đủ. */
+    private static final int ANSWERED_MS = 350;
+
+    /** Máy hỏi mà người ta ra lệnh khác: bỏ câu cũ, làm lệnh mới. Phải nói rõ từng chữ, kẻo tiếng loa vọng lại cũng thành lệnh. */
+    private Phrases.Command otherOrder(Question q, String heard) {
+        Phrases.Command c = match(heard, known());
+        return c == null || c.action.equals(q.command.action) || Phrases.pause(heard, c, known()) == 0 ? null : c;
+    }
+
+    /** Có điện thoại gọi tới lúc đang hỏi: thôi luôn. */
+    private boolean stopForCall(final Question q) {
+        long now = SystemClock.elapsedRealtime();
+        if (q.over || now - callAsked < CALL_CHECK_MS) return q.over;
+        callAsked = now;
+        if (!KeyHook.inCall(this)) return false;
+        Log.i(TAG, "có điện thoại, thôi hỏi");
+        main.post(new Runnable() {
+            @Override public void run() {
+                if (!answered(q)) return;
+                chatting = false;
+                free();
+                hide.run();
+            }
+        });
+        return true;
+    }
+
+    // ---------------- nhắc, chào ----------------
+
+    /** Lời nhắc thì chờ lâu hơn: người ta đang tháo dây, lấy đồ. */
+    private static final long REMIND_MS = 9_000;
+    static final String LEFT_GLASS = "Kính còn mở, đóng lại nha?", LEFT_ROOF = "Cửa sổ trời còn mở, đóng lại nha?", LEFT_BOTH = "Kính với cửa sổ trời còn mở, đóng lại nha?";
+
+    /** Tắt máy mà mấy tấm này còn mở: nhắc, gật thì đóng giùm. */
+    private void remind(int glass) {
+        stopGreeting();
+        byHand = false;
+        boolean roof = (glass & Vehicle.ROOF) != 0;
+        String left = Vehicle.left(glass);
+        if (sound != null || asking != null) KeyHook.say(this, left);
+        else ask(new Phrases.Command(Vehicle.glass(glass, 0), Vehicle.closing(glass)), left, "", !roof ? LEFT_GLASS : glass == Vehicle.ROOF ? LEFT_ROOF : LEFT_BOTH, REMIND_MS);
+    }
+
+    /** Đang chào, null là không. */
+    private Sound greeting;
+
+    /** Đang chào mà có việc khác thì thôi chào, làm việc đó. */
+    private void stopGreeting() {
+        if (sound == null || sound != greeting) return;
+        greeting.stopped = true;
+        sound = greeting = null;
+        dropGemini();
+    }
+
+    /** Máy vừa lên thì mạng chưa có ngay. */
+    private static final long NET_MS = 12_000;
+
+    /** Lên xe thì chào một câu. Có Gemini thì nó chào theo vai chủ xe giao, không thì đọc câu có sẵn. @param degrees null là không biết ngoài trời mấy độ */
+    private void greet(final String degrees) {
+        if (sound != null || asking != null || KeyHook.inCall(this)) return;
+        final Sound mine = greeting = sound = new Sound(); // không mở micro, chỉ để giữ lượt
+        work.execute(new Runnable() {
+            @Override public void run() {
+                try {
+                    greet(mine, degrees);
+                } catch (Throwable t) {
+                    Log.w(TAG, "không chào được", t);
+                }
+                main.post(new Runnable() {
+                    @Override public void run() {
+                        if (sound != mine) { // người ta bấm nút rồi
+                            if (sound == null && asking == null) free();
+                            return;
+                        }
+                        sound = greeting = null;
+                        free();
+                        hide.run();
+                        rest();
+                    }
+                });
+            }
+        });
+    }
+
+    private void greet(final Sound mine, String degrees) throws IOException, InterruptedException {
+        String part = Greeting.partOfDay(new Date());
+        final String name = Config.geminiName(this);
+        List<String> words = Collections.emptyList();
+        if (Voice.talks(this)) {
+            for (long until = SystemClock.uptimeMillis() + NET_MS; !Gemini.ready(this) && !mine.stopped && SystemClock.uptimeMillis() < until; ) Thread.sleep(500);
+            if (Gemini.ready(this)) try {
+                words = Greeting.trimmed(Gemini.ask(this, Greeting.wanted(part, degrees), Collections.<Gemini.Turn>emptyList()).words);
+            } catch (Exception e) {
+                Log.w(TAG, "Gemini không chào được, đọc câu có sẵn", e);
+            }
+            if (words.isEmpty()) words = Collections.singletonList(Greeting.plain(part, degrees));
+        }
+        if (mine.stopped) return;
+        Speaker.Listener listener = new Speaker.Listener() {
+            @Override public boolean stopped() { return stopForCall(mine); }
+
+            @Override public boolean cutIn() { return othersTalk(); }
+
+            @Override public void reading(final String sentence) {
+                Log.i(TAG, "chào: " + sentence);
+                main.post(new Runnable() {
+                    @Override public void run() { if (sound == mine && !mine.stopped) show(VoiceCard.TALK, sentence, name); }
+                });
+            }
+
+            @Override public void level(final float level) {
+                main.post(new Runnable() {
+                    @Override public void run() { pulse(level); }
+                });
+            }
+        };
+        if (words.isEmpty()) {
+            String clip = Greeting.plain(part, null);
+            float[] samples = Clips.read(this, clip);
+            hold();
+            Speaker.play(Clips.RATE, clip, samples, listener);
+        } else {
+            Speaker.Reader voice = reader();
+            hold();
+            Speaker.say(voice, words, ear, listener);
+        }
     }
 
     /** Lệnh có sẵn, cộng mọi app có icon của người đang ngồi trước màn hình. */
@@ -677,17 +1161,24 @@ public class VoiceService extends Service {
             List<String> names = Phrases.names(a.packageName, label);
             all.add(Phrases.openApp(Config.APP_PREFIX + a.packageName + "/" + a.name, label, names));
         }
+        for (Routines.Routine r : Routines.all(this)) all.add(r.command());
         return all;
     }
 
     private void result(final Phrases.Command command, String said, final String more) {
         final String title = chatting && "Đã thôi".equals(said) ? OVER : said;
-        if (command == null || !command.action.startsWith(Vehicle.PREFIX) && !SMALL.contains(command.action)) chatting = false;
+        boolean small = command != null, some = false;
+        if (command != null) for (String one : actions(command)) {
+            some |= one.startsWith(Vehicle.PREFIX);
+            small &= one.startsWith(Vehicle.PREFIX) || SMALL.contains(one);
+        }
+        final boolean car = some;
+        if (!small) chatting = false;
         free(); // trước khi làm: “phát nhạc” phải thấy nhạc đang chạy hay không
         main.post(new Runnable() {
             @Override public void run() {
                 // Lệnh cho xe: chưa biết xe có làm không, chờ phần xử lý phím báo lại rồi mới hiện dấu tích.
-                if (command != null && command.action.startsWith(Vehicle.PREFIX)) working(title, more);
+                if (car) working(title, more);
                 else {
                     finish(command != null ? VoiceCard.DONE : "Đã thôi".equals(title) || OVER.equals(title) ? VoiceCard.INFO
                             : title.startsWith(STILL_LOADING) ? VoiceCard.LOADING : VoiceCard.FAIL, title, more);
@@ -726,31 +1217,46 @@ public class VoiceService extends Service {
 
     // ---------------- thẻ nổi ----------------
 
-    /** Thẻ nhỏ ở giữa mép trên, không chặn chạm vào app bên dưới. */
+    private static final int NO_TOUCH = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+
+    /** Thẻ nhỏ ở giữa mép trên, không chặn chạm vào app bên dưới. Chỉ lúc hỏi lại mới chạm được: chạm vào là đồng ý. */
     private void show(int state, String title, String more) {
         main.removeCallbacks(hide);
         main.removeCallbacks(remove);
+        int touch = state == VoiceCard.ASK ? 0 : NO_TOUCH;
         if (card == null) {
             card = new VoiceCard(this);
+            card.setOnTouchListener(new View.OnTouchListener() {
+                @Override public boolean onTouch(View v, MotionEvent e) {
+                    if (e.getAction() == MotionEvent.ACTION_UP && card != null && card.covers(e.getX(), e.getY())) pressed();
+                    return true;
+                }
+            });
             WindowManager.LayoutParams place = new WindowManager.LayoutParams(card.windowWidth(), card.windowHeight(),
                     WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | touch
                             | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
                     PixelFormat.TRANSLUCENT);
             place.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
             place.y = Math.round(38 * getResources().getDisplayMetrics().heightPixels / 720f);
             place.setTitle("AutoKey nghe");
             getSystemService(WindowManager.class).addView(card, place);
+        } else {
+            WindowManager.LayoutParams place = (WindowManager.LayoutParams) card.getLayoutParams();
+            if ((place.flags & NO_TOUCH) != touch) {
+                place.flags ^= NO_TOUCH;
+                getSystemService(WindowManager.class).updateViewLayout(card, place);
+            }
         }
         cardTitle = title;
-        card.show(state, title, more, ASK_MS);
+        card.show(state, title, more);
     }
 
     private String cardTitle;
 
     /** Sóng âm chạy theo tiếng nói: người nói biết là máy đang nghe. */
     private void pulse(float level) {
-        if (card != null && sound != null) card.level(level);
+        if (card != null && (sound != null || asking != null)) card.level(level);
     }
 
     private void log(String title, String more) {
@@ -767,6 +1273,7 @@ public class VoiceService extends Service {
     private void finish(int state, String title, String more) {
         log(title, more);
         show(state, title, more);
+        if (!chatting && (state == VoiceCard.DONE || state == VoiceCard.FAIL)) Chime.ring(main, state == VoiceCard.DONE);
         main.postDelayed(hide, state == VoiceCard.FAIL || state == VoiceCard.LOADING ? SHOW_LONG_MS : SHOW_MS);
     }
 

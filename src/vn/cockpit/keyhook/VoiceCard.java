@@ -10,9 +10,13 @@ import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.os.SystemClock;
 import android.text.Layout;
+import android.text.SpannableString;
+import android.text.Spanned;
 import android.text.StaticLayout;
 import android.text.TextPaint;
 import android.text.TextUtils;
+import android.text.style.CharacterStyle;
+import android.text.style.UpdateAppearance;
 import android.view.View;
 
 /**
@@ -32,8 +36,13 @@ final class VoiceCard extends View {
 
     /** Cỡ của cửa sổ và của thẻ, tính theo màn hình cao 720. */
     private static final float WIDTH = 760, HEIGHT = 170, EDGE = 16, PILL = 88, ORB = 54, PAD = 17, TEXT_MAX = 440, TALK_MAX = 570, RIGHT = 32;
-    /** Dải sóng âm: mỗi vạch là một nhịp 50 ms của micro. */
-    private static final int BARS = 30;
+    /** Lúc hỏi lại: máy đang đọc câu hỏi; đang nghe trả lời; không nghe được, chỉ còn bấm nút. */
+    static final int ALOUD = 0, HEARS = 1, PRESS = 2;
+    /** Vạch cạn dần ở mép dưới lúc hỏi lại. */
+    private static final float REST = 3, REST_LIFT = 9, REST_SIDE = 34;
+
+    /** Dải sóng âm: mỗi vạch là một nhịp 50 ms của micro. Có chữ rồi thì dải ngắn lại, nhường chỗ. */
+    private static final int BARS = 30, FEW_BARS = 16;
     private static final float BAR = 3.2f, GAP = 3f, WAVE = BARS * (BAR + GAP), WAVE_GAP = 26, WAVE_TALL = 44;
     private static final float STEP_MS = 50;
 
@@ -50,9 +59,14 @@ final class VoiceCard extends View {
 
     private int state = -1;
     private StaticLayout title, more;
-    private float width, height, fromWidth, fromHeight;
+    private String titleText = "";
+    /** Chữ trên thẻ vẫn là câu cũ thì đứng yên, khỏi hiện lại từ đầu. Và chữ đó có phải lời đang nghe dở không. */
+    private boolean steady, live;
+    private float width, height, waves, fromWidth, fromHeight, fromWaves;
     private int color, fromColor;
-    private long born, changedAt, leftAt, askUntil, askFor;
+    private long born, changedAt, leftAt;
+    private int asking;
+    private long restAt, restFor;
 
     VoiceCard(Context c) {
         super(c);
@@ -76,43 +90,122 @@ final class VoiceCard extends View {
         return Math.round(HEIGHT * unit);
     }
 
-    /** @param lasts chỉ dùng cho ASK: còn chừng này nữa là thôi */
-    void show(int state, String titleText, String moreText, long lasts) {
+    void show(int state, String titleText, String moreText) {
         long now = SystemClock.uptimeMillis();
         boolean first = this.state < 0 || leftAt != 0;
         if (first) born = now;
         leftAt = 0;
-        float at = progress(now, changedAt, CHANGE_MS);
-        fromWidth = mix(fromWidth, width, at);
-        fromHeight = mix(fromHeight, height, at);
-        fromColor = blend(fromColor, color, at);
+        settle(now);
         if ((state == LISTEN || state == TALK) && this.state != state) {
             java.util.Arrays.fill(levels, 0);
             loud = 0;
             levelAt = now;
         }
+        steady = !first && titleText.equals(this.titleText) && (state == TALK) == (this.state == TALK);
+        live = false;
         this.state = state;
-        askFor = lasts;
-        askUntil = now + lasts;
+        this.titleText = titleText;
         color = COLORS[state];
         title = lay(titleText, state == TALK ? small : big, state == TALK ? TALK_MAX : TEXT_MAX);
-        more = moreText.isEmpty() ? null : lay(moreText, small, state == TALK ? TALK_MAX : TEXT_MAX);
-        float words = Math.max(wide(title), more == null ? 0 : wide(more));
-        float tall = title.getHeight() + (more == null ? 0 : more.getHeight() + 3 * unit);
-        width = (PAD + ORB + PAD + RIGHT) * unit + words + (state == LISTEN ? (WAVE_GAP + WAVE) * unit : 0);
-        height = Math.min((HEIGHT - 2 * EDGE) * unit, Math.max(PILL * unit, tall + 30 * unit));
-        changedAt = now;
+        int line = state == ASK ? moreText.indexOf('\n') : -1;
+        CharSequence below = moreText;
+        if (line > 0) { // dòng đầu là việc cần làm, cho nổi lên
+            SpannableString lit = new SpannableString(moreText);
+            lit.setSpan(new Ink(alpha(color, 0), color, now + CHANGE_MS / 2, CHANGE_MS / 2), 0, line, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            below = lit;
+        }
+        more = moreText.isEmpty() ? null : lay(below, small, state == TALK ? TALK_MAX : TEXT_MAX);
+        asking = ALOUD;
+        restFor = 0;
+        resize(now, state == LISTEN ? BARS : 0);
         if (first) { // mới hiện ra: đứng đúng cỡ luôn, khỏi co giãn từ thẻ cũ
             fromWidth = width;
             fromHeight = height;
+            fromWaves = waves;
             fromColor = color;
         }
-        setContentDescription(moreText.isEmpty() ? titleText : titleText + ". " + moreText);
+        setContentDescription((moreText.isEmpty() ? titleText : titleText + ". " + moreText).replace('\n', ' '));
         invalidate();
+    }
+
+    /** Nghe tới đâu hiện tới đó: chữ cũ đứng yên, chữ mới hiện dần. Dài quá hai dòng thì bỏ bớt khúc đầu. */
+    void words(String text) {
+        if (state != LISTEN || leftAt != 0) return;
+        long now = SystemClock.uptimeMillis();
+        String old = live ? titleText : "";
+        settle(now);
+        steady = live = true;
+        titleText = text;
+        int same = 0;
+        while (same < old.length() && same < text.length() && old.charAt(same) == text.charAt(same)) same++;
+        same = same == text.length() ? same : text.lastIndexOf(' ', same) + 1; // đổi nửa chữ thì coi như cả chữ mới
+        for (int from = 0; ; from = text.indexOf(' ', from) + 1) {
+            SpannableString shown = new SpannableString(from == 0 ? text : "… " + text.substring(from));
+            int fresh = Math.max(0, same - from + (from == 0 ? 0 : 2));
+            if (fresh < shown.length()) shown.setSpan(new Ink(alpha(color, 0), color, now, CHANGE_MS), fresh, shown.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            title = lay(shown, big, TEXT_MAX);
+            if (title.getEllipsisCount(title.getLineCount() - 1) == 0 || text.indexOf(' ', from) < 0) break;
+        }
+        more = null;
+        resize(now, FEW_BARS);
+        setContentDescription(text);
+        invalidate();
+    }
+
+    /** Đang hỏi lại mà sang bước khác. @param lasts còn chờ chừng này nữa là thôi */
+    void ask(int asking, long lasts) {
+        if (state != ASK) return;
+        this.asking = asking;
+        restAt = SystemClock.uptimeMillis();
+        restFor = lasts;
+        invalidate();
+    }
+
+    /** Thẻ đang co giãn dở mà đổi tiếp thì đi từ chỗ đang đứng. */
+    private void settle(long now) {
+        float at = progress(now, changedAt, CHANGE_MS);
+        fromWidth = mix(fromWidth, width, at);
+        fromHeight = mix(fromHeight, height, at);
+        fromWaves = mix(fromWaves, waves, at);
+        fromColor = blend(fromColor, color, at);
+    }
+
+    private void resize(long now, int bars) {
+        float words = Math.max(wide(title), more == null ? 0 : wide(more));
+        waves = bars * (BAR + GAP) * unit;
+        width = (PAD + ORB + PAD + RIGHT) * unit + words + (bars > 0 ? WAVE_GAP * unit + waves : 0);
+        height = Math.min((HEIGHT - 2 * EDGE) * unit, Math.max(PILL * unit, tall() + (state == ASK ? 38 : 30) * unit));
+        changedAt = now;
+    }
+
+    private float tall() {
+        return title.getHeight() + (more == null ? 0 : more.getHeight() + 3 * unit);
+    }
+
+    /** Chữ đổi màu theo lúc vẽ, để hiện dần được mà khỏi xếp lại chữ. */
+    private static final class Ink extends CharacterStyle implements UpdateAppearance {
+        private final int from, to;
+        private final long at, lasts;
+
+        Ink(int from, int to, long at, long lasts) {
+            this.from = from;
+            this.to = to;
+            this.at = at;
+            this.lasts = lasts;
+        }
+
+        @Override public void updateDrawState(TextPaint paint) {
+            paint.setColor(blend(from, to, progress(SystemClock.uptimeMillis(), at, lasts)));
+        }
     }
 
     int state() {
         return state;
+    }
+
+    /** Chỗ này có nằm trên thẻ không: cửa sổ rộng hơn thẻ. */
+    boolean covers(float x, float y) {
+        return box.contains(x, y);
     }
 
     void leave() {
@@ -129,7 +222,7 @@ final class VoiceCard extends View {
         levelAt = SystemClock.uptimeMillis();
     }
 
-    private StaticLayout lay(String words, TextPaint paint, float max) {
+    private StaticLayout lay(CharSequence words, TextPaint paint, float max) {
         return StaticLayout.Builder.obtain(words, 0, words.length(), paint, Math.round(max * unit))
                 .setMaxLines(2).setEllipsize(TextUtils.TruncateAt.END).setIncludePad(false)
                 .setBreakStrategy(Layout.BREAK_STRATEGY_BALANCED).build();
@@ -166,10 +259,9 @@ final class VoiceCard extends View {
         if (now - born < ENTER_MS && changedAt == born) words = 1;
         int clip = canvas.save();
         canvas.clipRect(box);
-        float x = left + (PAD + ORB + PAD) * unit, tall = title.getHeight() + (more == null ? 0 : more.getHeight() + 3 * unit);
-        canvas.translate(x, orbY - tall / 2);
-        big.setColor(alpha(TEXT, words));
-        if (state == TALK) small.setColor(alpha(TEXT, words));
+        if (state == ASK) rest(canvas, tint, now);
+        canvas.translate(left + (PAD + ORB + PAD) * unit, orbY - tall() / 2 - (state == ASK ? 4 * unit : 0));
+        (state == TALK ? small : big).setColor(alpha(TEXT, steady ? 1 : words));
         title.draw(canvas);
         if (more != null) {
             canvas.translate(0, title.getHeight() + 3 * unit);
@@ -177,7 +269,7 @@ final class VoiceCard extends View {
             more.draw(canvas);
         }
         canvas.restoreToCount(clip);
-        if (state == LISTEN) wave(canvas, box.right - (RIGHT + WAVE) * unit, orbY, now, words);
+        if (state == LISTEN) wave(canvas, box.right - RIGHT * unit, orbY, now, mix(fromWaves, waves, change), steady ? 1 : words);
         canvas.restoreToCount(layer);
 
         if (state == BUSY && in == 1 && change == 1 && out == 0) postInvalidateDelayed(33); // chip đang bận hiểu câu nói, vẽ thưa thôi
@@ -207,7 +299,7 @@ final class VoiceCard extends View {
 
     private void orb(Canvas canvas, float x, float y, int tint, long now) {
         float r = ORB / 2 * unit;
-        if (state == LISTEN || state == TALK) { // quầng sáng thở theo giọng
+        if (state == LISTEN || state == TALK || state == ASK) { // quầng sáng thở theo giọng
             loud += (levels[BARS] - loud) * 0.18f;
             fill.setColor(alpha(tint, 0.14f));
             canvas.drawCircle(x, y, r + (1 + 9 * loud) * unit, fill);
@@ -227,18 +319,11 @@ final class VoiceCard extends View {
                     canvas.drawCircle(x + (i - 1) * 11 * unit, y - 3 * unit * Math.max(0, beat), 3.4f * unit, fill);
                 }
                 break;
-            case ASK: {
-                float rest = Math.max(0, Math.min(1, (askUntil - now) / (float) askFor)), ring = r - 1.5f * unit;
-                stroke.setColor(alpha(tint, 0.22f));
-                canvas.drawCircle(x, y, ring, stroke);
-                stroke.setColor(tint);
-                canvas.drawArc(x - ring, y - ring, x + ring, y + ring, -90, -360 * rest, false, stroke);
-                big.setColor(tint);
-                big.setTextAlign(Paint.Align.CENTER);
-                canvas.drawText(String.valueOf((int) Math.ceil(rest * askFor / 1000)), x, y - (big.ascent() + big.descent()) / 2, big);
-                big.setTextAlign(Paint.Align.LEFT);
+            case ASK:
+                if (asking == ALOUD) speaker(canvas, x, y);
+                else if (asking == HEARS) mic(canvas, x, y);
+                else finger(canvas, x, y, now);
                 break;
-            }
             case TALK:
                 for (int i = 0; i < 4; i++) {
                     float beat = 0.5f + 0.5f * (float) Math.sin(now / 95.0 + i * 1.7), half = (3 + 11 * loud * beat) * unit, at = x + (i - 1.5f) * 8 * unit;
@@ -273,6 +358,46 @@ final class VoiceCard extends View {
         canvas.drawLine(x, y + 8.5f * unit, x, y + 13 * unit, stroke);
     }
 
+    /** Cái loa, vành sóng xòe theo tiếng đọc. */
+    private void speaker(Canvas canvas, float x, float y) {
+        path.rewind();
+        path.moveTo(x - 13 * unit, y - 4.5f * unit);
+        path.lineTo(x - 7.5f * unit, y - 4.5f * unit);
+        path.lineTo(x - 0.5f * unit, y - 10.5f * unit);
+        path.lineTo(x - 0.5f * unit, y + 10.5f * unit);
+        path.lineTo(x - 7.5f * unit, y + 4.5f * unit);
+        path.lineTo(x - 13 * unit, y + 4.5f * unit);
+        path.close();
+        canvas.drawPath(path, fill);
+        stroke.setStrokeWidth(2.4f * unit);
+        int color = stroke.getColor();
+        for (int i = 0; i < 2; i++) {
+            float ring = (6.5f + 6 * i) * unit;
+            stroke.setColor(alpha(color, i == 0 ? 1 : 0.35f + 0.65f * Math.min(1, loud * 2)));
+            canvas.drawArc(x - ring, y - ring, x + ring, y + ring, -45, 90, false, stroke);
+        }
+        stroke.setColor(color);
+    }
+
+    /** Chấm tròn bị nhấn: chỉ còn cách bấm nút. */
+    private void finger(Canvas canvas, float x, float y, long now) {
+        float beat = 0.5f + 0.5f * (float) Math.sin(now / 260.0);
+        canvas.drawCircle(x, y, (6 + 1.5f * beat) * unit, fill);
+        stroke.setStrokeWidth(2.4f * unit);
+        canvas.drawCircle(x, y, (13 + 1.5f * beat) * unit, stroke);
+    }
+
+    /** Còn chờ bao lâu nữa: vạch mảnh cạn dần, khỏi đếm số kẻo tưởng phải chờ hết giờ. */
+    private void rest(Canvas canvas, int tint, long now) {
+        float left = box.left + REST_SIDE * unit, right = box.right - REST_SIDE * unit, y = box.bottom - REST_LIFT * unit;
+        float rest = restFor == 0 ? 1 : Math.max(0, Math.min(1, 1 - (now - restAt) / (float) restFor));
+        stroke.setStrokeWidth(REST * unit);
+        stroke.setColor(alpha(tint, 0.2f));
+        canvas.drawLine(left, y, right, y, stroke);
+        stroke.setColor(tint);
+        if (rest > 0) canvas.drawLine(left, y, left + (right - left) * rest, y, stroke);
+    }
+
     /** Dấu tích chạy từ đầu tới cuối nét. */
     private void tick(Canvas canvas, float x, float y, float at) {
         if (at <= 0) return;
@@ -286,20 +411,20 @@ final class VoiceCard extends View {
         canvas.drawPath(path, stroke);
     }
 
-    /** Vạch mới vào từ bên phải, trôi dần sang trái rồi mờ đi. */
-    private void wave(Canvas canvas, float x, float y, long now, float shown) {
+    /** Vạch mới vào từ bên phải, trôi dần sang trái rồi mờ đi. @param wide dải rộng chừng này */
+    private void wave(Canvas canvas, float right, float y, long now, float wide, float shown) {
         if (shown <= 0) return;
-        float slide = Math.min(1, (now - levelAt) / STEP_MS), step = (BAR + GAP) * unit, wide = BAR * unit;
+        float slide = Math.min(1, (now - levelAt) / STEP_MS), step = (BAR + GAP) * unit, bar = BAR * unit, most = WAVE * unit;
         int saved = canvas.save();
-        canvas.translate(x, 0);
+        canvas.translate(right - most, 0);
         for (int i = 0; i <= BARS; i++) {
-            float at = (i - slide) * step;
-            if (at < 0 || at > (WAVE - BAR) * unit) continue;
-            float edge = Math.min(1, Math.min(at, (WAVE - BAR) * unit - at) / (34 * unit));
+            float at = (i - slide) * step, in = at - (most - wide);
+            if (in < 0 || at > most - bar) continue;
+            float edge = Math.min(1, Math.min(in, most - bar - at) / (Math.min(34 * unit, wide / 4)));
             float idle = 0.05f + 0.035f * (float) Math.sin(now / 260.0 + i * 0.55); // chưa ai nói thì gợn nhẹ, biết là máy còn sống
-            float half = Math.max(wide / 2, Math.min(1, Math.max(idle, levels[i])) * WAVE_TALL / 2 * unit);
+            float half = Math.max(bar / 2, Math.min(1, Math.max(idle, levels[i])) * WAVE_TALL / 2 * unit);
             wave.setAlpha(Math.round(255 * shown * (0.15f + 0.85f * edge)));
-            canvas.drawRoundRect(at, y - half, at + wide, y + half, wide / 2, wide / 2, wave);
+            canvas.drawRoundRect(at, y - half, at + bar, y + half, bar / 2, bar / 2, wave);
         }
         canvas.restoreToCount(saved);
     }

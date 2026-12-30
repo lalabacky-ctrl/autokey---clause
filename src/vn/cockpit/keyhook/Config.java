@@ -185,6 +185,62 @@ final class Config {
         Settings.Global.putInt(c.getContentResolver(), TALK, on ? 1 : 0);
     }
 
+    private static final String REMIND = "autokey_nhac_kinh", GREET = "autokey_chao", GREETED = "autokey_chao_luc", TELLS_PARKED = "autokey_xe_bao_tat_may";
+
+    /** Tắt máy mà kính còn mở thì nhắc. Mặc định là có. */
+    static boolean reminds(Context c) {
+        return Settings.Global.getInt(c.getContentResolver(), REMIND, 1) != 0;
+    }
+
+    static void setReminds(Context c, boolean on) {
+        Settings.Global.putInt(c.getContentResolver(), REMIND, on ? 1 : 0);
+    }
+
+    /** Lên xe thì chào. Chưa ai chọn thì theo Gemini: có nó trò chuyện thì nó chào, không thì im. */
+    static boolean greets(Context c) {
+        int chosen = Settings.Global.getInt(c.getContentResolver(), GREET, -1);
+        return chosen < 0 ? geminiOn(c) && talks(c) : chosen != 0;
+    }
+
+    static void setGreets(Context c, boolean on) {
+        Settings.Global.putInt(c.getContentResolver(), GREET, on ? 1 : 0);
+    }
+
+    /** Lần chào gần nhất, theo giờ của máy. */
+    static long greetedAt(Context c) {
+        return Settings.Global.getLong(c.getContentResolver(), GREETED, 0);
+    }
+
+    static void setGreetedAt(Context c, long at) {
+        Settings.Global.putLong(c.getContentResolver(), GREETED, at);
+    }
+
+    /** Xe có cho biết lúc tắt máy và kính đang mở không. Chưa hỏi được thì coi như có. */
+    static boolean tellsParked(Context c) {
+        return Settings.Global.getInt(c.getContentResolver(), TELLS_PARKED, 1) != 0;
+    }
+
+    static void setTellsParked(Context c, boolean can) {
+        if (tellsParked(c) != can) Settings.Global.putInt(c.getContentResolver(), TELLS_PARKED, can ? 1 : 0);
+    }
+
+    private static final String CHOOSE = "autokey_chon";
+
+    /** Màn hình AutoKey đang mở mà bấm trúng ô còn trống: nhờ nó mở hộp chọn của ô đó. Ghi cả giờ để bấm lại đúng ô cũ vẫn tính là mới. */
+    static void choose(Context c, String key, int slot) {
+        Settings.Global.putString(c.getContentResolver(), CHOOSE, key + ":" + slot + ":" + System.currentTimeMillis());
+    }
+
+    /** @return nút, số của ô */
+    static String[] choosing(Context c) {
+        String v = Settings.Global.getString(c.getContentResolver(), CHOOSE);
+        return v == null ? null : v.split(":");
+    }
+
+    static Uri chooseUri() {
+        return Settings.Global.getUriFor(CHOOSE);
+    }
+
     /** Nhờ Gemini hiểu câu lạ: rỗng là tắt, còn lại là một trong ba trạng thái dưới. Mã khóa không nằm ở đây, xem Gemini. */
     static final String GEMINI_ON = "co", GEMINI_TRYING = "thu", GEMINI_FAILED = "loi:";
     private static final String GEMINI = "autokey_gemini";
@@ -416,6 +472,10 @@ final class Config {
             ActivityInfo entry = entry(pm, action);
             if (entry != null) return "Mở " + entry.loadLabel(pm);
             return "App đã gỡ (" + appOf(action) + ")";
+        }
+        if (action.startsWith(Routines.PREFIX)) {
+            String name = action.substring(Routines.PREFIX.length());
+            return Routines.find(c, action) == null ? "Câu đã xóa (" + name + ")" : "“" + name + "”";
         }
         if (action.startsWith(BACK_PREFIX)) return "Về " + appName(c, action.substring(BACK_PREFIX.length()));
         if (action.startsWith(PLAYER_PREFIX)) return appName(c, action.substring(PLAYER_PREFIX.length()));

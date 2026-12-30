@@ -69,6 +69,11 @@ public class Car {
                     }
                 }, new IntentFilter("test.fakecar.KEY"));
                 app.registerReceiver(new BroadcastReceiver() {
+                    @Override public void onReceive(Context c, Intent i) { // prop, vung, và so (số nguyên) hoặc le (số lẻ)
+                        PROPERTY.put(i.getIntExtra("prop", 0), i.getIntExtra("vung", 0), i.hasExtra("le") ? (Object) i.getFloatExtra("le", 0) : (Object) i.getIntExtra("so", 0));
+                    }
+                }, new IntentFilter("test.fakecar.DAT"));
+                app.registerReceiver(new BroadcastReceiver() {
                     @Override public void onReceive(Context c, Intent i) {
                         xegia.NhacXe.dat(i.getIntExtra("state", 0));
                     }

@@ -68,6 +68,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -77,14 +78,14 @@ public class SettingsActivity extends Activity {
     private static final int BG_TOP = 0xFF0A0D13;
     private static final int BG_BOTTOM = 0xFF151C2A;
     private static final int PANEL = 0xFF171D2A;
-    private static final int TEXT = 0xFFF2F4F8;
-    private static final int MUTED = 0xFFA3ACBE;
-    private static final int FAINT = 0xFF8C96AB;
+    static final int TEXT = 0xFFF2F4F8;
+    static final int MUTED = 0xFFA3ACBE;
+    static final int FAINT = 0xFF8C96AB;
     private static final int GHOST = 0xFFC6CEDD;
     private static final int LINE = 0x1AFFFFFF;
-    private static final int OK = 0xFF4CD08A;
-    private static final int BAD = 0xFFFF7A6B;
-    private static final int START_COLOR = 0xFFFFB454;
+    static final int OK = 0xFF4CD08A;
+    static final int BAD = 0xFFFF7A6B;
+    static final int START_COLOR = 0xFFFFB454;
     /** Cỡ màn hình lúc thiết kế. Mọi kích thước nhân theo màn hình thật nên màn nào cũng cùng một bố cục. */
     private static final float DESIGN_WIDTH = 1280, DESIGN_HEIGHT = 680;
     /** Đã gọi phần xử lý phím dậy mà chừng này giây chưa thấy trả lời thì báo là chưa chạy. */
@@ -122,12 +123,17 @@ public class SettingsActivity extends Activity {
     }
 
     /** Một app trong hộp chọn, đọc sẵn tên và icon để cuộn không khựng. */
-    private static final class App {
+    static final class App {
         /** Tên màn hình + file APK: app được cập nhật thì file APK đổi, phải đọc lại. */
         String id;
         ComponentName name;
         String label;
         Drawable icon;
+    }
+
+    /** Chạm trúng một app trong lưới. */
+    interface Picked {
+        void at(App app);
     }
 
     /** Hộp nổi trên màn hình này. */
@@ -159,7 +165,15 @@ public class SettingsActivity extends Activity {
     /** Số điểm ảnh của một đơn vị thiết kế. */
     private float unit;
     private final List<Slot> slots = new ArrayList<>();
-    private List<App> apps = Collections.emptyList();
+    List<App> apps = Collections.emptyList();
+    /** Mấy app hay dùng, cũng là app trong danh sách trên. */
+    List<App> usual = Collections.emptyList();
+    /** Hộp chọn việc mở gần nhất, và hàng app hay dùng trong đó. */
+    private Dialog picker;
+    private LinearLayout usualRow;
+    private Picked usualPicked;
+    /** Hộp bốn ô của nút trò chuyện. */
+    private Dialog talkBox;
     /** App đang gán cho ô vừa chạm (null là không có), và màu của ô đó. */
     private ComponentName chosen;
     private int chosenColor;
@@ -237,6 +251,15 @@ public class SettingsActivity extends Activity {
         @Override public void onChange(boolean self) { showTalkState(); }
     };
 
+    /** Đang ở đây mà bấm nút trên vô lăng, trúng ô còn trống: mở luôn hộp chọn của ô đó. Đang mở hộp khác thì thôi. */
+    private final ContentObserver chooseWatch = new ContentObserver(h) {
+        @Override public void onChange(boolean self) {
+            String[] to = Config.choosing(SettingsActivity.this);
+            boolean picking = picker != null && picker.isShowing(), busy = shown != null && shown.isShowing() && shown != talkBox;
+            if (to != null && (picking || !busy)) chooseAction(picking ? picker : new Box(), new Slot(to[0], Integer.parseInt(to[1])));
+        }
+    };
+
     private Intent command(String cmd) {
         return KeyHook.command(this, cmd);
     }
@@ -279,6 +302,7 @@ public class SettingsActivity extends Activity {
 
         help = text(root, 16, MUTED);
         help.setGravity(Gravity.CENTER_HORIZONTAL);
+        help.setLineSpacing(px(3), 1);
 
         setContentView(root);
     }
@@ -342,6 +366,7 @@ public class SettingsActivity extends Activity {
 
     /** Hộp bốn ô của nút trò chuyện, hai bên màn hình đã hết chỗ cho cột thứ ba. Dưới cùng là chỗ xem nói được những gì. */
     private void showTalkButton(final Dialog dialog) {
+        talkBox = dialog;
         LinearLayout list = column();
         slots.removeAll(talkSlots);
         talkSlots = addCards(list, Config.VOICE, WheelView.VOICE_COLOR);
@@ -401,7 +426,7 @@ public class SettingsActivity extends Activity {
         card.setBackground(ripple(rounded(0x0DFFFFFF, 18, LINE), 18));
         card.setPadding(px(16), px(12), px(20), px(12));
         card.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { chooseAction(slot); }
+            @Override public void onClick(View v) { chooseAction(new Box(), slot); }
         });
 
         TextView mark = new TextView(this);
@@ -442,6 +467,7 @@ public class SettingsActivity extends Activity {
         getContentResolver().registerContentObserver(Config.voiceUri(), false, voiceWatch);
         getContentResolver().registerContentObserver(Config.geminiUri(), false, geminiWatch);
         getContentResolver().registerContentObserver(Config.readerUri(), false, readerWatch);
+        getContentResolver().registerContentObserver(Config.chooseUri(), false, chooseWatch);
         h.post(refresh);
         Update.watcher = updateWatch;
         Update.look(getApplicationContext());
@@ -472,6 +498,8 @@ public class SettingsActivity extends Activity {
         getContentResolver().unregisterContentObserver(voiceWatch);
         getContentResolver().unregisterContentObserver(geminiWatch);
         getContentResolver().unregisterContentObserver(readerWatch);
+        getContentResolver().unregisterContentObserver(chooseWatch);
+        sendBroadcast(command("thoi_xem"));
         Update.watcher = null;
     }
 
@@ -537,9 +565,10 @@ public class SettingsActivity extends Activity {
     }
 
     /** Hiện việc đã gán. Tên và icon phải mở file của app khác nên đọc ở luồng phụ. */
-    private void updateSlots() {
+    void updateSlots() {
         String talk = Config.howToTalk(this);
-        help.setText("Chạm một ô để chọn việc   ·   " + (talk != null && Config.VOICE_READY.equals(Config.voiceState(this)) ? talk + " rồi nói, ví dụ “bật điều hòa”   ·   " : "")
+        help.setText("Chạm một ô để chọn việc. Hay bấm thẳng nút trên vô lăng, 2 lần, 3 lần hoặc giữ: ô còn trống tự hiện ra cho chọn.\n"
+                + (talk != null && Config.VOICE_READY.equals(Config.voiceState(this)) ? talk + " rồi nói, ví dụ “bật điều hòa”   ·   " : "")
                 + "App đang hiện mà bấm lại nút đó thì về app trước" + (talk != null ? "" : "   ·   Nút  <  >  và con lăn điều khiển app nhạc đang phát"));
         final List<Slot> now = new ArrayList<>(slots); // hộp nút trò chuyện thêm bớt ô giữa chừng
         AsyncTask.SERIAL_EXECUTOR.execute(new Runnable() {
@@ -597,7 +626,7 @@ public class SettingsActivity extends Activity {
         boolean none = Config.NONE.equals(action);
         slot.caption.setText(slot.name() + (factory && slot.clicks == 1 ? "  ·  như xe" : ""));
         slot.value.setText(factory ? Config.factoryJob(slot.key) : none ? slot.nothing(false) : label);
-        boolean gone = icon == null && action.startsWith(Config.APP_PREFIX);
+        boolean gone = icon == null && action.startsWith(Config.APP_PREFIX) || action.startsWith(Routines.PREFIX) && Routines.find(this, action) == null;
         slot.value.setTextColor(none ? FAINT : gone ? BAD : TEXT);
         slot.icon.setImageDrawable(icon);
         slot.icon.setVisibility(icon == null ? View.GONE : View.VISIBLE);
@@ -615,8 +644,8 @@ public class SettingsActivity extends Activity {
     // ---------------- hộp chọn ----------------
 
     /** Bên trái là các việc, bên phải là các app: chạm một cái là xong. */
-    private void chooseAction(final Slot slot) {
-        final Dialog dialog = new Box();
+    private void chooseAction(final Dialog dialog, final Slot slot) {
+        picker = dialog;
         String current = action(slot);
         boolean geely = Config.HOME.equals(slot.key);
         chosenColor = slot.key == null ? START_COLOR : geely ? WheelView.GEELY_COLOR
@@ -645,6 +674,28 @@ public class SettingsActivity extends Activity {
             });
         }
 
+        if (slot.key != null) {
+            TextView mine = text(list, 15, MUTED);
+            mine.setText("Câu của tôi, làm nhiều việc");
+            mine.setPadding(px(18), px(12), px(18), px(4));
+            for (final Routines.Routine one : Routines.all(this)) {
+                boolean selected = one.action().equals(current);
+                choice(list, "“" + one.name + "”", selected ? "✓" : "", selected, chosenColor, new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        assign(slot, one.action());
+                        dialog.dismiss();
+                    }
+                });
+            }
+            choice(list, "Thêm câu", "›", false, GHOST, new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    new RoutinePages(SettingsActivity.this, dialog, new Runnable() {
+                        @Override public void run() { chooseAction(dialog, slot); }
+                    }).showAll();
+                }
+            });
+        }
+
         String hint = slot.key == null ? "Màn hình chính hiện vài giây là mở. Đang lùi thì lùi xong mới mở."
                 : slot.clicks == Config.HOLD && Config.VOICE.equals(slot.key) ? "Giữ 0,7 giây. Không gán thì lúc nối CarPlay, Android Auto, giữ nút là gọi trợ lý của điện thoại."
                 : slot.clicks == Config.HOLD ? "Giữ 0,7 giây. Gán ô này thì bấm 1 lần phải nhả tay ra mới làm."
@@ -660,11 +711,56 @@ public class SettingsActivity extends Activity {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Math.max(1, px(1)), ViewGroup.LayoutParams.MATCH_PARENT);
         lp.leftMargin = lp.rightMargin = px(12);
         panes.addView(line, lp);
-        panes.addView(appGrid(dialog, slot, current),
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        Picked picked = new Picked() {
+            @Override public void at(App app) {
+                assign(slot, Config.APP_PREFIX + app.name.flattenToString());
+                dialog.dismiss();
+            }
+        };
+        LinearLayout right = column();
+        usualRow = column();
+        usualPicked = picked;
+        right.addView(usualRow);
+        View all = appGrid(picked, current);
+        showUsual();
+        right.addView(all, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        panes.addView(right, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
         show(dialog, slot.key == null ? slot.name() : Config.keyName(slot.key) + "  ·  "
                 + slot.name().toLowerCase(Locale.ROOT), panes, 1080, null, null);
+    }
+
+    /** App hay dùng nằm sẵn trên đầu, khỏi cuộn tìm. Đọc xong danh sách app thì mới có. */
+    private void showUsual() {
+        if (usualRow == null) return;
+        usualRow.removeAllViews();
+        if (usual.isEmpty()) return;
+        section("Hay dùng");
+        LinearLayout row = new LinearLayout(this);
+        usualRow.addView(row);
+        for (int i = 0; i < Usual.MOST; i++) {
+            LinearLayout.LayoutParams place = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+            if (i >= usual.size()) {
+                row.addView(new View(this), place); // chừa chỗ, kẻo hai app giãn ra cả hàng
+                continue;
+            }
+            final App app = usual.get(i);
+            final Picked picked = usualPicked;
+            TextView cell = cell(null, app);
+            cell.setLines(1);
+            cell.setBackground(ripple(cell.getBackground() == null ? rounded(0, 16, 0) : cell.getBackground(), 16));
+            cell.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { picked.at(app); }
+            });
+            row.addView(cell, place);
+        }
+        section("Tất cả");
+    }
+
+    private void section(String name) {
+        TextView t = text(usualRow, 15, MUTED);
+        t.setText(name);
+        t.setPadding(px(10), px(4), 0, px(2));
     }
 
     /** Hộp các mục ít khi đụng tới, để thanh trên chỉ còn một nút. */
@@ -675,6 +771,22 @@ public class SettingsActivity extends Activity {
             @Override public void onClick(View v) { showVoice(dialog, settings(dialog)); }
         });
         showVoiceState();
+        final boolean reminds = Config.reminds(this), greets = Config.greets(this), tells = Config.tellsParked(this);
+        choice(list, "Nhắc khi quên đóng kính", !tells ? "Xe không báo" : reminds ? "Đang bật" : "Đang tắt", false, !tells ? FAINT : reminds ? OK : GHOST, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (!tells) KeyHook.say(getApplicationContext(), "Xe này không cho app biết lúc tắt máy, nên chưa nhắc được");
+                else {
+                    Config.setReminds(SettingsActivity.this, !reminds);
+                    showSettings(dialog);
+                }
+            }
+        });
+        choice(list, "Chào lúc lên xe", greets ? "Đang bật" : "Đang tắt", false, greets ? OK : GHOST, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                Config.setGreets(SettingsActivity.this, !greets);
+                showSettings(dialog);
+            }
+        });
         choice(list, "Nhịp bấm", Config.windowName(Config.window(this)) + "  ›", false, GHOST, new View.OnClickListener() {
             @Override public void onClick(View v) { chooseWindow(dialog); }
         });
@@ -684,12 +796,6 @@ public class SettingsActivity extends Activity {
         });
         choice(list, "Nhật ký", "›", false, GHOST, new View.OnClickListener() {
             @Override public void onClick(View v) { showLog(dialog); }
-        });
-        choice(list, "Thử mở / tắt camera 360", "", false, GHOST, new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                sendBroadcast(command("avm"));
-                if (!connected) KeyHook.say(getApplicationContext(), "Phần xử lý phím chưa chạy");
-            }
         });
         choice(list, "Thông tin", "›", false, GHOST, new View.OnClickListener() {
             @Override public void onClick(View v) { showAbout(dialog); }
@@ -722,13 +828,17 @@ public class SettingsActivity extends Activity {
             @Override public void onClick(View v) { showGemini(dialog); }
         });
         showGeminiState();
+        int mine = Routines.all(this).size();
+        choice(box, "Câu của tôi: một câu làm nhiều việc", (mine == 0 ? "Thêm" : mine + " câu") + "  ›", false, mine == 0 ? GHOST : OK, new View.OnClickListener() {
+            @Override public void onClick(View v) { new RoutinePages(SettingsActivity.this, dialog, voice(dialog)).showAll(); }
+        });
         LinearLayout left = column(), right = (LinearLayout) halves(box, left).getChildAt(1);
         sayings(left, "Điều hòa, ghế, rèm", WheelView.MODE_COLOR, "bật điều hòa", "hai mươi bốn độ", "nóng quá", "tăng gió", "lấy gió trong", "bật ghế mát", "mở rèm");
         sayings(left, "Nhạc", START_COLOR, "bài kế", "bài trước", "dừng nhạc", "tăng âm lượng");
         sayings(right, "Kính, cửa sổ trời  ·  hỏi lại rồi mới làm", BAD, "mở cửa sổ trời", "hạ kính một nửa", "đóng hết kính rồi bật điều hòa");
         sayings(right, "App và màn hình", WheelView.GEELY_COLOR, "mở YouTube", "mở bản đồ", "mở camera", "về app trước", "về màn hình chính");
         if (Config.geminiOn(this)) sayings(left, "Nói tự nhiên với Gemini  ·  cần mạng", WheelView.VOICE_COLOR, "ngộp thở quá", "kể chuyện vui đi");
-        LinearLayout actions = hint("Nghe ngay trên máy, không gửi tiếng nói đi đâu.");
+        LinearLayout actions = hint("Chạm một câu là xe làm thử liền. Nghe ngay trên máy, không gửi tiếng nói đi đâu.");
         voiceGo = ghost(actions, "", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 if (!Config.VOICE_READY.equals(Config.voiceState(SettingsActivity.this))) ask(Voice.LOAD);
@@ -930,9 +1040,7 @@ public class SettingsActivity extends Activity {
         LinearLayout left = column(), halves = halves(box, left);
         Wrap roles = chips(left, "Vai có sẵn, chạm để dùng", WheelView.VOICE_COLOR);
         for (final String[] one : ROLES) {
-            TextView chip = chip(roles, one[0], WheelView.VOICE_COLOR);
-            chip.setBackground(ripple(chip.getBackground(), 19));
-            chip.setOnClickListener(new View.OnClickListener() {
+            tappable(chip(roles, one[0], WheelView.VOICE_COLOR), new View.OnClickListener() {
                 @Override public void onClick(View v) { role.setText(one[1]); }
             });
         }
@@ -970,7 +1078,7 @@ public class SettingsActivity extends Activity {
     }
 
     /** Hai cột cạnh nhau, cột phải là con thứ hai. */
-    private LinearLayout halves(LinearLayout box, LinearLayout left) {
+    LinearLayout halves(LinearLayout box, LinearLayout left) {
         LinearLayout halves = new LinearLayout(this);
         halves.setPadding(px(18), px(10), px(18), px(6));
         halves.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
@@ -982,7 +1090,7 @@ public class SettingsActivity extends Activity {
     }
 
     /** Ô để gõ chữ. */
-    private EditText field(LinearLayout box, String hint, int kind) {
+    EditText field(LinearLayout box, String hint, int kind) {
         EditText typed = new EditText(this) {
             /** Android soát chính tả bằng tiếng Anh: chạm vào tên Bống là nó bung bảng gợi ý che hết hộp. Bàn phím thì vẫn gợi ý như thường. */
             @Override public boolean isSuggestionsEnabled() { return false; }
@@ -1055,7 +1163,7 @@ public class SettingsActivity extends Activity {
         geminiHead.setText(on ? "●  Đang bật" : failed ? state.substring(Config.GEMINI_FAILED.length()) : !state.isEmpty() ? "Đang thử mã khóa…"
                 : visited ? "Điện thoại đã vào, làm tiếp trên đó" : "Nói sao xe cũng hiểu, và trò chuyện được");
         geminiHead.setTextColor(on ? OK : failed ? BAD : TEXT);
-        geminiAbout.setText(on ? "Câu nào máy không hiểu thì hỏi Gemini của Google, cần có mạng. Kính và cửa sổ trời vẫn phải bấm nút đồng ý."
+        geminiAbout.setText(on ? "Câu nào máy không hiểu thì hỏi Gemini của Google, cần có mạng. Kính và cửa sổ trời thì máy vẫn hỏi lại rồi mới làm."
                 : untried ? "Mã khóa đã giữ lại rồi, có mạng là máy tự thử lại."
                 : !state.isEmpty() && !failed ? "Mã vừa tạo thì Google cần chừng một phút mới nhận, máy tự thử lại trong lúc đó."
                 : "Google bắt mỗi người dùng một mã khóa riêng, miễn phí. Quét hình này để lấy mã và gửi qua xe bằng điện thoại, làm một lần. Không bật thì vẫn ra lệnh giọng nói bình thường.");
@@ -1063,13 +1171,37 @@ public class SettingsActivity extends Activity {
         geminiAgain.setVisibility(failed ? View.VISIBLE : View.GONE);
     }
 
-    /** Một nhóm câu mẫu, mỗi câu một viên. */
+    /** Một nhóm câu mẫu, mỗi câu một viên. Chạm vào thì làm y như vừa nói câu đó. */
     private void sayings(LinearLayout box, String name, int color, String... sayings) {
         Wrap chips = chips(box, name, color);
-        for (String one : sayings) chip(chips, one, color);
+        for (final String one : sayings) tappable(chip(chips, one, color), new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (!connected) KeyHook.say(getApplicationContext(), "Phần xử lý phím chưa chạy");
+                else try {
+                    Voice.typed(SettingsActivity.this, one);
+                } catch (ReflectiveOperationException e) {
+                    KeyHook.say(getApplicationContext(), "Không gọi được phần giọng nói");
+                }
+            }
+        });
     }
 
-    private Wrap chips(LinearLayout box, String name, int color) {
+    void tappable(TextView chip, View.OnClickListener tap) {
+        chip.setBackground(ripple(chip.getBackground(), 19));
+        chip.setOnClickListener(tap);
+    }
+
+    /** Làm thử một câu tự đặt. */
+    void perform(String action) {
+        if (!connected) KeyHook.say(getApplicationContext(), "Phần xử lý phím chưa chạy");
+        else try {
+            Voice.perform(this, action, true);
+        } catch (ReflectiveOperationException e) {
+            KeyHook.say(getApplicationContext(), "Không gọi được phần giọng nói");
+        }
+    }
+
+    Wrap chips(LinearLayout box, String name, int color) {
         TextView above = text(box, 15, color);
         above.setText(name);
         above.setTypeface(medium());
@@ -1081,7 +1213,7 @@ public class SettingsActivity extends Activity {
         return chips;
     }
 
-    private TextView chip(Wrap chips, String s, int color) {
+    TextView chip(Wrap chips, String s, int color) {
         TextView chip = new TextView(this);
         chip.setText(s);
         chip.setTextSize(TypedValue.COMPLEX_UNIT_PX, 18 * unit);
@@ -1184,14 +1316,14 @@ public class SettingsActivity extends Activity {
         return end;
     }
 
-    private ScrollView scrolling(View content) {
+    ScrollView scrolling(View content) {
         ScrollView scroll = new ScrollView(this);
         scroll.addView(content);
         return scroll;
     }
 
     /** Hàng dưới cùng của hộp: lời giải thích nằm bên trái nút Đóng. */
-    private LinearLayout hint(String s) {
+    LinearLayout hint(String s) {
         LinearLayout row = new LinearLayout(this);
         TextView t = text(row, 15, MUTED);
         t.setText(s);
@@ -1210,7 +1342,7 @@ public class SettingsActivity extends Activity {
     }
 
     /** Lưới app trong hộp chọn. App đang gán thì có nền màu, nằm khuất thì cuộn tới. */
-    private View appGrid(final Dialog dialog, final Slot slot, String current) {
+    View appGrid(final Picked picked, String current) {
         ActivityInfo entry = current.startsWith(Config.APP_PREFIX) ? Config.entry(getPackageManager(), current) : null;
         chosen = entry == null ? null : new ComponentName(entry.packageName, entry.name);
         grid = new GridView(this);
@@ -1221,8 +1353,7 @@ public class SettingsActivity extends Activity {
         grid.setAdapter(appCells);
         grid.setOnItemClickListener(new AdapterView.OnItemClickListener() {
             @Override public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
-                assign(slot, Config.APP_PREFIX + apps.get(position).name.flattenToString());
-                dialog.dismiss();
+                picked.at(apps.get(position));
             }
         });
         showChosen();
@@ -1251,40 +1382,53 @@ public class SettingsActivity extends Activity {
         @Override public long getItemId(int position) { return position; }
 
         @Override public View getView(int position, View reuse, ViewGroup parent) {
-            TextView cell = (TextView) reuse;
-            if (cell == null) {
-                cell = new TextView(SettingsActivity.this);
-                cell.setTextSize(TypedValue.COMPLEX_UNIT_PX, 15 * unit);
-                cell.setTextColor(TEXT);
-                cell.setGravity(Gravity.CENTER_HORIZONTAL);
-                cell.setLines(2);
-                cell.setEllipsize(TextUtils.TruncateAt.END);
-                cell.setCompoundDrawablePadding(px(8));
-                cell.setPadding(px(6), px(12), px(6), px(8));
-            }
-            App app = apps.get(position);
-            cell.setText(app.label);
-            cell.setCompoundDrawablesWithIntrinsicBounds(null, app.icon, null, null);
-            cell.setBackground(app.name.equals(chosen) ? rounded(chosenColor & 0x00FFFFFF | 0x33000000, 16, 0) : null);
-            return cell;
+            return cell((TextView) reuse, apps.get(position));
         }
     };
+
+    /** Ô của một app: hình trên, tên dưới. App đang gán thì có nền màu. */
+    private TextView cell(TextView cell, App app) {
+        if (cell == null) {
+            cell = new TextView(this);
+            cell.setTextSize(TypedValue.COMPLEX_UNIT_PX, 15 * unit);
+            cell.setTextColor(TEXT);
+            cell.setGravity(Gravity.CENTER_HORIZONTAL);
+            cell.setLines(2);
+            cell.setEllipsize(TextUtils.TruncateAt.END);
+            cell.setCompoundDrawablePadding(px(8));
+            cell.setPadding(px(6), px(12), px(6), px(8));
+        }
+        cell.setText(app.label);
+        cell.setCompoundDrawablesWithIntrinsicBounds(null, app.icon, null, null);
+        cell.setBackground(app.name.equals(chosen) ? rounded(chosenColor & 0x00FFFFFF | 0x33000000, 16, 0) : null);
+        return cell;
+    }
 
     private void loadApps() {
         final List<App> known = apps;
         AsyncTask.THREAD_POOL_EXECUTOR.execute(new Runnable() {
             @Override public void run() {
                 Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
-                final List<App> found = readApps(known);
+                final List<App> found = readApps(known), often = often(found);
                 h.post(new Runnable() {
                     @Override public void run() {
                         apps = found;
+                        usual = often;
+                        if (known.isEmpty()) showUsual(); // đang mở hộp thì chỉ thêm hàng này lần đầu, khỏi nhảy chỗ dưới tay người ta
                         appCells.notifyDataSetChanged();
                         if (known.isEmpty() && grid != null) showChosen(); // mở hộp chọn trước khi đọc xong
                     }
                 });
             }
         });
+    }
+
+    private List<App> often(List<App> all) {
+        Map<String, App> named = new LinkedHashMap<>();
+        for (App app : all) if (!named.containsKey(app.name.getPackageName()) && !app.name.getPackageName().equals(getPackageName())) named.put(app.name.getPackageName(), app);
+        List<App> often = new ArrayList<>();
+        for (String one : Usual.pick(named.keySet(), Usual.used(this))) often.add(named.get(one));
+        return often;
     }
 
     /** Các app có icon ngoài màn hình chính, xếp theo tên. App đã đọc rồi (known) thì dùng lại. */
@@ -1426,7 +1570,7 @@ public class SettingsActivity extends Activity {
      *
      * @param back về màn trước, null là không có
      */
-    private void show(final Dialog dialog, String title, View content, int maxWidth, LinearLayout actions, final Runnable back) {
+    void show(final Dialog dialog, String title, View content, int maxWidth, LinearLayout actions, final Runnable back) {
         ((Box) dialog).back = back;
         Window window = dialog.getWindow();
         if (!dialog.isShowing()) window.requestFeature(Window.FEATURE_NO_TITLE);
@@ -1496,13 +1640,13 @@ public class SettingsActivity extends Activity {
 
     // ---------------- dựng giao diện ----------------
 
-    private LinearLayout column() {
+    LinearLayout column() {
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
         return l;
     }
 
-    private TextView text(LinearLayout root, int size, int color) {
+    TextView text(LinearLayout root, int size, int color) {
         TextView t = new TextView(this);
         t.setTextSize(TypedValue.COMPLEX_UNIT_PX, size * unit);
         t.setTextColor(color);
@@ -1511,7 +1655,7 @@ public class SettingsActivity extends Activity {
     }
 
     /** Nút phụ: chỉ có viền mảnh. */
-    private TextView ghost(LinearLayout bar, String label, View.OnClickListener l) {
+    TextView ghost(LinearLayout bar, String label, View.OnClickListener l) {
         TextView t = new TextView(this);
         t.setText(label);
         t.setTextSize(TypedValue.COMPLEX_UNIT_PX, 15 * unit);
@@ -1527,7 +1671,7 @@ public class SettingsActivity extends Activity {
         return t;
     }
 
-    private GradientDrawable rounded(int fill, int radius, int stroke) {
+    GradientDrawable rounded(int fill, int radius, int stroke) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(fill);
         d.setCornerRadius(px(radius));
@@ -1542,7 +1686,7 @@ public class SettingsActivity extends Activity {
         return d;
     }
 
-    private RippleDrawable ripple(Drawable content, int radius) {
+    RippleDrawable ripple(Drawable content, int radius) {
         return new RippleDrawable(ColorStateList.valueOf(0x30FFFFFF), content, rounded(Color.WHITE, radius, 0));
     }
 
@@ -1581,7 +1725,7 @@ public class SettingsActivity extends Activity {
         return Typeface.create("sans-serif-medium", Typeface.NORMAL);
     }
 
-    private int px(int v) {
+    int px(int v) {
         return Math.round(v * unit);
     }
 }

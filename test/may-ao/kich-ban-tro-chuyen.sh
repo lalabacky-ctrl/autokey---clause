@@ -41,7 +41,9 @@ co_ban() {
   noi "$LOI|Bật điều hòa" $CHUYEN $CHUYEN -; cho "$XONG"; sleep 1
   xet "Đang trò chuyện, Gemini hiểu câu sau là lệnh: làm rồi nghe tiếp" "đọc: @Gemini: .Bật điều hòa@Xe: điều hòa bật@$XONG" ""
   noi "$LOI" $CHUYEN mo-noc -; cho "$XONG"; sleep 1
-  xet "Đang trò chuyện đòi mở cửa sổ trời: vẫn hỏi lại, không bấm thì không mở" "đọc: @hỏi lại: Mở@$XONG" "gửi xe"
+  xet "Đang trò chuyện đòi mở cửa sổ trời: vẫn hỏi lại, không ai đồng ý thì không mở, rồi nói chuyện tiếp" "đọc: @hỏi lại: Mở@không ai trả lời@$XONG" "gửi xe"
+  noi "$LOI" $CHUYEN mo-noc dong-y -; cho "$XONG"; sleep 1
+  xet "...nói “đồng ý”: mở, rồi nghe tiếp" "đọc: @hỏi lại: Mở@nghe trả lời: đồng ý@Xe: cửa sổ trời 100%@$XONG" ""
 }
 ngat() {
   noi "$LOI" $CHUYEN $CHUYEN; cho "đọc: "; $ADB shell "sleep 1; $K >/dev/null"; sleep 9
@@ -89,6 +91,15 @@ ten() { # đặt tên, giao vai, đổi văn phong bằng lời
   noi "ten:bỏ;vai:bỏ;noi:Dạ, bỏ rồi nha." bo-ten -; cho "$XONG"; sleep 1
   xet "“Bỏ cái tên đó đi”: bỏ" "~báo: Đã bỏ tên, bỏ vai@đọc: Dạ@$XONG" ""; nho "...không còn tên và vai, văn phong thì còn" "||Xéo xắt"; $ADB shell settings delete global autokey_gemini_giong >/dev/null
 }
+chao() { # lên xe thì chào
+  local LEN="am startservice -n $APP/vn.cockpit.keyhook.VoiceService -a chao --es do 31 >/dev/null"
+  $ADB shell "$MOI; input keyevent HOME; settings put global test_tieng -; settings put global test_gemini 'noi:Chào anh Hai, ngoài trời 31 độ, nắng dữ đa.'; $LEN"; cho "chào: Chào"; sleep 8
+  xet "Lên xe: Gemini chào đúng vai, có nhiệt độ, chào xong thì thôi chứ không nghe" "chào: Chào anh Hai, ngoài trời 31 độ, nắng dữ đa" "nghe: |Không rõ lệnh|$XONG"
+  $ADB shell "$MOI; settings put global test_gemini 429; $LEN"; cho "chào: "; sleep 6
+  xet "Gemini hết lượt: vẫn chào bằng câu có sẵn, không báo lỗi gì" "chào: Chào .*ngoài trời 31 độ, chúc đi đường bình an" "thẻ giọng nói: Không"
+  $ADB shell "kill \$(pidof $APP:autokey_noi); sleep 2; $MOI; settings put global test_gemini '$LOI Đường còn xa, cứ thong thả mà đi.'; settings put global test_tieng $T/nong-qua.wav; $LEN"; cho "chào: "; $ADB shell "$K >/dev/null"; cho "Xe: " 200; sleep 2
+  xet "Đang chào mà bấm nút: nín liền, nghe lệnh" "chào: @nghe: nóng quá@Xe: nhiệt độ" "chào: Đường còn xa"
+}
 that() { # giọng đọc thật, chờ lâu
   $ADB shell "settings delete global test_doc; kill \$(pidof $APP:autokey_noi); sleep 2"
   noi "$LOI" $CHUYEN -; cho "$XONG" 2400; sleep 2
@@ -112,6 +123,6 @@ tat() {
   [ $? = 0 ] && echo "ĐẠT   ...ghi là tốt thì file đúng từng byte" || { echo "HỎNG  ...Cài đặt ghi là tốt mà file còn hỏng"; hong=$((hong + 1)); }
   $ADB shell "kill \$(pidof $APP:autokey_noi); rm -rf $NHA/giong-doc; mv $NHA/cat $NHA/giong-doc; settings put global autokey_giong_doc xong"
 }
-for p in ${@:4}; do $p; done; [ $# -lt 4 ] && { co_ban; ngat; chen; ten; that; tat; }
+for p in ${@:4}; do $p; done; [ $# -lt 4 ] && { co_ban; ngat; chen; chao; ten; that; tat; }
 $ADB shell "for k in autokey_gemini autokey_giong_doc autokey_tro_chuyen test_gemini test_tieng test_doc; do settings delete global \$k; done; rm -rf $NHA/gemini $NHA/giong-doc" >/dev/null
 [ $hong = 0 ] && echo "Tất cả đều đạt." || echo "$hong tình huống hỏng."; exit $((hong > 0))

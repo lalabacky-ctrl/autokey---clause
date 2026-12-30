@@ -28,8 +28,8 @@ noi khong-phai-lenh "Bật điều hòa;Nhiệt độ 22°"; cho "Xe: |Không r�
 xet "Gemini chọn hai việc: làm cả hai" "Xe: điều hòa bật; nhiệt độ 22" ""
 noi nong-qua "Tắt điều hòa"; cho "Xe: |Không rõ"; sleep 1
 xet "Câu quen: làm ngay, không hỏi Gemini" "Xe: nhiệt độ" "Gemini"
-noi khong-phai-lenh "Mở cửa sổ trời"; cho "hỏi lại|Không rõ"; sleep 9
-xet "Gemini chọn mở cửa sổ trời: vẫn hỏi lại, không bấm thì không mở" "hỏi lại: Mở cửa sổ trời" "gửi xe"
+noi khong-phai-lenh "Mở cửa sổ trời"; cho "không ai trả lời|Không rõ"; sleep 2
+xet "Gemini chọn mở cửa sổ trời: vẫn hỏi lại, không ai đồng ý thì không mở" "hỏi lại: Mở cửa sổ trời@không ai trả lời" "gửi xe"
 noi khong-phai-lenh trong; cho "Không rõ"; sleep 1
 xet "Gemini nói không phải lệnh: đứng yên" "Gemini: \[\]@Không rõ lệnh" "gửi xe"
 noi khong-phai-lenh "Mở cốp"; cho "Không rõ"; sleep 1

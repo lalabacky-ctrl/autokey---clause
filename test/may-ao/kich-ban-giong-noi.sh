@@ -53,9 +53,9 @@ noi "“nóng quá”: giảm 1 độ" nong-qua "" "Xe: nhiệt độ 23°"
 noi "“mở ghế mát lên”" suoi-ghe "" "Xe: ghế mát mức 2"
 noi "“đừng mở cửa sổ trời”: không hỏi, không mở" dung-mo "" "Không rõ lệnh" "gửi xe|hỏi lại"
 
-# Kính và cửa sổ trời: phải bấm nút lần nữa mới chạy
+# Kính và cửa sổ trời: máy hỏi lại đã. Nói "đồng ý" thay cho bấm nút thì thử ở kich-ban-nam-y.sh
 hoi() { # tên, bấm đồng ý không (co / khong), chuỗi phải có, chuỗi không được có
-  $ADB shell "settings put global test_tieng $NHA/tieng/mo-noc.wav; $CAI; $MOI
+  $ADB shell "settings put global test_tieng '$NHA/tieng/mo-noc.wav|$NHA/tieng/im-lang.wav'; $CAI; $MOI
     k='cmd activity broadcast -a test.fakecar.KEY --ei prop $NOI --ei clicks 1 --ei hold 80 --ei gap 100'; \$k >/dev/null
     for i in \$(seq 1 200); do logcat -d -v brief | $SAU | grep -q 'hỏi lại: Mở cửa sổ trời' && break; sleep 0.5; done; sleep 1
     [ $2 = co ] && \$k >/dev/null; sleep 12"

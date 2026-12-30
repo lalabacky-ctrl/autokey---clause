@@ -35,8 +35,11 @@ final class Voice {
     private static final String LIBRARY = "autokey/" + Build.SUPPORTED_ABIS[0] + "/libsherpa-onnx-jni.so";
     private static final int TRIES = 3;
 
-    /** Việc giao cho VoiceService. PREPARE: thiếu gì tải nấy. MORE: đang trò chuyện, nghe câu tiếp. ENOUGH: thôi trò chuyện. */
-    static final String LISTEN = "nghe", LOAD = "tai", LOAD_READER = "tai_doc", PREPARE = "lo_san", REPORT = "bao", GEMINI = "gemini", MORE = "nghe_tiep", ENOUGH = "thoi_chuyen";
+    /**
+     * Việc giao cho VoiceService. PREPARE: thiếu gì tải nấy. MORE: đang trò chuyện, nghe câu tiếp. ENOUGH: thôi trò chuyện.
+     * TYPED: làm như vừa nói câu này. DO: làm việc này, phải hỏi thì hỏi. GREET: lên xe, chào. REMIND: tắt máy mà kính còn mở.
+     */
+    static final String TYPED = "cau_san", DO = "lam", GREET = "chao", REMIND = "nhac", LISTEN = "nghe", LOAD = "tai", LOAD_READER = "tai_doc", PREPARE = "lo_san", REPORT = "bao", GEMINI = "gemini", MORE = "nghe_tiep", ENOUGH = "thoi_chuyen";
 
     /** Số của việc hẹn giờ, số lạ kẻo đè mất việc của app hệ thống khác. */
     static final int JOB = 1_263_827_492;
@@ -205,8 +208,7 @@ final class Voice {
      * Giao việc cho VoiceService. Luôn chạy ở người dùng 0 như phần xử lý phím, kẻo mỗi người dùng tải một bộ.
      */
     static void ask(Context c, String job) throws ReflectiveOperationException {
-        Intent i = new Intent(job).setClass(c, VoiceService.class);
-        Context.class.getMethod("startServiceAsUser", Intent.class, UserHandle.class).invoke(c, i, KeyHook.handle(0));
+        start(c, new Intent(job));
     }
 
     /**
@@ -266,18 +268,43 @@ final class Voice {
         }
     }
 
+    private static void ask(Context c, String job, String name, String value) throws ReflectiveOperationException {
+        start(c, new Intent(job).putExtra(name, value));
+    }
+
+    private static void start(Context c, Intent i) throws ReflectiveOperationException {
+        Context.class.getMethod("startServiceAsUser", Intent.class, UserHandle.class).invoke(c, i.setClass(c, VoiceService.class), KeyHook.handle(0));
+    }
+
     /** Lưu mã khóa Gemini rồi thử luôn. Đi thẳng tới VoiceService, không qua chỗ app khác đọc được. @param key null là tắt */
     static void gemini(Context c, String key) throws ReflectiveOperationException {
-        Intent i = new Intent(GEMINI).setClass(c, VoiceService.class).putExtra("ma", key);
-        Context.class.getMethod("startServiceAsUser", Intent.class, UserHandle.class).invoke(c, i, KeyHook.handle(0));
+        ask(c, GEMINI, "ma", key);
+    }
+
+    /** Làm như vừa nói câu này. */
+    static void typed(Context c, String words) throws ReflectiveOperationException {
+        ask(c, TYPED, "cau", words);
+    }
+
+    /** Làm một câu tự đặt, phải hỏi thì hỏi. @param byHand do chạm trên màn hình chứ không phải bấm nút vô lăng */
+    static void perform(Context c, String action, boolean byHand) throws ReflectiveOperationException {
+        start(c, new Intent(DO).putExtra("viec", action).putExtra("tay", byHand));
+    }
+
+    /** @param degrees ngoài trời bao nhiêu độ, null là không biết */
+    static void greet(Context c, Integer degrees) throws ReflectiveOperationException {
+        ask(c, GREET, "do", degrees == null ? null : degrees.toString());
+    }
+
+    static void remind(Context c, int glass) throws ReflectiveOperationException {
+        ask(c, REMIND, "kinh", String.valueOf(glass));
     }
 
     /** Báo lên thẻ giọng nói lệnh vừa rồi ra sao. @param problem null là xe làm xong */
     static void report(Context c, String problem) {
         if (problem != null) Log.i(TAG, "báo: " + problem);
         try {
-            Intent i = new Intent(REPORT).setClass(c, VoiceService.class).putExtra("loi", problem);
-            Context.class.getMethod("startServiceAsUser", Intent.class, UserHandle.class).invoke(c, i, KeyHook.handle(0));
+            ask(c, REPORT, "loi", problem);
         } catch (Throwable t) {
             Log.w(TAG, "không báo lên thẻ được", t);
             if (problem != null) KeyHook.toast(c, problem);

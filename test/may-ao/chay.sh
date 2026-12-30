@@ -56,6 +56,7 @@ nhom() { # tên nhóm, có thể kèm phần muốn chạy: tro-chuyen:ngat:chen
     xe-loi) bash $F/kich-ban-xe-loi.sh "$DO/giong-noi" "$DO/tieng";;
     gemini) bash $F/kich-ban-gemini.sh "$DO/giong-noi" "$DO/tieng";;
     tro-chuyen) bash $F/kich-ban-tro-chuyen.sh "$DO/giong-noi" "$DO/tieng" "$DO/giong-doc" $phan;;
+    nam-y) bash $F/kich-ban-nam-y.sh "$DO/giong-noi" "$DO/tieng" $phan;;
     cai-xong) bash $F/kich-ban-cai-xong.sh "$THU/gia-lap.apk" "$DO/tieng"; local ma=$?; $ADB shell settings put global autokey_tu_cap_nhat 0; return $ma;;
     dien-thoai) bash $F/kich-ban-dien-thoai.sh "$THU/py/bin/python3";;
     ben) bash $F/chay-ben.sh "${phan:-15}" "$DO/giong-noi" "$DO/tieng";;

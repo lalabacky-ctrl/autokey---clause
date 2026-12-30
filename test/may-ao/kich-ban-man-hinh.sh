@@ -69,9 +69,6 @@ for n in "Rất nhanh 200" "Vừa 400" "Chậm 500" "Rất chậm 700" "Nhanh 30
   cham "Nhịp bấm: chọn $ten" $? "giá trị: $(gia_tri thoi_gian_cho)"
 done
 ! sap; cham "Tới đây chưa sập, chưa treo lần nào" $?
-$ADB shell logcat -c; an "Thử mở / tắt camera 360"; sleep 1; an_lai; sleep 1 # camera phủ kín, chữ nằm dưới
-[ "$($ADB shell logcat -d -v brief -s FakeCar | grep -oE 'camera 360 (mo|tat)' | tr '\n' ' ')" = "camera 360 mo camera 360 tat " ]
-cham "Thử mở / tắt camera 360: mở rồi tắt" $? "$($ADB shell logcat -d -v brief -s FakeCar | tail -2)"
 an "Nhật ký" && thay "Bấm nút trên vô lăng là hiện thêm ngay ở đây."; cham "Mở Nhật ký" $?
 bam $MODE 3; thay ".*Nút MODE bấm 3 lần → Như xe.*Nút MODE nhấn.*"; cham "Đang xem nhật ký mà bấm nút: hiện thêm ngay, có cả lúc nhấn nhả" $?
 an "‹" && an "Thông tin" && thay "Tống Thanh Tâm . Lê Trung Lực" && thay "Hội chủ xe Coolray Geely Culy hội"

@@ -41,6 +41,8 @@ public class FlowTest {
         f.setAccessible(true);
         ((java.util.Map<?, ?>) f.get(null)).clear();
         app = RuntimeEnvironment.getApplication();
+        // Android giả cho mỗi khung hình tự đẩy đồng hồ đi: nút trên hình vừa chớp sáng là 0,7 giây trôi mất, bấm hóa ra giữ.
+        android.animation.ValueAnimator.class.getMethod("setDurationScale", float.class).invoke(null, 0f);
         java.lang.reflect.Field notes = KeyHook.class.getDeclaredField("NOTES"); // dòng còn dở của test trước
         notes.setAccessible(true);
         ((List<?>) notes.get(null)).clear();
@@ -181,8 +183,9 @@ public class FlowTest {
         event("voice", 1);
         phone.setIsInCall(true); // có cuộc gọi lúc còn giữ nút: nhả vẫn về mình
         event("voice", 2);
-        event("mode", 1); // nút khác không bị cuộc gọi chặn
-        assertEquals(Arrays.asList(false, false, true, true, true), claims);
+        click("mode"); // nút khác không bị cuộc gọi chặn
+        idle(1500); // màn hình AutoKey đang mở: chờ xem bấm mấy lần
+        assertEquals(Arrays.asList(false, false, true, true, true, true), claims);
         assertNotNull(shadowOf(app).getNextStartedActivity());
         assertEquals(Arrays.asList("avm"), Calls.LOG);
     }
@@ -631,7 +634,7 @@ public class FlowTest {
         assertEquals("Giữ nút MODE", Config.howToTalk(app));
     }
 
-    @Test public void keyProcessAnswersPingAndCamera() {
+    @Test public void keyProcessAnswersPing() {
         idle(35_000);
         long now = android.os.SystemClock.elapsedRealtime();
         assertFalse(KeyHook.init(app));
@@ -642,11 +645,9 @@ public class FlowTest {
                 null, new BroadcastReceiver() {
                     @Override public void onReceive(Context c, Intent i) { code[0] = getResultCode(); data[0] = getResultData(); }
                 }, null, 0, null, null);
-        app.sendBroadcast(new Intent(KeyHook.COMMAND).setPackage(app.getPackageName()).putExtra("cmd", "avm"));
         idle(10);
         assertEquals(1, code[0]);
         assertEquals("" + now, data[0]); // chạy từ lúc nào
-        assertEquals(Arrays.asList("avm"), Calls.LOG);
     }
 
     @Test public void settingsProcessDoesNotStartKeys() {
@@ -737,7 +738,7 @@ public class FlowTest {
         assertEquals(once, SCREEN_STARTED);
         assertFalse(KeyHook.init(app)); // phần phím chạy rồi
         idle(3_000);
-        assertTrue(texts(a.getWindow().getDecorView()).toString().matches(".*●  Đang chạy từ \\d\\d:\\d\\d,.*"));
+        assertTrue(texts(a.getWindow().getDecorView()).toString().matches("(?s).*●  Đang chạy từ \\d\\d:\\d\\d,.*"));
     }
 
     @Test public void statusSaysSinceWhenItRuns() {
@@ -802,7 +803,7 @@ public class FlowTest {
         assertFalse(KeyHook.init(app));
         SettingsActivity a = open("Cài đặt");
         idle(20_000);
-        assertTrue(texts(a.getWindow().getDecorView()).toString().matches(".*●  Đang chạy từ \\d\\d:\\d\\d,.*"));
+        assertTrue(texts(a.getWindow().getDecorView()).toString().matches("(?s).*●  Đang chạy từ \\d\\d:\\d\\d,.*"));
         assertTrue(SCREEN_STARTED.isEmpty());
     }
 
@@ -967,17 +968,34 @@ public class FlowTest {
     @Test public void settingsBoxHoldsTheRareThings() throws Exception {
         android.view.View root = open("Cài đặt").getWindow().getDecorView();
         tap(root, "Cài đặt");
-        List<String> all = texts(dialog());
-        assertEquals(Arrays.asList("Cài đặt", "Ra lệnh giọng nói", "Chưa tải  ›", "Nhịp bấm", "Nhanh  ›", "Cập nhật", "Bản " + Config.version(app) + "  ›",
-                "Nhật ký", "›", "Thử mở / tắt camera 360", "", "Thông tin", "›", "Đóng"), all);
-        tap(dialog(), "Thử mở / tắt camera 360"); // phần phím chưa chạy thì phải nói
-        assertEquals("Phần xử lý phím chưa chạy", ShadowToast.getTextOfLatestToast());
-        assertFalse(KeyHook.init(app));
-        idle(3_000);
-        ShadowToast.reset(); Calls.LOG.clear();
-        tap(dialog(), "Thử mở / tắt camera 360"); idle(10);
-        assertEquals(Arrays.asList("avm"), Calls.LOG);
-        assertNull(ShadowToast.getLatestToast());
+        assertEquals(Arrays.asList("Cài đặt", "Ra lệnh giọng nói", "Chưa tải  ›", "Nhắc khi quên đóng kính", "Đang bật", "Chào lúc lên xe", "Đang tắt",
+                "Nhịp bấm", "Nhanh  ›", "Cập nhật", "Bản " + Config.version(app) + "  ›", "Nhật ký", "›", "Thông tin", "›", "Đóng"), texts(dialog()));
+        tap(dialog(), "Nhắc khi quên đóng kính");
+        assertFalse(Config.reminds(app));
+        tap(dialog(), "Chào lúc lên xe");
+        assertTrue(Config.greets(app));
+        assertEquals("chữ phải đổi theo ngay", Arrays.asList("Nhắc khi quên đóng kính", "Đang tắt", "Chào lúc lên xe", "Đang bật"), texts(dialog()).subList(3, 7));
+        tap(dialog(), "Nhắc khi quên đóng kính"); tap(dialog(), "Chào lúc lên xe");
+        assertTrue(Config.reminds(app) && !Config.greets(app));
+    }
+
+    /** Có Gemini thì lên xe là chào, người ta khỏi phải đi bật. Tắt rồi thì thôi. */
+    @Test public void greetingComesWithGemini() {
+        assertFalse(Config.greets(app));
+        Config.setGeminiState(app, Config.GEMINI_ON);
+        assertTrue(Config.greets(app));
+        Config.setGreets(app, false);
+        assertFalse(Config.greets(app));
+        Config.setGeminiState(app, ""); Config.setGreets(app, true);
+        assertTrue("không có Gemini vẫn chào được bằng câu đọc sẵn", Config.greets(app));
+    }
+
+    /** Xe không báo lúc tắt máy thì phải nói, kẻo người ta trông vào đó mà bỏ quên kính. */
+    @Test public void aCarThatNeverTellsWhenItParksSaysSo() {
+        Config.setTellsParked(app, false);
+        tap(open("Cài đặt").getWindow().getDecorView(), "Cài đặt");
+        assertEquals("Xe không báo", texts(dialog()).get(4));
+        Config.setTellsParked(app, true);
     }
 
     @Test public void aboutBoxNamesTheOwnersAndTheirGroup() {
@@ -1824,9 +1842,9 @@ public class FlowTest {
             @Override public android.content.pm.PackageManager getPackageManager() { throw new IllegalStateException("chưa sẵn sàng"); }
         };
         assertFalse(KeyHook.init(broken));
-        set("mode", 1, "app:x.y/x.y.Main");
-        app.sendBroadcast(new Intent(KeyHook.COMMAND).setPackage(app.getPackageName()).putExtra("cmd", "avm"));
-        shadowOf(android.os.Looper.getMainLooper()).idle();
+        set("mode", 1, "cam360");
+        idle(3_000);
+        event("mode", 1);
         assertTrue(Calls.LOG.toString(), Calls.LOG.contains("avm"));
     }
 
@@ -2064,6 +2082,238 @@ public class FlowTest {
         assertEquals("cam360", Config.get(app, "home", HOLD));
         assertEquals("cam360", android.provider.Settings.Global.getString(app.getContentResolver(), "autokey_home_giu"));
         waitFor(root, "Mở / tắt camera 360");
+    }
+
+    // ---------------- bấm nút nào, chọn việc cho nút đó ----------------
+
+    /** Phần phím đang chạy, màn hình AutoKey đang mở và đã hỏi thăm phần phím. */
+    private SettingsActivity screen() {
+        assertFalse(KeyHook.init(app));
+        idle(3_000);
+        SettingsActivity a = open("Cài đặt");
+        idle(3_000);
+        Calls.LOG.clear(); claims.clear();
+        return a;
+    }
+
+    private static android.app.Dialog latest() { return org.robolectric.shadows.ShadowDialog.getLatestDialog(); }
+
+    @Test public void pressingAButtonOpensItsOwnSlot() {
+        android.view.View root = screen().getWindow().getDecorView();
+        click("mode"); click("mode"); idle(1_500);
+        assertEquals("Nút MODE  ·  bấm 2 lần", texts(dialog()).get(0));
+        android.app.Dialog first = latest();
+        click("home"); click("home"); click("home"); idle(1_500); // hộp đang mở mà bấm nút khác: đổi sang ô đó, không chồng hộp
+        assertSame(first, latest());
+        assertEquals("Nút GEELY  ·  bấm 3 lần", texts(dialog()).get(0));
+        tap(dialog(), "Mở / tắt camera 360");
+        assertEquals("cam360", Config.get(app, "home", 3));
+        assertFalse(latest().isShowing());
+        event("mode", 1); idle(800); event("mode", 2); idle(1_500);
+        assertEquals("Nút MODE  ·  giữ nút", texts(dialog()).get(0));
+        tap(dialog(), "Đóng");
+        assertTrue("chọn thôi, chưa làm gì hết: " + Calls.LOG, Calls.LOG.isEmpty());
+        assertFalse("nút đang chọn thì xe đừng làm việc của xe", claims.contains(false));
+        click("home"); click("home"); click("home"); idle(1_500); // gán rồi thì bấm là chạy, để thử luôn
+        assertEquals(Arrays.asList("avm"), Calls.LOG);
+        assertFalse(latest().isShowing());
+        assertTrue(texts(root).toString(), texts(root).contains("Mở / tắt camera 360"));
+    }
+
+    /** Bấm 1 lần thì ô nào cũng có việc sẵn của xe: cứ để nó làm, kẻo người ta bấm GEELY để thoát mà không thoát được. */
+    @Test public void aSinglePressStillDoesTheCarsJob() {
+        screen();
+        click("home"); idle(1_500);
+        assertEquals(Arrays.asList("home:1"), Calls.LOG);
+        Calls.LOG.clear();
+        click("mode"); idle(1_500);
+        assertEquals(Arrays.asList("mode:1", "mode:2"), Calls.LOG);
+        assertTrue(latest() == null || !latest().isShowing());
+    }
+
+    @Test public void leavingTheScreenGivesTheButtonsBack() {
+        SettingsActivity a = screen();
+        a.onPause(); idle(10);
+        click("mode"); click("mode"); idle(1_500);
+        assertEquals("nút chưa gán gì thì về xe liền", Arrays.asList(false, false, false, false), claims);
+        assertTrue(latest() == null || !latest().isShowing());
+        a.onResume(); idle(3_000); claims.clear();
+        click("mode"); click("mode"); idle(1_500);
+        assertEquals(Arrays.asList(true, true, true, true), claims);
+        assertTrue(latest().isShowing());
+    }
+
+    /** Đang xem trang khác trong hộp Cài đặt mà lỡ tay bấm nút thì đừng giật sang chỗ khác. */
+    @Test public void anOpenPageIsNotTakenAway() {
+        SettingsActivity a = screen();
+        tap(a.getWindow().getDecorView(), "Cài đặt"); tap(dialog(), "Nhịp bấm");
+        click("mode"); click("mode"); idle(1_500);
+        assertTrue(texts(dialog()).get(1), texts(dialog()).get(1).startsWith("Nhịp bấm"));
+    }
+
+    /** App hay mở nằm hàng đầu, khỏi cuộn tìm. */
+    @Test public void usualAppsComeFirst() throws Exception {
+        installLauncherApp("ban.do", "Bản đồ"); installLauncherApp("am.nhac", "Âm nhạc"); installLauncherApp("com.google.android.youtube", "YouTube");
+        SettingsActivity a = open("Chưa gán");
+        a.onWindowFocusChanged(true);
+        for (int i = 0; i < 200 && ((List<?>) field(a, "apps")).isEmpty(); i++) { Thread.sleep(20); idle(20); }
+        tap(a.getWindow().getDecorView(), "Chưa gán");
+        waitFor(dialog(), "Hay dùng");
+        List<String> seen = texts(dialog());
+        assertEquals("YouTube", seen.get(seen.indexOf("Hay dùng") + 1));
+        assertEquals("Tất cả", seen.get(seen.indexOf("Hay dùng") + 2));
+        tap(dialog(), "YouTube");
+        assertEquals("app:com.google.android.youtube/com.google.android.youtube.Main", Config.get(app, "home", 2));
+        assertFalse(latest().isShowing());
+    }
+
+    // ---------------- câu của tôi ----------------
+
+    private static Routines.Routine routine(String name, String... jobs) {
+        List<Phrases.Command> all = new ArrayList<>();
+        for (int i = 0; i < jobs.length; i += 2) all.add(new Phrases.Command(jobs[i], jobs[i + 1]));
+        return new Routines.Routine(name, all);
+    }
+
+    @Test public void oneSentenceDoesItsJobsInOrder() {
+        assertFalse(KeyHook.init(app));
+        idle(3_000); Calls.LOG.clear();
+        Routines.save(app, null, routine("Đi làm", MAPS, "Mở Maps", Config.SAY_NEXT, "Bài kế", Config.SAY_CAMERA_ON, "Mở camera 360"));
+        app.sendBroadcast(KeyHook.command(app, "noi").putExtra("nghe", "đi làm").putExtra("viec", "cau:Đi làm"));
+        idle(10);
+        assertEquals("com.example.maps", shadowOf(app).getNextStartedActivity().getComponent().getPackageName());
+        assertTrue("app còn đang mở, khoan bấm gì", Calls.LOG.isEmpty());
+        idle(1_800);
+        assertEquals(Arrays.asList("ke:1", "ke:2"), Calls.LOG);
+        idle(300);
+        assertEquals(Arrays.asList("ke:1", "ke:2", "avm"), Calls.LOG);
+        Calls.LOG.clear();
+        said("cau:Đã xóa mất"); // xóa đúng lúc vừa nói: không sập, không làm gì
+        assertTrue(Calls.LOG.isEmpty());
+        assertNull(shadowOf(app).getNextStartedActivity());
+    }
+
+    /** Một việc trong câu hỏng thì mấy việc sau vẫn làm. */
+    @Test public void aMissingAppDoesNotStopTheRest() {
+        assertFalse(KeyHook.init(app));
+        idle(3_000); Calls.LOG.clear();
+        Routines.save(app, null, routine("Đi làm", "app:da.go/da.go.Main", "Mở app đã gỡ", Config.SAY_NEXT, "Bài kế"));
+        said("cau:Đi làm");
+        assertEquals(Arrays.asList("ke:1", "ke:2"), Calls.LOG);
+    }
+
+    @Test public void aButtonCanCallASentence() {
+        Routines.save(app, null, routine("Đi làm", Config.SAY_NEXT, "Bài kế"));
+        set("voice", 1, "cau:Đi làm");
+        talkEvent(1);
+        assertEquals("nhờ phần giọng nói làm, vì có câu phải hỏi lại", Arrays.asList("lam vn.cockpit.keyhook.VoiceService u0"), started);
+    }
+
+    @Test public void sentencesCanBeMadeOnTheScreen() throws Exception {
+        installLauncherApp("ban.do", "Bản đồ"); installLauncherApp("com.vietmap.s1", "VietMap Live");
+        Config.setVoiceState(app, Config.VOICE_READY);
+        SettingsActivity a = screen();
+        a.onWindowFocusChanged(true);
+        for (int i = 0; i < 200 && ((List<?>) field(a, "apps")).isEmpty(); i++) { Thread.sleep(20); idle(20); }
+        android.view.View root = a.getWindow().getDecorView();
+        tap(root, "Cài đặt"); tap(dialog(), "Ra lệnh giọng nói"); tap(dialog(), "Câu của tôi: một câu làm nhiều việc");
+        assertEquals(Arrays.asList("‹", "Câu của tôi", "Nói một câu, xe làm một loạt việc"), texts(dialog()).subList(0, 3));
+
+        tap(dialog(), "Đi làm"); // câu có sẵn
+        assertEquals("Đi làm", fields(dialog()).get(0).getText().toString());
+        assertTrue(texts(dialog()).toString(), texts(dialog()).containsAll(Arrays.asList("Mở VietMap Live   ✕", "Bật điều hòa   ✕", "Nhiệt độ 24°   ✕", "Phát nhạc   ✕")));
+        tap(dialog(), "Nhiệt độ 26°"); // thay 24°, đúng chỗ cũ
+        tap(dialog(), "Phát nhạc   ✕"); // bỏ
+        tap(dialog(), "Lưu");
+        assertEquals("Mở VietMap Live, bật điều hòa, nhiệt độ 26°", Routines.find(app, "cau:Đi làm").told());
+        assertTrue(texts(dialog()).toString(), texts(dialog()).containsAll(Arrays.asList("“Đi làm”", "Mở VietMap Live, bật điều hòa, nhiệt độ 26°", "Làm thử")));
+        assertFalse("có rồi thì thôi mời", texts(dialog()).contains("Đi làm"));
+
+        SCREEN_STARTED.clear();
+        tap(dialog(), "Làm thử");
+        assertEquals(Arrays.asList("lam vn.cockpit.keyhook.VoiceService u0"), SCREEN_STARTED);
+
+        tap(dialog(), "+  Câu khác");
+        ShadowToast.reset();
+        tap(dialog(), "Lưu");
+        assertEquals("Chưa có tên", ShadowToast.getTextOfLatestToast());
+        fields(dialog()).get(0).setText("đi  chơi");
+        tap(dialog(), "Lưu");
+        assertEquals("Chưa chọn việc nào", ShadowToast.getTextOfLatestToast());
+        tap(dialog(), "App khác  ›");
+        for (int i = 0; i < 200 && grid(dialog()).getCount() == 0; i++) { Thread.sleep(20); idle(20); }
+        grid(dialog()).performItemClick(null, 0, 0);
+        assertEquals("chọn app xong quay lại, tên gõ dở vẫn còn", "đi  chơi", fields(dialog()).get(0).getText().toString());
+        fields(dialog()).get(0).setText("đi làm");
+        tap(dialog(), "Lưu");
+        assertEquals("Đã có câu “Đi làm”, đặt tên khác giúp", ShadowToast.getTextOfLatestToast());
+        fields(dialog()).get(0).setText("đi chơi");
+        tap(dialog(), "Lưu");
+        assertEquals("Mở Bản đồ", Routines.find(app, "cau:Đi chơi").told());
+
+        latest().dismiss(); idle(1_000); // gán câu vừa đặt vô nút
+        tap(root, "Chưa gán");
+        assertTrue(texts(dialog()).toString(), texts(dialog()).containsAll(Arrays.asList("Câu của tôi, làm nhiều việc", "“Đi làm”", "“Đi chơi”", "Thêm câu")));
+        tap(dialog(), "“Đi làm”");
+        assertEquals("cau:Đi làm", Config.get(app, "home", 2));
+        waitFor(root, "“Đi làm”");
+
+        tap(root, "“Đi làm”"); tap(dialog(), "Thêm câu"); tap(dialog(), "“Đi làm”"); // đổi tên thì nút theo tên mới
+        fields(dialog()).get(0).setText("Đi cày");
+        tap(dialog(), "Lưu");
+        assertEquals("cau:Đi cày", Config.get(app, "home", 2));
+        waitFor(root, "“Đi cày”");
+        tap(dialog(), "“Đi cày”"); tap(dialog(), "Xóa câu này");
+        assertNull(Routines.find(app, "cau:Đi cày"));
+        waitFor(root, "Câu đã xóa (Đi cày)");
+        latest().onBackPressed();
+        assertEquals("quay lại đúng ô đang chọn dở", "Nút GEELY  ·  bấm 2 lần", texts(dialog()).get(0));
+    }
+
+    /** Câu mẫu không phải để ngắm: chạm vào là xe làm thử. */
+    @Test public void sampleSentencesCanBeTapped() {
+        Config.setVoiceState(app, Config.VOICE_READY);
+        SettingsActivity a = open("Cài đặt");
+        tap(a.getWindow().getDecorView(), "Cài đặt"); tap(dialog(), "Ra lệnh giọng nói");
+        SCREEN_STARTED.clear(); ShadowToast.reset();
+        tap(dialog(), "bật điều hòa");
+        assertEquals("Phần xử lý phím chưa chạy", ShadowToast.getTextOfLatestToast());
+        assertTrue(SCREEN_STARTED.isEmpty());
+        assertFalse(KeyHook.init(app));
+        idle(6_000);
+        for (String one : new String[]{"bật điều hòa", "mở cửa sổ trời", "đóng hết kính rồi bật điều hòa", "mở YouTube"}) tap(dialog(), one);
+        assertEquals(java.util.Collections.nCopies(4, "cau_san vn.cockpit.keyhook.VoiceService u0"), SCREEN_STARTED);
+    }
+
+    /** Câu mẫu nào cũng phải là câu máy hiểu, không thì chạm vào ra "chưa hiểu" thì kỳ. */
+    @Test public void sampleSentencesAreUnderstood() {
+        Config.setVoiceState(app, Config.VOICE_READY);
+        List<Phrases.Command> known = PhrasesTest.commands();
+        tap(open("Cài đặt").getWindow().getDecorView(), "Cài đặt"); tap(dialog(), "Ra lệnh giọng nói");
+        List<String> seen = texts(dialog());
+        int samples = 0;
+        for (String one : seen) {
+            if (!find(dialog(), one).hasOnClickListeners() || !one.equals(one.toLowerCase().replace("youtube", "YouTube"))) continue;
+            if (one.length() < 3) continue;
+            assertNotNull(one, Phrases.match(one, known));
+            samples++;
+        }
+        assertEquals(seen.toString(), 19, samples);
+    }
+
+    // ---------------- ô thông báo ----------------
+
+    @Test public void theBadgeSpeaksVietnameseAndOpensAutoKey() throws Exception {
+        android.app.NotificationManager notes = app.getSystemService(android.app.NotificationManager.class);
+        assertFalse("phần phím chưa đặt ô nào thì thôi", Badge.show(app));
+        notes.createNotificationChannel(new android.app.NotificationChannel("com.flyme.auto.keyserver", "KeyServer", android.app.NotificationManager.IMPORTANCE_LOW));
+        notes.notify(1023, new android.app.Notification.Builder(app, "com.flyme.auto.keyserver").setSmallIcon(android.R.drawable.ic_delete).build());
+        assertTrue(Badge.show(app));
+        assertEquals(1, notes.getActiveNotifications().length);
+        android.app.Notification shown = notes.getActiveNotifications()[0].getNotification();
+        assertEquals("AutoKey đang chạy", shown.extras.getString(android.app.Notification.EXTRA_TITLE));
+        assertEquals("Chạm để chọn việc cho nút vô lăng", shown.extras.getString(android.app.Notification.EXTRA_TEXT));
+        assertTrue((shown.flags & android.app.Notification.FLAG_ONGOING_EVENT) != 0); // chạm vào mở ra gì thì xem kich-ban-man-hinh.sh, Android giả không có getActivityAsUser
     }
 
     /** Những chữ đang hiện trên màn hình, từ trên xuống. */

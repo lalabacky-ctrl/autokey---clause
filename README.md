@@ -61,12 +61,13 @@ vô lăng. Gán được như hai nút kia: bấm 1, 2, 3 lần hoặc giữ.
 
 Từ bản `2026122905`. Nói tiếng Việt, máy nghe và làm ngay trên xe, **không cần mạng, không gửi tiếng nói đi đâu, không tốn tiền**.
 
-**Bấm nút trò chuyện, chờ tiếng bíp rồi nói.** Bấm lần nữa là thôi. Không phải cài đặt gì.
+**Bấm nút trò chuyện, chờ tiếng bíp rồi nói.** Bấm lần nữa là thôi. Không phải cài đặt gì. Từ bản `2026123001`, nói tới đâu chữ hiện
+tới đó, nghe đủ lệnh là làm liền, xong thì kêu một tiếng, không được thì kêu tiếng khác: khỏi nhìn màn hình cũng biết.
 
 - Cài app xong, có mạng là máy tự tải bộ nghe (30 MB, một lần), xong nó báo. Mất mạng hay tắt máy giữa chừng thì lần sau nó tải tiếp
   khúc còn thiếu. Tắt **Tự cập nhật** thì nó không tự tải, vào **Cài đặt** → **Ra lệnh giọng nói** bấm **Tải về**.
 - Muốn dùng nút khác thì chạm ô của nút đó ở màn chính rồi chọn **Ra lệnh giọng nói**.
-- Chạm ô **Nút trò chuyện** → **Nói được những gì** để xem các câu hay dùng.
+- Chạm ô **Nút trò chuyện** → **Nói được những gì** để xem các câu hay dùng. Chạm vào câu nào là máy làm câu đó.
 
 | Nói | Máy làm |
 | --- | --- |
@@ -74,14 +75,35 @@ Từ bản `2026122905`. Nói tiếng Việt, máy nghe và làm ngay trên xe, 
 | "mở camera", "tắt camera", "đóng camera 360" | Mở / tắt camera 360 |
 | "bật điều hòa", "tắt máy lạnh", "đóng máy lạnh", "hai mươi bốn độ", "nóng quá", "lạnh quá", "lạnh thêm chút nữa", "điều hòa tự động" | Điều hòa. "Nóng quá" là giảm 1 độ, "lạnh quá" là tăng 1 độ |
 | "tăng gió", "giảm gió", "gió mức ba", "lấy gió trong", "lấy gió ngoài" | Quạt và đường gió |
-| "mở cửa sổ trời", "đóng cửa sổ trời", "hé cửa sổ trời", "hạ kính", "hạ kính bên phụ", "đóng kính sau bên trái", "đóng hết kính" | Hiện câu hỏi lại, **bấm nút lần nữa trong 6 giây mới làm**. "Hạ kính" không nói rõ bên nào là kính lái |
+| "mở cửa sổ trời", "đóng cửa sổ trời", "hé cửa sổ trời", "hạ kính", "hạ kính bên phụ", "đóng kính sau bên trái", "đóng hết kính" | Máy **hỏi lại bằng tiếng**, bấm nút hay nói "đồng ý" là làm ngay. Để yên hay nói "thôi" thì không làm. "Hạ kính" không nói rõ bên nào là kính lái |
 | "mở kính một nửa", "hé kính một chút", "mở cửa sổ trời ba mươi phần trăm" | Mở chừng đó, cũng hỏi lại như trên |
+| "đi làm", "đi ngủ"… | [Câu tự đặt](#một-câu-làm-nhiều-việc): làm một loạt việc |
 | "bật ghế mát", "tắt sưởi ghế", "bật ghế mát bên phụ", "ghế lạnh quá", "nóng mông quá" | Ghế mát, sưởi ghế. Xe nào không có thì nó báo |
 | "đóng cửa sổ rồi bật điều hòa" | Tối đa ba việc của xe trong một câu. Nghe ra thiếu một việc thì không làm việc nào |
 | "mở rèm", "đóng rèm" | Rèm che nắng. Cửa sổ trời còn mở thì không đóng rèm |
 | "về app trước", "về màn hình chính" | Như tên gọi |
 | "bài kế", "bài trước", "dừng nhạc", "phát nhạc" | Như nút nhạc trên vô lăng |
 | "tăng âm lượng", "giảm âm lượng" | Mỗi lần nói đổi 3 nấc |
+
+### Một câu làm nhiều việc
+
+Từ bản `2026123001`. Dạy bằng miệng, một lần là nhớ: **"từ giờ tôi nói đi làm thì mở bản đồ, bật điều hòa rồi phát nhạc"**. Từ đó nói "đi làm"
+hay "đi làm thôi" là máy làm hết, theo đúng thứ tự.
+
+- Muốn bỏ thì nói "quên câu đi làm". Xem, sửa, thêm bằng tay ở **Cài đặt** → **Ra lệnh giọng nói** → **Câu của tôi**.
+- **Gán vào nút vô lăng cũng được**: chạm ô của nút, câu của mình nằm trong đó.
+- Dạy mà có việc nghe không ra thì máy nói rõ việc nào và chưa nhớ gì, không nhớ thiếu.
+- Trong câu có kính hay cửa sổ trời thì máy vẫn hỏi lại một lần rồi mới làm.
+- Giữ được 20 câu. Tên đừng trùng với lệnh có sẵn như "bật điều hòa".
+
+### Nhắc đóng kính, chào lúc lên xe
+
+Từ bản `2026123001`, bật tắt trong **Cài đặt**.
+
+- **Nhắc khi quên đóng kính** (bật sẵn): tắt máy mà kính hay cửa sổ trời còn mở thì máy nói cho biết là cái nào, bấm nút hay nói "đồng ý" là đóng giùm.
+- **Chào lúc lên xe**: có nhiệt độ ngoài trời. Đang bật Gemini thì chào đúng tên, đúng vai đã đặt. Không bật Gemini thì mặc định không chào, muốn thì bật,
+  nó đọc câu có sẵn. Cách lần chào trước chưa tới một tiếng thì thôi.
+- Cả hai dựa vào chuyện xe có cho app biết lúc nổ máy, tắt máy, nhiệt độ hay không. Xe không cho thì mục đó ghi **Xe không báo**. **Chưa thử trên xe thật.**
 
 ### Nói tự nhiên và trò chuyện với Gemini (tùy chọn, mặc định tắt)
 
@@ -107,7 +129,7 @@ mới hỏi Gemini, cần có mạng. Là lệnh thì xe làm. Là chuyện phi�
   hết hay lúc Google quá tải thì AutoKey tự hỏi một mẫu Gemini dự phòng, cũng miễn phí, có lượt riêng. Tới chừng 3 giờ chiều là có lượt mới.
 - Chỉ gửi **chữ** của câu đó, giờ hiện tại, tên, vai và văn phong bạn đặt, mấy câu ngay trước (tối đa 10 lượt, rảnh 5 phút là quên), không gửi tiếng nói, không gửi gì về xe.
   Dùng gói miễn phí thì người của Google có thể đọc câu đã gửi.
-- Gemini chỉ được chọn trong danh sách lệnh có sẵn, AutoKey soát lại, lạ là bỏ. Kính và cửa sổ trời vẫn phải bấm nút đồng ý.
+- Gemini chỉ được chọn trong danh sách lệnh có sẵn, AutoKey soát lại, lạ là bỏ. Kính và cửa sổ trời thì máy vẫn hỏi lại rồi mới làm.
 - Mã khóa đi thẳng từ điện thoại sang xe trong wifi đó, đã trộn với chuỗi chỉ có trong hình mã, ai dùng chung wifi có nghe lén cũng không đọc được. Nó nằm trong
   thư mục riêng của AutoKey, app khác không đọc được. **Tắt** là xóa luôn. Tên, vai và văn phong thì app khác trên xe đọc được, đừng ghi chuyện riêng tư.
 
@@ -196,6 +218,7 @@ Phát hành bản mới: tăng `NEW_VERSION`, sửa `NEWS` trong `patch.py`, đ�
 3. Bấm **Mở** ngay trên màn hình cài xong, hoặc mở icon **AutoKey**. Góc trên bên trái phải là **● Đang chạy từ …**.
 4. Bấm nút MODE trên vô lăng, nút đó phải nháy sáng trên hình.
 5. Chạm một ô, ví dụ **MODE · Bấm 2 lần**, rồi chạm app ở bên phải hoặc việc khác ở bên trái là xong.
+   Từ bản `2026123001` khỏi tìm ô: đang mở AutoKey, bấm MODE 2 lần trên vô lăng thì đúng ô đó tự mở ra.
 
 Vẫn báo **Chưa chạy** thì khởi động lại đầu máy một lần.
 
@@ -285,6 +308,7 @@ bash test/may-ao/chay.sh nut nhac man-hinh noi
 | `man-hinh`, `may-len` | Chạm từng ô, từng mục như người dùng; khởi động lại máy để thử ô "Lúc máy lên" |
 | `soat` | Đi hết mọi màn ở bốn cỡ màn hình, tìm chữ bị cắt, chữ mờ, nút nhỏ quá, câu lỗi của máy lọt ra; thử nút quay lại |
 | `do-muot` | Đo thời gian mở, độ mượt lúc cuộn, độ trễ từ nút tới app, chip và bộ nhớ lúc để yên; so với app Cài đặt của Android trên cùng máy |
+| `nam-y` | Nói "đồng ý" thay cho bấm nút, chữ hiện theo lời nói, bấm nút nào mở ô đó, dạy một câu nhiều việc, nhắc đóng kính lúc tắt máy, chào lúc lên xe |
 | `noi`, `xe-loi`, `gemini`, `tro-chuyen` | Phát câu nói thử vào micro giả: ra lệnh, xe trở chứng, câu lạ nhờ Gemini, trò chuyện. Gemini ở đây là giả, không cần mã khóa |
 | `cap-nhat` | Tự cập nhật với hai bản cũ / mới và một GitHub giả: lúc suôn sẻ, và lúc mất mạng, mạng đứt hoài, tắt ngang, máy hết chỗ, giờ sai, file ký lạ |
 | `ben` | Bấm loạn xạ và ra lệnh liên tục, coi có sập, treo, phình bộ nhớ không |
@@ -301,7 +325,7 @@ Máy không có KVM vẫn chạy được (chậm):
 | `axml.py` | Thêm vào manifest màn hình AutoKey, chỗ nhận tin máy vừa lên, việc tự cập nhật |
 | `arsc.py`, `icon/` | Đổi icon app sang icon AutoKey |
 | `src/` | Đếm số lần bấm, làm việc đã gán, quay về app trước, tự mở app lúc máy lên, nạp sẵn app, chọn app cho nút nhạc, tự cập nhật, màn hình cài đặt |
-| `assets/` | Ảnh vô lăng trên màn hình gán nút (lấy từ app Coon), trang hiện trên điện thoại lúc gửi mã khóa Gemini |
+| `assets/` | Ảnh vô lăng trên màn hình gán nút (lấy từ app Coon), trang hiện trên điện thoại lúc gửi mã khóa Gemini, mấy câu hỏi lại và lời nhắc đọc sẵn (`doc/`, làm bằng `tools/doc-san.py`) |
 | `stubs/` | Khai báo giả các lớp có sẵn trong AutoKeyServer, chỉ để biên dịch |
 | `test/don-vi/` | Thử từng phần của mã: đếm bấm, mở app, nút nhạc, tự cập nhật, màn hình cài đặt |
 | `test/may-ao/` | "Xe giả" có bảng nút trên màn hình, app nhạc giả, GitHub giả và kịch bản chạy thử trên máy ảo |

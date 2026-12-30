@@ -38,6 +38,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentSkipListSet;
 import java.util.concurrent.Executor;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -66,6 +68,10 @@ public final class KeyHook {
     private static final long WATCHED_MS = 8_000;
     /** Máy vừa lên còn bận: chờ chừng này rồi mới nạp sẵn các app đã gán. */
     private static final long PRELOAD_DELAY_MS = 20_000;
+    /** Phần phím đặt ô thông báo trống lúc vừa chạy, có khi trễ: chừng này sau thì đặt lại cho có hình có chữ. */
+    private static final long[] BADGE_MS = {3_000, 25_000};
+    /** Làm nhiều việc một lượt: mở app thì chờ nó hiện đã rồi mới tới việc sau. */
+    private static final long AFTER_APP_MS = 1_800, AFTER_MS = 300;
     /** Nói "tăng âm lượng" thì bấm giùm mấy cái, cách nhau bao lâu. */
     private static final int VOLUME_STEPS = 3;
     private static final long VOLUME_GAP_MS = 200;
@@ -83,6 +89,12 @@ public final class KeyHook {
 
     /** Lần nhấn nút trò chuyện gần nhất là lúc đang gọi điện. */
     private static volatile boolean voiceInCall;
+
+    /**
+     * Nút đang được bấm trong lúc màn hình AutoKey mở: đếm đủ kiểu bấm, trúng ô còn trống thì hộp chọn việc của ô đó tự hiện ra.
+     * Xem một lần lúc nhấn, để cặp nhấn - nhả cùng về một chỗ.
+     */
+    private static final Set<String> CHOOSING = new ConcurrentSkipListSet<>();
 
     /** App của lần bấm vừa rồi (hay LAST_APP), app đã quay về (null là không có), và lúc nào thì coi như hiện xong. */
     private static String lastApp;
@@ -185,9 +197,19 @@ public final class KeyHook {
         }
         try {
             Startup.watch(context);
+            Greeter.watch(context);
         } catch (Throwable t) {
             Log.w(TAG, "không theo dõi được lúc máy lên", t);
         }
+        for (final long delay : BADGE_MS) MAIN.postDelayed(new Runnable() {
+            @Override public void run() {
+                try {
+                    Badge.show(context);
+                } catch (Throwable t) {
+                    Log.w(TAG, "không đặt lại được ô thông báo", t);
+                }
+            }
+        }, delay);
         MAIN.postDelayed(new Runnable() {
             @Override public void run() {
                 try {
@@ -215,7 +237,10 @@ public final class KeyHook {
     public static boolean claim(Context context, final String key, final int state) {
         try {
             final Context app = context.getApplicationContext();
-            boolean assigned = Config.claims(app, key);
+            boolean watched = SystemClock.elapsedRealtime() < watchedUntil;
+            if (state == PRESS && watched) CHOOSING.add(key);
+            else if (state == PRESS) CHOOSING.remove(key);
+            boolean assigned = CHOOSING.contains(key) || Config.claims(app, key);
             // Đang gọi điện thì nút trò chuyện là của xe. Xem một lần lúc nhấn, để cặp nhấn - nhả cùng về một chỗ.
             if (state == PRESS && Config.VOICE.equals(key)) voiceInCall = assigned && inCall(app);
             boolean call = assigned && voiceInCall && Config.VOICE.equals(key);
@@ -224,7 +249,7 @@ public final class KeyHook {
                     + (state == PRESS ? " nhấn" : state == RELEASE ? " nhả" : " (" + state + ")")
                     + (claimed ? "" : " — để xe xử lý") + (call ? " (đang gọi điện)" : "");
             // Không ai xem thì khỏi ghi: mỗi lần ghi là máy chép lại cả file cài đặt chung.
-            if (SystemClock.elapsedRealtime() < watchedUntil) note(app, line, null);
+            if (watched) note(app, line, null);
             else Log.i(TAG, line);
             if (!claimed) {
                 if (Config.HOME.equals(key)) Startup.cancel(); // xe về màn hình chính
@@ -303,7 +328,8 @@ public final class KeyHook {
 
     private static void onKey(Context app, String key, int state) {
         ClickCounter counter = counter(app, key);
-        if (state == PRESS) counter.press(Config.maxClicks(app, key), Config.holds(app, key) || Config.VOICE.equals(key) && Config.phoneLinked(app));
+        boolean any = CHOOSING.contains(key);
+        if (state == PRESS) counter.press(any ? Config.MAX_CLICKS : Config.maxClicks(app, key), any || Config.holds(app, key) || Config.VOICE.equals(key) && Config.phoneLinked(app));
         else if (state == RELEASE || state == CLICK) counter.release(Config.window(app));
     }
 
@@ -330,6 +356,11 @@ public final class KeyHook {
                 + (slot == Config.HOLD ? " giữ" : longHold ? " giữ lâu" : " bấm " + slot + " lần");
         try {
             String action = Config.get(app, key, slot);
+            if (CHOOSING.contains(key) && Config.NONE.equals(action) && slot != 1 && !(Config.VOICE.equals(key) && slot == Config.HOLD && Config.phoneLinked(app))) {
+                note(app, line + " → chọn việc cho ô này", null);
+                Config.choose(app, key, slot);
+                return;
+            }
             // Giữ nút trò chuyện mà ô "giữ" chưa gán gì: gọi trợ lý của CarPlay / Android Auto, như xe vẫn làm.
             if (Config.VOICE.equals(key) && (slot == Config.HOLD && Config.NONE.equals(action) || longHold && slot == 1 && Config.DEFAULT.equals(action))) {
                 lastApp = null;
@@ -352,6 +383,7 @@ public final class KeyHook {
             else if (Config.GO_HOME.equals(action)) replayDefault(app, Config.HOME);
             else if (Config.CAMERA_360.equals(action)) AVMManager.INSTANCE.controlAVM();
             else if (Config.LISTEN.equals(action)) listen(app, null);
+            else if (action.startsWith(Routines.PREFIX)) Voice.perform(app, action, false);
         } catch (Throwable t) {
             note(app, "Không làm được" + Config.WHY + (t instanceof InvocationTargetException ? t.getCause() : t), null);
             say(app, Config.keyName(key) + " bị lỗi, xem Nhật ký trong AutoKey.");
@@ -370,6 +402,39 @@ public final class KeyHook {
         note(app, line, null);
         if (action == null) return;
         lastApp = null;
+        if (action.startsWith(Routines.PREFIX)) all(app, Routines.find(app, action));
+        else carry(app, action);
+    }
+
+    /** Làm hết các việc của một câu tự đặt. Việc của xe gom lại, chạy riêng một luồng, còn lại thì lần lượt. */
+    private static void all(final Context app, final Routines.Routine routine) {
+        if (routine == null) {
+            Voice.report(app, "Câu này đã xóa");
+            return;
+        }
+        List<String> car = new ArrayList<>();
+        long at = 0;
+        for (final String action : routine.actions()) {
+            if (action.startsWith(Vehicle.PREFIX)) {
+                car.add(action);
+                continue;
+            }
+            MAIN.postDelayed(new Runnable() {
+                @Override public void run() {
+                    try {
+                        note(app, "“" + routine.name + "”", action);
+                        carry(app, action);
+                    } catch (Throwable t) {
+                        Log.w(TAG, "không làm được " + action, t);
+                    }
+                }
+            }, at);
+            at += action.startsWith(Config.APP_PREFIX) || Config.LAST_APP.equals(action) || Config.GO_HOME.equals(action) ? AFTER_APP_MS : AFTER_MS;
+        }
+        if (!car.isEmpty()) Vehicle.run(app, Vehicle.together(car));
+    }
+
+    private static void carry(Context app, String action) throws ReflectiveOperationException {
         if (action.startsWith(Config.APP_PREFIX) || Config.LAST_APP.equals(action)) {
             if (!canStartApp()) {
                 Voice.report(app, "Đang lùi xe, không mở app");
@@ -653,8 +718,8 @@ public final class KeyHook {
                     if ("ping".equals(cmd)) {
                         watchedUntil = SystemClock.elapsedRealtime() + WATCHED_MS;
                         if (isOrderedBroadcast()) setResult(1, Long.toString(startedAt), null);
-                    } else if ("avm".equals(cmd)) {
-                        AVMManager.INSTANCE.controlAVM();
+                    } else if ("thoi_xem".equals(cmd)) { // rời màn hình AutoKey
+                        watchedUntil = 0;
                     } else if (Voice.LISTEN.equals(cmd)) {
                         listen(keyApp, "Nghe thử");
                     } else if (Voice.MORE.equals(cmd)) { // đang trò chuyện, tới lượt nghe tiếp: có điện thoại hay đang lùi thì thôi

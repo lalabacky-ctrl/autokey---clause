@@ -7,6 +7,7 @@ import android.os.SystemClock;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -145,6 +146,11 @@ final class Speaker {
             Throwable why = e.getCause();
             throw why instanceof Plain.Told ? (Plain.Told) why : new Plain.Told("không phát được tiếng", why);
         }
+    }
+
+    /** Phát một câu đã có sẵn tiếng, ngay ở luồng đang gọi. */
+    static void play(int rate, String words, float[] samples, Listener listener) throws IOException, InterruptedException {
+        play(rate, new LinkedBlockingQueue<>(Arrays.asList(new Piece(words, samples), END)), listener);
     }
 
     /** Ghi từng ít một chứ không đứng chờ loa: loa treo thì vẫn thôi được. @return false là người lái bấm thôi */

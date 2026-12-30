@@ -12,14 +12,14 @@ import java.io.IOException;
 class Sound implements Closeable {
     static final int RATE = 16_000;
     private static final int STEP = RATE / 20; // 50 ms
-    /** Nghe lâu nhất chừng này, và chờ người ta mở miệng chừng này. */
-    private static final int MAX_MS = 8_000, WAIT_MS = 4_500;
-    /** Im chừng này là nói xong. Mới nghe vài tiếng thì chờ lâu hơn: người ta hay ngập ngừng, "mở... cửa sổ trời". */
-    private static final int QUIET_MS = 800, QUIET_EARLY_MS = 1_100, EARLY_MS = 1_200;
+    /** Mới nghe vài tiếng thì chờ lâu hơn: người ta hay ngập ngừng, "mở... cửa sổ trời". */
+    private static final int QUIET_EARLY_MS = 1_100, EARLY_MS = 1_200;
     /** Mấy nhịp đầu còn dính tiếng bíp. */
     private static final int SKIP_MS = 200;
-    /** Trò chuyện thì nói dài hơn ra lệnh, và hay ngừng lại nghĩ. */
-    private static final int CHAT_MAX_MS = 20_000, CHAT_WAIT_MS = 7_000, CHAT_QUIET_MS = 1_300;
+    /** Câu dài nhất, nói chuyện hay dạy câu mới. */
+    private static final int LONGEST_MS = 20_000;
+    /** Đang nói thì ngừng lấy hơi cũng không quá chừng này. */
+    private static final int BREATH_MS = 600;
     /** To gấp mấy lần tiếng ồn nền thì coi là đang nói, và ít nhất phải to chừng này. */
     private static final double LOUDER = 2.2;
     private static final double MIN_LEVEL = 0.006;
@@ -30,16 +30,47 @@ class Sound implements Closeable {
 
         /** App khác đang nói chen vào, như chỉ đường. */
         boolean cutIn();
+
+        /**
+         * Có người đang nói, thu được tới đây rồi. Gọi mỗi nhịp, phải trở về liền.
+         *
+         * @return im bao lâu nữa thì coi là nói xong (ms), 0 là cứ như thường, dưới 0 là đủ rồi, khỏi nghe nữa
+         */
+        default int soFar(float[] all, int length) {
+            return 0;
+        }
     }
+
+    /** Nghe lâu nhất chừng này, chờ người ta mở miệng chừng này, và im chừng này là nói xong (ms). Đang nghe mà biết là dạy câu mới thì luồng khác nới ra. */
+    private volatile int most = 8_000, wait = 4_500, quiet = 800;
 
     private AudioRecord record;
     volatile boolean stopped;
-    /** Đang trò chuyện chứ không phải ra lệnh. */
-    boolean chat;
     /** Micro có đưa tiếng gì về không. Toàn số 0 là app khác đang giữ micro. */
     boolean silent = true;
     /** Có nghe thấy ai nói không. */
-    boolean spoke;
+    volatile boolean spoke;
+    private volatile long lastVoiceAt;
+
+    /** Trò chuyện, hay dạy câu mới, thì nói dài hơn ra lệnh và hay ngừng lại nghĩ. */
+    Sound chat() {
+        most = LONGEST_MS;
+        wait = 7_000;
+        quiet = 1_300;
+        return this;
+    }
+
+    /** Chờ câu trả lời, lâu nhất chừng này. */
+    Sound answer(long ms) {
+        wait = (int) ms;
+        most = wait + 2_500;
+        return this;
+    }
+
+    /** Đang có người nói dở. */
+    boolean talking() {
+        return spoke && SystemClock.elapsedRealtime() - lastVoiceAt < BREATH_MS;
+    }
 
     void open() throws IOException {
         int min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
@@ -57,8 +88,7 @@ class Sound implements Closeable {
 
     /** @return cả câu, mỗi mẫu từ -1 tới 1 */
     float[] listen(Level level) throws IOException {
-        int most = chat ? CHAT_MAX_MS : MAX_MS, wait = chat ? CHAT_WAIT_MS : WAIT_MS, quiet = chat ? CHAT_QUIET_MS : QUIET_MS;
-        float[] all = new float[RATE * (most / 1000) + STEP];
+        float[] all = new float[RATE * (LONGEST_MS / 1000) + STEP];
         short[] buffer = new short[STEP];
         int length = 0;
         double floor = 1;
@@ -94,11 +124,14 @@ class Sound implements Closeable {
                     lastVoice = ms;
                     if (firstVoice == 0) firstVoice = ms;
                     spoke = true;
+                    lastVoiceAt = SystemClock.elapsedRealtime();
                 }
             } else {
                 loud = 0;
             }
-            if (lastVoice == 0 ? ms >= wait : ms - lastVoice >= (lastVoice - firstVoice < EARLY_MS ? Math.max(quiet, QUIET_EARLY_MS) : quiet) || ms >= most) break;
+            int enough = spoke ? level.soFar(all, length) : 0;
+            if (enough == 0) enough = lastVoice - firstVoice < EARLY_MS ? Math.max(quiet, QUIET_EARLY_MS) : quiet;
+            if (lastVoice == 0 ? ms >= wait : ms - lastVoice >= enough || ms >= most) break;
         }
         float[] said = new float[length];
         System.arraycopy(all, 0, said, 0, length);

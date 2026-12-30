@@ -15,7 +15,7 @@ import java.util.Objects;
 public class PhrasesTest {
     private static final List<Phrases.Command> ALL = commands();
 
-    private static List<Phrases.Command> commands() {
+    static List<Phrases.Command> commands() {
         List<Phrases.Command> all = Phrases.builtIn();
         app(all, "com.google.android.youtube", "YouTube");
         app(all, "com.google.android.apps.maps", "Maps");
@@ -182,6 +182,53 @@ public class PhrasesTest {
             if (!Objects.equals(wanted, action)) wrong.add(line + " -> " + (got == null ? "không hiểu" : got.title));
         }
         assertEquals("", String.join("\n", wrong));
+    }
+
+    private static void answers(int wanted, String asked, String... heard) {
+        for (String s : heard) assertEquals(asked + " " + s, wanted, Phrases.reply(s, asked));
+    }
+
+    /** Máy hỏi, người lái nói "đồng ý". Chữ chệch là bộ nhận giọng nghe ra thật. */
+    @Test public void gatDau() {
+        answers(Phrases.YES, "Mở cửa sổ trời nha?", "đồng ý", "đồng ý đi", "mở đi", "làm đi", "ok", "ok mở đi", "tôi đồng ý", "từ đồng ý", "ừ mở đi", "ok nha", "mở cửa sổ trời đi", "đồng ý luôn", "Đồng ý.");
+        answers(Phrases.YES, "Đóng hết kính nha?", "đồng ý", "đóng đi", "đóng ti", "đóng luôn", "đóng lại đi", "ờ đóng đi", "ok");
+        answers(Phrases.YES, "Hé cửa sổ trời nha?", "hé đi", "mở đi", "đồng ý");
+        answers(Phrases.YES, "Làm hết mấy việc này nha?", "làm đi", "đồng ý", "làm hết đi");
+    }
+
+    @Test public void lacDau() {
+        answers(Phrases.NO, "Mở cửa sổ trời nha?", "không", "thôi", "không cần", "thôi khỏi", "hủy", "huy", "đừng mở", "thôi đừng mở", "khoan", "không mở", "đừng", "đóng lại", "tối khỏi", "không đồng ý", "đừng có mở");
+        answers(Phrases.NO, "Đóng hết kính nha?", "thôi", "đừng đóng", "mở đi", "để mở đi", "thôi đừng mở");
+    }
+
+    /** Không chắc là gật thì coi như chưa trả lời, máy chờ tiếp. "Đừng" một mình hay nghe ra "được", nên "được" không phải là gật. */
+    @Test public void chuaRoGatHayLac() {
+        answers(Phrases.UNCLEAR, "Mở cửa sổ trời nha?", "được", "ừ", "đây", "tôi", "ờ", "<", "", "được rồi", "con", "tao", "tươi", "bao cáo", "thôi mở đi", "hôm nay trời đẹp quá", "ngã ba phía trước rẽ phải");
+        // Tiếng loa của chính câu hỏi vọng vào micro.
+        answers(Phrases.UNCLEAR, "Mở cửa sổ trời nha?", "mở cửa sổ trời nha", "cửa sổ trời nha", "trời nha", "nha");
+        answers(Phrases.UNCLEAR, "Làm hết mấy việc này nha?", "làm hết mấy việc này nha", "việc này nha");
+        answers(Phrases.YES, "Mở cửa sổ trời nha?", "trời nha đồng ý", "nha ok mở đi");
+        answers(Phrases.NO, "Mở cửa sổ trời nha?", "trời nha không", "nha thôi");
+    }
+
+    private static void quiet(int ms, String... heard) {
+        for (String s : heard) assertEquals(s, ms, Phrases.pause(s, Phrases.match(s, ALL), ALL));
+    }
+
+    /** Câu trọn rồi thì im nửa giây là làm. Còn nối được thì chờ thêm, chưa trọn thì cứ nghe như thường. */
+    @Test public void nghePhaiChoBaoLau() {
+        quiet(450, "bật điều hòa đi", "bài kế", "tắt nhạc", "tăng âm lượng", "hai mươi bốn độ", "mở youtube", "hạ kính một nửa", "mở cửa sổ trời nha", "hé cửa sổ trời", "hạ kính hai mươi phần trăm", "gió mức ba");
+        quiet(800, "bật điều hòa", "mở cửa sổ trời", "hạ kính", "mở kính bên phụ", "nóng quá");
+        quiet(0, "mở", "mở cửa", "hai mươi", "hôm nay trời", "", "từ giờ tao nói đi làm thì mở bản đồ");
+    }
+
+    /** Việc có sẵn hiện trong danh sách chọn phải có tên, và phải là việc làm được. */
+    @Test public void tenTungViec() {
+        assertEquals("Nhiệt độ 24°", Phrases.job(Vehicle.temperature(24)).title);
+        assertEquals("Gió mức 3", Phrases.job(Vehicle.fan(3)).title);
+        assertEquals("Mở kính lái 50%", Phrases.job(Vehicle.partly(Vehicle.glass(Vehicle.DRIVER, 100), 50)).title);
+        assertEquals("Hé cửa sổ trời", Phrases.job(Vehicle.tilt()).title);
+        assertEquals("Phát nhạc", Phrases.job(Config.SAY_PLAY).title);
     }
 
     private static String wanted(String code) {

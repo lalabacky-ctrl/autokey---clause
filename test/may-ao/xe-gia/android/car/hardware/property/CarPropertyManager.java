@@ -30,7 +30,7 @@ public class CarPropertyManager {
 
     public synchronized void unregisterCallback(CarPropertyEventCallback cb) { callbacks.remove(cb); }
 
-    /** Kính, cửa sổ trời, rèm, điều hòa: mã, vùng, giá trị lúc đầu, mức thấp nhất, cao nhất. */
+    /** Kính, cửa sổ trời, rèm, điều hòa, chìa khóa, nhiệt độ ngoài trời: mã, vùng, giá trị lúc đầu, mức thấp nhất, cao nhất. */
     private static final Map<Integer, Map<Integer, Object>> CAR = new LinkedHashMap<>(), OTHER = new LinkedHashMap<>();
     private static final Map<Integer, Object[]> RANGES = new LinkedHashMap<>(), OTHER_RANGES = new LinkedHashMap<>();
 
@@ -52,7 +52,9 @@ public class CarPropertyManager {
         item(false, 0x15600503, 25f, 16f, 32f, 1);
         item(false, 0x1540050B, 0, 0, 3, 1, 4);
         item(false, 0x15400513, 0, 0, 3, 1, 4);
-        // Xe đời khác: không cửa sổ trời, không ghế mát, chia vùng điều hòa kiểu khác, gió có 5 mức, nhiệt độ từ 18 tới 28.
+        item(false, 0x11400409, 4, null, null, 0);
+        item(false, 0x11600703, 31.4f, null, null, 0);
+        // Xe đời khác: không cửa sổ trời, không ghế mát, không báo lúc tắt máy, không cho biết nhiệt độ ngoài trời, chia vùng điều hòa kiểu khác, gió có 5 mức, nhiệt độ từ 18 tới 28.
         item(true, 0x13400BC0, 0, 0, 100, 16, 64, 256, 1024);
         item(true, 0x15200510, false, null, null, 117);
         item(true, 0x15200505, false, null, null, 117);
@@ -73,6 +75,12 @@ public class CarPropertyManager {
 
     public void fire(int property, int value) {
         fire(property, car().containsKey(property) ? car().get(property).keySet().iterator().next() : 0, value);
+    }
+
+    /** Đổi trạng thái của xe: vặn chìa khóa, hạ kính bằng tay, trời nóng lên. */
+    public void put(int property, int area, Object value) {
+        if (car().containsKey(property)) car().get(property).put(area, value);
+        fire(property, area, value);
     }
 
     private synchronized void fire(int property, int area, Object value) {

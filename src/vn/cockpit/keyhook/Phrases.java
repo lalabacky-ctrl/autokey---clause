@@ -247,6 +247,9 @@ final class Phrases {
     static Command match(String heard, List<Command> commands) {
         String[] said = words(heard);
         if (said.length == 0) return null;
+        // Câu chủ xe tự đặt thì đúng chữ là nhận liền, có trùng với lệnh nào hay chữ gì cũng vậy.
+        List<String[]> ways = variants(said);
+        for (Command c : commands) if (c.action.startsWith(Routines.PREFIX)) for (String[] phrase : c.says) for (String[] way : ways) if (Arrays.equals(way, phrase)) return c;
         said = AFTER_VERB.matcher(String.join(" ", said)).replaceAll("$1 ").split(" "); // "mở cái cửa sổ trời ra"
         for (int i = 0; i < EXACT.length; i++) if (EXACT[i].matcher(String.join(" ", said)).matches()) said = words(MEANS[i][1]);
         Matcher cam = CAM.matcher(String.join(" ", said));
@@ -380,7 +383,7 @@ final class Phrases {
     }
 
     /** "Đóng hết kính, bật điều hòa": nhiều việc thì đọc như một câu. */
-    private static String join(List<String> titles) {
+    static String join(List<String> titles) {
         StringBuilder all = new StringBuilder(titles.get(0));
         for (String t : titles.subList(1, titles.size())) all.append(", ").append(t.substring(0, 1).toLowerCase(Locale.ROOT)).append(t.substring(1));
         return all.toString();
@@ -407,11 +410,14 @@ final class Phrases {
         if (found != null && found.action.startsWith(Vehicle.PREFIX) && !forVehicle(plain, found.action)) return null;
         // "Tắt điện thoại đi" mà máy có app Điện thoại, "đóng camera gì đó": không phải là mở.
         if (found != null && (found.action.startsWith(Config.APP_PREFIX) || Config.SAY_CAMERA_ON.equals(found.action)) && NOT_OPEN.matcher(plain).find()) return null;
+        // "Mày đi làm chưa", "không đi làm" là hỏi, là nói chuyện, không phải gọi câu "Đi làm".
+        if (found != null && found.action.startsWith(Routines.PREFIX) && said.length > found.says.get(0).length && CHAT.matcher(plain).find()) return null;
         // "Mở lo lên" suýt giống "mở to lên".
         if (found != null && Config.SAY_LOUDER.equals(found.action) && !LOUD.matcher(plain).find()) return null;
         return found;
     }
 
+    private static final Pattern CHAT = Pattern.compile("^(?:\\w+ )?(?:dung|khong|khoan|chua|khoi|sao|co nen) |\\b(?:chua|khong|ha|sao|gi|nao|dau|vay|the nao|may gio)$");
     /** Câu cấm, câu hỏi, và những thứ của xe mà app không đụng tới. "Đừng mở" mà nghe thành "mở" thì nguy hiểm. */
     private static final Pattern NOT_OPEN = Pattern.compile("^(?:tat|dong|khong|dung|giam|tang|ha) |\\btat\\b");
     private static final Pattern NOT_ORDER = Pattern.compile("^(?:vua|vua moi|dung|khong|khoan|chua|ai|sao|dau|co nen|dang|ngoai troi|hom qua|hom kia|hoi nay|luc nay) "
@@ -509,6 +515,172 @@ final class Phrases {
         return c.action.startsWith(Config.APP_PREFIX);
     }
 
+    // ---------------- nghe tới đâu hiểu tới đó ----------------
+
+    /** Câu đã trọn, không nối thêm được gì: im chừng này là làm. Trọn rồi mà còn nối được thì chờ thêm chút. */
+    private static final int CLOSED_MS = 450, COMPLETE_MS = 800;
+    /** Việc của xe thì hay nói nối: "mở cửa sổ trời" rồi "một nửa", "bật điều hòa" rồi "hai mươi bốn độ". Có chữ "đi", "nha" ở cuối là hết câu. */
+    private static final Pattern GOES_ON = Pattern.compile("^(?:mo|ha|he|bat|tang|giam|chinh|de|nong|lanh|keo|dong)\\b"), ENDS = Pattern.compile(" (?:di|nha|nhe|gium|giup|voi|cai|luon)$");
+
+    /** Đang nghe dở mà câu đã trọn một lệnh. @return im bao lâu (ms) thì coi là nói xong, 0 là chưa biết */
+    static int pause(String heard, Command c, List<Command> commands) {
+        String[] said = words(heard);
+        if (c == null || said.length == 0) return 0;
+        List<String[]> ways = variants(said);
+        String plain = String.join(" ", said), core = String.join(" ", ways.get(ways.size() - 1));
+        boolean exact = numbered(said) != null || says(c, ways);
+        String whole = unmeasured(plain);
+        if (!exact && !whole.equals(plain) && Vehicle.movesGlass(c.action)) // "hạ kính một nửa": nói tới đó là hết ý
+            for (Command other : commands) if (Vehicle.opensGlass(other.action) && says(other, variants(whole.split(" ")))) return CLOSED_MS;
+        if (!exact) return 0;
+        if (ENDS.matcher(plain).find()) return CLOSED_MS;
+        if (c.action.startsWith(Vehicle.PREFIX) && GOES_ON.matcher(core).find()) return COMPLETE_MS;
+        for (Command other : commands) {
+            if (other.action.equals(c.action)) continue;
+            for (String[] phrase : other.says) if (String.join(" ", phrase).startsWith(core + " ")) return COMPLETE_MS;
+        }
+        return CLOSED_MS;
+    }
+
+    private static boolean says(Command c, List<String[]> ways) {
+        for (String[] phrase : c.says) for (String[] way : ways) if (Arrays.equals(way, phrase)) return true;
+        return false;
+    }
+
+    /** "Mở kính lái một nửa" bỏ phần nói mở bao nhiêu, còn "mở kính lái". */
+    private static String unmeasured(String plain) {
+        for (Pattern p : new Pattern[]{PERCENT, HALF}) if (p.matcher(plain).find()) return p.matcher(plain).replaceFirst("").replaceAll(" +", " ").trim();
+        String less = AJAR.matcher(plain).replaceFirst("mo");
+        return BIT.matcher(less).replaceFirst("").replaceAll(" +", " ").trim();
+    }
+
+    // ---------------- trả lời câu máy hỏi ----------------
+
+    static final int YES = 1, NO = -1, UNCLEAR = 0;
+    /** Gật thì cả câu phải đúng kiểu này. "Ừ", "được" một mình thì không tính: tiếng ồn hay nghe ra "ừ", mà "đừng" lại hay nghe ra "được". */
+    private static final String LEADS = "(?:(?:u|uh|um|o|a|da|vang|co|roi|duoc roi|ok|oke|okay|o ke|toi|tao|minh|anh|em|tu|xe oi|em oi) )*",
+            NODS = LEADS + "(?:(?:dong y|ok|oke|okay|o ke)(?: (?:di|nha|nhe|luon|roi|do|a|em))*|(?:VERB)(?: \\S+){0,5}? (?:di|luon|dum|gium|giup)(?: (?:nha|nhe|em|cai|toi|tao))*)";
+    /** Có dấu mới phân biệt được: "đúng" với "đừng". */
+    private static final Pattern SHAKE = Pattern.compile("(?:^| )(?:không|đừng|dừng|khoan|chưa|cấm|khỏi|hủy|huỷ|huy|thôi|bỏ|để yên)(?: |$)"), RELUCTANT = Pattern.compile("^thoi ");
+
+    /**
+     * Người lái trả lời câu máy vừa hỏi. Nghe lại y câu hỏi thì chưa phải là gật: có khi là tiếng loa vọng vào micro.
+     *
+     * @param asked câu máy đọc to, như "Mở cửa sổ trời nha?"
+     */
+    static int reply(String heard, String asked) {
+        String raw = heard.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").trim(), plain = bare(raw);
+        String[] question = NOT_WORDS.matcher(bare(asked)).replaceAll(" ").trim().split(" ");
+        for (int from = 0; from < question.length; from++) { // "trời nha đồng ý": khúc đầu là đuôi câu hỏi còn vang
+            String tail = String.join(" ", Arrays.copyOfRange(question, from, question.length));
+            if (!(plain + " ").startsWith(tail + " ")) continue;
+            plain = plain.substring(tail.length()).trim();
+            break;
+        }
+        boolean shuts = bare(asked).contains("dong ");
+        String verbs = shuts ? "dong|khep|lam" : bare(asked).startsWith("he ") ? "he|mo|lam" : bare(asked).startsWith("mo ") ? "mo|ha|lam" : "lam";
+        Pattern nods = Pattern.compile(NODS.replace("VERB", verbs) + (shuts ? "|" + LEADS + "dong ti" : "")); // "đóng đi" hay nghe ra "đóng ti"
+        if (SHAKE.matcher(raw).find()) return RELUCTANT.matcher(plain).find() && nods.matcher(plain.substring(5)).matches() ? UNCLEAR : NO; // "thôi mở đi" là đừng mở hay cứ mở?
+        if (nods.matcher(plain).matches()) return YES;
+        return plain.matches(shuts ? "(?:de )?mo(?: (?:ra|di|san|luon|vay))*" : "dong(?: (?:lai|di|vao|luon))*") ? NO : UNCLEAR;
+    }
+
+    // ---------------- câu chủ xe tự đặt ----------------
+
+    /** Tiếng nào có thể mở đầu một việc: "mở bản đồ | bật điều hòa | hai mươi bốn độ | gió mức ba". */
+    private static final Pattern STARTS = Pattern.compile("bat|tat|mo|dong|de|ha|he|keo|giam|tang|lay|chinh|phat|ve|dung|ngung|tam|nghe|xem|vao|qua|chuyen|hai|ba|muoi|\\d+|gio|quat|nhiet|dieu|may|suoi|ghe|camera|bai|to|nho|lon|quay"),
+            LINK = Pattern.compile("roi|va|xong|voi|sau|do|thi|la|nua|luon|xong|cung");
+    /** Kể việc để máy nhớ thì phải nghe rõ, sai là sai hoài. */
+    private static final double TAUGHT = 0.78;
+    static final int MOST_JOBS = 8;
+
+    /**
+     * Tách một mạch nói thành từng việc: "mở bản đồ bật điều hòa rồi phát nhạc". Bộ nghe không ghi dấu phẩy nên phải thử các chỗ ngắt.
+     *
+     * @param unknown ô đầu nhận khúc không hiểu, nếu có
+     * @return null nếu có khúc nào không hiểu
+     */
+    static List<Command> jobs(String heard, List<Command> commands, String[] unknown) {
+        String[] raw = heard.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}°%]+", " ").trim().split(" "), plain = new String[raw.length];
+        for (int i = 0; i < raw.length; i++) plain[i] = bare(raw[i]);
+        int n = raw.length;
+        double[] cost = new double[n + 1];
+        Command[] job = new Command[n + 1];
+        int[] from = new int[n + 1];
+        Arrays.fill(cost, Double.MAX_VALUE);
+        cost[0] = 0;
+        int reached = 0;
+        for (int start = 0; start < n; start++) {
+            if (cost[start] == Double.MAX_VALUE) continue;
+            reached = start;
+            if (start > 0 && LINK.matcher(plain[start]).matches() && cost[start] < cost[start + 1]) { // "rồi", "và": không phải việc gì
+                cost[start + 1] = cost[start];
+                from[start + 1] = start;
+                job[start + 1] = null;
+            }
+            if (!STARTS.matcher(plain[start]).matches()) continue;
+            for (int end = start + 1; end <= n; end++) {
+                if (end < n && !STARTS.matcher(plain[end]).matches() && !LINK.matcher(plain[end]).matches()) continue;
+                String part = String.join(" ", Arrays.copyOfRange(raw, start, end));
+                Command c = single(part, commands);
+                if (c == null) continue;
+                double like = like(part, c, commands), sum = cost[start] + (1 - like) + 0.05;
+                if (like < TAUGHT || sum >= cost[end]) continue;
+                cost[end] = sum;
+                from[end] = start;
+                job[end] = c;
+            }
+        }
+        if (cost[n] == Double.MAX_VALUE) {
+            unknown[0] = String.join(" ", Arrays.copyOfRange(raw, reached, n));
+            return null;
+        }
+        List<Command> all = new ArrayList<>();
+        for (int at = n; at > 0; at = from[at]) {
+            if (job[at] == null) continue;
+            boolean twice = false;
+            for (Command c : all) twice |= c.action.equals(job[at].action);
+            if (!twice) all.add(0, job[at]);
+        }
+        return all;
+    }
+
+    /** Việc có sẵn này gọi tên là gì, để hiện trong danh sách chọn. */
+    static Command job(String action) {
+        for (Command c : builtIn()) if (c.action.equals(action)) return new Command(action, c.title);
+        for (int n = Vehicle.COOLEST; n <= Vehicle.WARMEST; n++) if (Vehicle.temperature(n).equals(action)) return new Command(action, "Nhiệt độ " + n + "°");
+        for (int n = 1; n <= Vehicle.MAX_FAN; n++) if (Vehicle.fan(n).equals(action)) return new Command(action, "Gió mức " + n);
+        for (Command c : builtIn()) if (Vehicle.opensGlass(c.action) && action.startsWith(c.action.substring(0, c.action.lastIndexOf(':') + 1))) return new Command(action, c.title + " " + action.substring(action.lastIndexOf(':') + 1) + "%");
+        throw new IllegalArgumentException(action);
+    }
+
+    /** Một việc thôi, không ghép. */
+    private static Command single(String part, List<Command> commands) {
+        String[] said = words(part);
+        if (said.length == 0) return null;
+        Command c = numbered(said);
+        if (c == null) c = one(said, String.join(" ", said), commands);
+        return c == null || c.action.startsWith(Routines.PREFIX) || Config.NONE.equals(c.action) ? null : c;
+    }
+
+    /** Câu nói giống lệnh này bao nhiêu phần, thừa tiếng nào là trừ tiếng đó: dạy "hai mươi sáu độ đóng rèm" thì không được bỏ quên cái rèm. */
+    private static double like(String part, Command c, List<Command> commands) {
+        String[] said = String.join(" ", words(part)).replaceAll("(?<=\\S) [a-z](?= |$)", "").split(" "); // "ừ", "à", "e": tiếng ậm ừ
+        List<String[]> ways = variants(said);
+        if (numbered(said) != null) return NUMBER_LAST.matcher(String.join(" ", ways.get(ways.size() - 1))).find() ? 1 : 0;
+        String plain = String.join(" ", said), whole = unmeasured(plain);
+        String action = c.action;
+        if (c.says.isEmpty() && !whole.equals(plain)) { // mở một phần: so với lệnh mở hết
+            ways = variants(whole.split(" "));
+            action = action.equals(Vehicle.tilt()) ? Vehicle.glass(Vehicle.ROOF, 100) : Vehicle.partly(action, 100);
+        }
+        double best = 0;
+        for (Command one : commands) if (one.action.equals(action)) for (String[] way : ways) for (String[] phrase : one.says) best = Math.max(best, align(way, way.length, phrase));
+        return best;
+    }
+
+    private static final Pattern NUMBER_LAST = Pattern.compile("(?:^| )(?:do|\\d+|mot|hai|ba|bon|tu|nam|lam|nham|sau|bay|tam|chin|muoi)$");
+
     // ---------------- lệnh do Gemini chọn ----------------
 
     /** Soát trên tên đã bỏ dấu: lâu lâu Gemini viết "Tat dieu hoa", "Tăng 1 degree", "Tăng độ". */
@@ -527,6 +699,20 @@ final class Phrases {
                 + "Gió mức N (N từ 1 tới " + Vehicle.MAX_FAN + ", ví dụ: Gió mức 3)\n"
                 + "Thêm N% sau lệnh mở kính, cửa sổ trời, rèm để chỉ mở một phần (ví dụ: Mở kính lái 50%)\n"
                 + "Mở app T (T là tên app người nói nhắc tới, ví dụ: Mở app YouTube)\n";
+    }
+
+    /** Từng việc của câu đang dạy, do Gemini đoán giùm. @return null nếu có cái nào lạ, hay không có việc nào */
+    static List<Command> taught(List<String> titles, List<Command> commands) {
+        List<Command> all = new ArrayList<>();
+        List<String> actions = new ArrayList<>();
+        for (String title : titles) {
+            Command c = titled(title, commands);
+            if (c == null || Config.NONE.equals(c.action) || c.action.startsWith(Routines.PREFIX)) return null;
+            if (actions.contains(c.action)) continue;
+            actions.add(c.action);
+            all.add(c);
+        }
+        return all.isEmpty() || all.size() > MOST_JOBS ? null : all;
     }
 
     /** Soát lại những gì Gemini chọn. @return null nếu có cái nào lạ: làm nửa vời thì thà không làm */

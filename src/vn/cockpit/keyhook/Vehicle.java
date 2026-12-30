@@ -9,9 +9,12 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Log;
 
+import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -102,16 +105,40 @@ final class Vehicle {
         return String.join(AND, actions);
     }
 
+    static List<String> parts(String action) {
+        return Arrays.asList(action.split("\\" + AND));
+    }
+
     static String auto() {
         return AUTO;
     }
 
     /** Kính chạy có thể kẹp tay, mà máy có thể nghe nhầm: phải hỏi lại người lái. Rèm và điều hòa thì làm luôn. */
     static boolean needsConfirm(String action) {
-        for (String one : action.split("\\" + AND)) {
+        for (String one : parts(action)) {
             if (TILT.equals(one) || one.startsWith(GLASS) && !one.startsWith(GLASS + SHADE + ":")) return true;
         }
         return false;
+    }
+
+    /** Việc này của tấm kính, nói cho người lái nghe rồi hỏi: "Mở kính bên lái". Mỗi câu có một bản đọc sẵn, xem Clips. @return null nếu không có câu nào nói đúng */
+    static String asked(String action) {
+        if (TILT.equals(action)) return "Hé cửa sổ trời";
+        String[] parts = action.substring(GLASS.length()).split(":");
+        String what = said(Integer.parseInt(parts[0]));
+        return what == null ? null : (parts[1].equals("0") ? "Đóng " : parts[1].equals("100") ? "Mở " : "Mở một phần ") + what;
+    }
+
+    private static String said(int areas) {
+        switch (areas) {
+            case ROOF: return "cửa sổ trời";
+            case DRIVER: return "kính bên lái";
+            case PASSENGER: return "kính bên phụ";
+            case REAR_LEFT: return "kính sau bên trái";
+            case REAR_RIGHT: return "kính sau bên phải";
+            case WINDOWS: return "hết kính";
+            default: return null;
+        }
     }
 
     static boolean raises(String action) {
@@ -135,6 +162,143 @@ final class Vehicle {
         return action.substring(0, action.lastIndexOf(':') + 1) + percent;
     }
 
+    // ---------------- lên xe, xuống xe ----------------
+
+    interface Parked {
+        /** Vừa tắt máy mà mấy tấm này còn mở. */
+        void leftOpen(int glass);
+    }
+
+    interface Weather {
+        /** @param degrees null là xe không cho biết */
+        void at(Integer degrees);
+    }
+
+    /** Khóa điện: 1 là khóa, 2 tắt, 3 chỉ có điện, 4 mở, 5 đang đề. 0 là xe không biết. */
+    private static final int IGNITION = 0x11400409, IGNITION_ON = 4;
+    private static final int OUTSIDE = 0x11600703;
+    /** Mở hơn chừng này phần trăm mới tính là quên: có xe đóng kín vẫn báo 1, 2. */
+    private static final int AJAR = 3;
+    /** Tắt máy rồi thì chừng này sau mới nhìn kính: có người giữ nút cho kính chạy lên nốt, có xe tự đóng. */
+    private static final long SETTLE_MS = 2_500;
+    /** Dịch vụ xe chết, hay lúc mới nổ máy còn chưa lên, thì chừng này sau nối lại. Lần sau chờ lâu gấp ba lần trước. */
+    private static final long BACK_MS = 5_000;
+    private static final int TRIES = 6;
+    private static volatile Parked parked;
+    private static volatile int ignition;
+
+    /** Canh lúc tắt máy. Gọi một lần, lúc phần phím bắt đầu chạy. */
+    static void watch(final Context c, Parked listener) {
+        parked = listener;
+        connectLater(c, 0, TRIES);
+    }
+
+    private static void connectLater(final Context c, final long delay, final int tries) {
+        new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
+            @Override public void run() {
+                WORK.execute(new Runnable() {
+                    @Override public void run() {
+                        try {
+                            if (manager == null) manager = connect(c);
+                        } catch (Throwable t) {
+                            Log.w("AutoKey", "chưa nối được vào xe: " + raw(t));
+                            if (tries > 1 && !(t instanceof ClassNotFoundException)) connectLater(c, Math.max(BACK_MS, delay * 3), tries - 1);
+                        }
+                    }
+                });
+            }
+        }, delay);
+    }
+
+    /** Đang nổ máy hay không, null là xe không cho biết. */
+    static Boolean running() {
+        return ignition == 0 ? null : ignition >= IGNITION_ON;
+    }
+
+    /** Xe tự báo mỗi khi khóa điện đổi. Tên hàm mỗi đời thư viện một khác nên dò theo hình dáng. */
+    private static void subscribe(final Context c, final Object manager) throws ReflectiveOperationException {
+        boolean can = config(IGNITION) != null && config(WINDOW_POS) != null;
+        Config.setTellsParked(c, can);
+        if (!can) return;
+        for (Method m : manager.getClass().getMethods()) {
+            Class<?>[] takes = m.getParameterTypes();
+            if (!m.getName().equals("registerCallback") && !m.getName().equals("registerListener") || takes.length != 3 || !takes[0].isInterface() || takes[1] != int.class) continue;
+            Object listener = Proxy.newProxyInstance(takes[0].getClassLoader(), new Class<?>[]{takes[0]}, new InvocationHandler() {
+                @Override public Object invoke(Object me, Method called, Object[] args) {
+                    switch (called.getName()) {
+                        case "hashCode": return System.identityHashCode(me);
+                        case "equals": return me == args[0];
+                        case "toString": return "AutoKey";
+                        case "onChangeEvent": changed(c, args[0]); return null;
+                        default: return null;
+                    }
+                }
+            });
+            m.invoke(manager, listener, IGNITION, 0f);
+            return;
+        }
+        Log.w("AutoKey", "thư viện xe này không có hàm báo thay đổi");
+    }
+
+    private static void changed(final Context c, Object event) {
+        try {
+            Object id = call(event, "getPropertyId"), value = call(event, "getValue");
+            if (!Integer.valueOf(IGNITION).equals(id) || !(value instanceof Integer) || (Integer) value == ignition) return;
+            boolean ran = ignition >= IGNITION_ON;
+            ignition = (Integer) value;
+            Log.i("AutoKey", "khóa điện: " + ignition);
+            if (!ran || ignition == 0 || ignition >= IGNITION_ON) return;
+        } catch (ReflectiveOperationException e) {
+            Log.w("AutoKey", "không hiểu tin của xe", e);
+            return;
+        }
+        new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
+            @Override public void run() {
+                WORK.execute(new Runnable() {
+                    @Override public void run() {
+                        if (!Boolean.FALSE.equals(running()) || manager == null) return; // nổ máy lại rồi
+                        int open = 0;
+                        for (int area = DRIVER; area <= ROOF; area <<= 1) {
+                            Object at = ((WINDOWS | ROOF) & area) == 0 ? null : read(WINDOW_POS, area);
+                            if (at instanceof Integer && (Integer) at > AJAR) open |= area;
+                        }
+                        if (open != 0) parked.leftOpen(open);
+                    }
+                });
+            }
+        }, SETTLE_MS);
+    }
+
+    /** "Kính sau bên trái còn mở". */
+    static String left(int glass) {
+        String one = said(glass);
+        boolean roof = (glass & ROOF) != 0, windows = (glass & WINDOWS) != 0;
+        return (one != null && glass != WINDOWS ? one.substring(0, 1).toUpperCase() + one.substring(1) : roof && windows ? "Kính với cửa sổ trời" : Integer.bitCount(glass) + " cửa kính") + " còn mở";
+    }
+
+    /** "Đóng kính sau bên trái". */
+    static String closing(int glass) {
+        String one = said(glass);
+        return "Đóng " + (one != null ? one : (glass & ROOF) != 0 ? "kính với cửa sổ trời" : Integer.bitCount(glass) + " cửa kính");
+    }
+
+    /** Ngoài trời bao nhiêu độ. */
+    static void outside(final Context c, final Weather then) {
+        WORK.execute(new Runnable() {
+            @Override public void run() {
+                Object now = null;
+                try {
+                    if (manager == null) manager = connect(c);
+                    if (config(OUTSIDE) != null) now = read(OUTSIDE, 0);
+                } catch (Throwable t) {
+                    Log.w("AutoKey", "không hỏi được nhiệt độ ngoài trời: " + raw(t));
+                }
+                float degrees = now instanceof Number ? ((Number) now).floatValue() : 0;
+                then.at(degrees == 0 || degrees < -10 || degrees > 55 ? null : Integer.valueOf(Math.round(degrees))); // cảm biến hư hay báo 0, -40, 85
+            }
+        });
+    }
+
     /** Làm ở luồng phụ, kẻo dịch vụ xe chậm thì nút bấm phải chờ. */
     static void run(final Context c, final String action) {
         final long asked = SystemClock.elapsedRealtime();
@@ -145,9 +309,18 @@ final class Vehicle {
                     // Lệnh trước bị xe ngâm lâu. Người lái tưởng là không ăn rồi, để một lúc sau kính tự chạy thì nguy hiểm.
                     if (SystemClock.elapsedRealtime() - asked > STALE_MS) throw new Refused("Xe trả lời chậm quá, đã bỏ lệnh vừa rồi");
                     List<String> all = new ArrayList<>();
-                    for (String one : action.split("\\" + AND)) all.add(performSurely(c, one));
-                    done = "Xe: " + String.join("; ", all);
-                    Voice.report(c, null);
+                    Refused refused = null;
+                    for (String one : parts(action)) {
+                        try {
+                            all.add(performSurely(c, one));
+                        } catch (Refused e) { // một việc xe không làm được thì vẫn làm mấy việc sau
+                            if (refused == null) refused = e;
+                            Log.i("AutoKey", "xe không làm " + one + ": " + e.getMessage());
+                        }
+                    }
+                    if (refused != null && all.isEmpty()) throw refused;
+                    done = "Xe: " + String.join("; ", all) + (refused == null ? "" : ". " + refused.getMessage());
+                    Voice.report(c, refused == null ? null : refused.getMessage());
                 } catch (Throwable t) {
                     manager = null; // lần sau nối lại
                     Throwable why = t instanceof InvocationTargetException && t.getCause() != null ? t.getCause() : t;
@@ -350,18 +523,33 @@ final class Vehicle {
     // ---------------- nói chuyện với dịch vụ xe ----------------
 
     /** Nối vào dịch vụ xe đúng cách AutoKeyServer gốc đang làm trên xe này. */
-    private static Object connect(Context c) throws ReflectiveOperationException, InterruptedException, Plain.Told {
+    private static Object connect(final Context c) throws ReflectiveOperationException, InterruptedException, Plain.Told {
         final CountDownLatch ready = new CountDownLatch(1);
         Class<?> carClass = Class.forName("android.car.Car");
         Object car = carClass.getMethod("createCar", Context.class, ServiceConnection.class, Handler.class)
                 .invoke(null, c.getApplicationContext(), new ServiceConnection() {
                     @Override public void onServiceConnected(ComponentName name, IBinder service) { ready.countDown(); }
-                    @Override public void onServiceDisconnected(ComponentName name) { }
+                    @Override public void onServiceDisconnected(ComponentName name) {
+                        if (parked == null) return;
+                        WORK.execute(new Runnable() {
+                            @Override public void run() { manager = null; }
+                        });
+                        connectLater(c, BACK_MS, TRIES);
+                    }
                 }, new Handler(Looper.getMainLooper()));
         carClass.getMethod("connect").invoke(car);
-        if (!ready.await(5, TimeUnit.SECONDS)) throw new Plain.Told("xe không trả lời");
+        if (!ready.await(5, TimeUnit.SECONDS)) {
+            carClass.getMethod("disconnect").invoke(car); // kẻo lát nữa nó nối được, thành hai đường
+            throw new Plain.Told("xe không trả lời");
+        }
         Object manager = carClass.getMethod("getCarManager", String.class).invoke(car, "property");
         if (manager == null) throw new Plain.Told("xe không cho hỏi");
+        Vehicle.manager = manager;
+        if (parked != null) try {
+            subscribe(c, manager);
+        } catch (Exception e) {
+            Log.w("AutoKey", "không canh được lúc tắt máy: " + raw(e));
+        }
         return manager;
     }
 

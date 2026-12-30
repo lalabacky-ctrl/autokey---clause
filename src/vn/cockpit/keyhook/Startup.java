@@ -50,12 +50,16 @@ final class Startup {
                 slept = sleptSoFar();
                 if (slept - before < SLEEP_MS) return;
                 begin(app, "Máy thức dậy");
+                Greeter.arrived(app);
                 MAIN.postDelayed(new Runnable() {
                     @Override public void run() { app.sendBroadcast(new Intent(app, WakeReceiver.class)); }
                 }, UPDATE_DELAY_MS);
             }
         }, new IntentFilter(Intent.ACTION_SCREEN_ON));
-        if (SystemClock.elapsedRealtime() < BOOT_MS && !done()) begin(app, "Máy lên");
+        if (SystemClock.elapsedRealtime() < BOOT_MS && !done()) {
+            begin(app, "Máy lên");
+            Greeter.arrived(app);
+        }
     }
 
     /** Người lái vừa tự chọn thứ khác để xem. */

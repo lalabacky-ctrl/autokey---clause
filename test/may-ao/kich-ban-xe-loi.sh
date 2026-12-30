@@ -13,7 +13,7 @@ MOI="logcat -c; log -t AutoKeyThu ==moi=="
 SAP="Process: com.flyme.auto.keyserver|Fatal signal.*(keyserver|autokey)|ANR in com.flyme" # chỉ tính AutoKey: trên máy ảo mấy phần khác của Android lâu lâu cũng sập
 nk() { $ADB logcat -d -v ${1:-raw} | awk '/==moi==/{s="";next}{s=s $0 "\n"}END{printf "%s", s}'; }
 cho() { $ADB shell "for i in \$(seq 1 ${2:-900}); do logcat -d -v raw | tac | sed '/==moi==/q' | grep -qE '$1' && break; sleep 0.5; done"; } # chờ dòng nhật ký
-noi() { $ADB shell "settings put global test_tieng $NHA/tieng/$1.wav; $K >/dev/null"; }
+noi() { $ADB shell "settings put global test_tieng '$NHA/tieng/$1.wav|$NHA/tieng/im-lang.wav'; $K >/dev/null"; } # máy hỏi lại thì nghe im lặng
 xet() { # tên, phải có (nhiều cái cách nhau bằng @, đúng thứ tự), không được có, app đang hiện
   local log=$(nk) loi="" cu=0 n; IFS=@ read -ra can <<<"$2"
   for c in "${can[@]}"; do n=$(grep -nE "$c" <<<"$log" | cut -d: -f1 | awk -v c=$cu '$1>c{print;exit}'); if [ -z "$n" ]; then loi+=" thiếu: $c"; else cu=$n; fi; done
@@ -59,8 +59,8 @@ khac() {
   xet "“Đừng mở cửa sổ trời”: đứng yên" "Không rõ lệnh" "hỏi lại|gửi xe"
   $ADB shell "$MOI"; noi hai-viec; cho "hỏi lại: "; sleep 1; $ADB shell "$K >/dev/null"; cho "Xe: " 60; sleep 1
   xet "Hai việc một câu, có cửa sổ trời: hỏi một lần rồi làm cả hai" "hỏi lại: Đóng cửa sổ trời, bật điều hòa@gửi xe 0x13400bc0 vùng 65536 = 0@$XE@Xe: cửa sổ trời .*điều hòa bật" ""
-  $ADB shell "$MOI"; noi mo-noc; cho "hỏi lại: Mở cửa sổ trời"; $ADB shell "sleep 8; settings put global test_tieng $NHA/tieng/im-lang.wav; $K >/dev/null; sleep 3; $K >/dev/null; sleep 3"
-  xet "Hết giờ hỏi rồi mới bấm: là nghe lệnh mới, không mở cửa sổ trời" "hỏi lại: Mở" "gửi xe"
+  $ADB shell "$MOI"; noi mo-noc; cho "không ai trả lời"; $ADB shell "$K >/dev/null; sleep 3; $K >/dev/null; sleep 3"
+  xet "Hết giờ hỏi rồi mới bấm: là nghe lệnh mới, không mở cửa sổ trời" "hỏi lại: Mở@không ai trả lời@bấm 1 lần" "gửi xe"
   $ADB shell "cmd activity start-service -n test.youtube/test.nhac.Player -a phat >/dev/null; sleep 2; $MOI"; noi 24-do; cho "Xe: nhiệt độ"; sleep 2
   xet "Đang nghe nhạc mà ra lệnh: làm được, nhạc không bị tắt hẳn" "Xe: nhiệt độ 24" "nhan: dung|FATAL"
   $ADB emu gsm call 5550100 >/dev/null; sleep 3; $ADB emu gsm accept 5550100 >/dev/null; sleep 2; $ADB shell "$MOI"; noi bat-may-lanh; sleep 6
