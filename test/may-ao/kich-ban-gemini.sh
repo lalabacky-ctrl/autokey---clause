@@ -1,0 +1,42 @@
+#!/bin/bash
+# Nhờ Gemini hiểu câu lạ, với lớp trả lời giả (GeminiGia): kich-ban-gemini.sh <thư mục mô hình> <thư mục tiếng nói>
+ADB=$ANDROID_HOME/platform-tools/adb; APP=com.flyme.auto.keyserver; NHA=/data/user_de/0/$APP/files; hong=0
+K='cmd activity broadcast -a test.fakecar.KEY --ei prop 1090651392 --ei clicks 1 --ei hold 80 --ei gap 100'
+$ADB shell "setprop ctl.stop goldfish-logcat; mkdir -p $NHA/giong-noi $NHA/tieng"; $ADB push -q "$1/." $NHA/giong-noi/ && $ADB push -q "$2/." $NHA/tieng/
+$ADB shell "echo -n gia-gia-gia-gia-gia-gia-gia > $NHA/gemini; chown -R system:system $NHA/giong-noi $NHA/tieng $NHA/gemini; chmod 600 $NHA/gemini; restorecon -R $NHA
+  settings put global autokey_voice_1 nghe_lenh; settings put global autokey_giong_noi xong; settings delete global test_xe; input keyevent HOME" >/dev/null
+cho() { $ADB shell "for i in \$(seq 1 ${2:-240}); do logcat -d -v raw | grep -qE '$1' && break; sleep 0.5; done"; }
+noi() { $ADB shell "logcat -c; settings put global test_gemini '$2'; settings put global test_tieng $NHA/tieng/$1.wav; $K >/dev/null"; }
+bat() { $ADB shell "settings put global autokey_gemini co"; }
+xet() { # tên, phải có (cách nhau bằng @), không được có
+  local log=$($ADB logcat -d -v raw) loi="" can; IFS=@ read -ra can <<<"$2"
+  for c in "${can[@]}"; do grep -qE "$c" <<<"$log" || loi+=" thiếu: $c"; done
+  [ -n "$3" ] && grep -qE "$3" <<<"$log" && loi+=" không được có: $(grep -m1 -E "$3" <<<"$log")"
+  grep -qE "FATAL EXCEPTION|ANR in com.flyme" <<<"$log" && loi+=" sập"
+  if [ -z "$loi" ]; then echo "ĐẠT   $1"; else echo "HỎNG  $1 | $loi"; hong=$((hong + 1)); fi
+}
+$ADB shell "settings delete global autokey_gemini" >/dev/null; noi khong-phai-lenh "Giảm 1 độ"; cho "thẻ giọng nói"; sleep 2
+xet "Đang tắt: câu lạ thì báo không rõ, không hỏi ai" "Không rõ lệnh" "Gemini|gửi xe"
+bat; noi khong-phai-lenh "Giảm 1 độ"; cho "Xe: |Không rõ"; sleep 1
+xet "Câu lạ, Gemini hiểu ra giảm một độ: xe làm" "Gemini: .Giảm 1 độ@gửi xe@Xe: nhiệt độ" ""
+noi khong-phai-lenh "Bật điều hòa;Nhiệt độ 22°"; cho "Xe: |Không rõ"; sleep 1
+xet "Gemini chọn hai việc: làm cả hai" "Xe: điều hòa bật; nhiệt độ 22" ""
+noi nong-qua "Tắt điều hòa"; cho "Xe: |Không rõ"; sleep 1
+xet "Câu quen: làm ngay, không hỏi Gemini" "Xe: nhiệt độ" "Gemini"
+noi khong-phai-lenh "Mở cửa sổ trời"; cho "hỏi lại|Không rõ"; sleep 9
+xet "Gemini chọn mở cửa sổ trời: vẫn hỏi lại, không bấm thì không mở" "hỏi lại: Mở cửa sổ trời" "gửi xe"
+noi khong-phai-lenh trong; cho "Không rõ"; sleep 1
+xet "Gemini nói không phải lệnh: đứng yên" "Gemini: \[\]@Không rõ lệnh" "gửi xe"
+noi khong-phai-lenh "Mở cốp"; cho "Không rõ"; sleep 1
+xet "Gemini bịa ra lệnh không có: bỏ" "Không rõ lệnh" "gửi xe|hỏi lại"
+noi khong-phai-lenh cham; cho "nghe: "; $ADB shell "sleep 1; $K >/dev/null; sleep 8"
+xet "Đang chờ Gemini mà bấm thôi: không làm gì" "thẻ giọng nói: Đã thôi" "gửi xe"
+noi khong-phai-lenh 429; cho "Không rõ"; sleep 1
+xet "Hết lượt miễn phí: báo rõ" "Không rõ lệnh. Gemini hết lượt" "gửi xe"
+noi khong-phai-lenh 403; cho "Không rõ"; sleep 1
+xet "Mã khóa hỏng: báo rõ" "Mã khóa Gemini không dùng được" "gửi xe"
+[[ $($ADB shell settings get global autokey_gemini) == loi:* ]] && echo "ĐẠT   ...và Cài đặt ghi là bị lỗi" || { echo "HỎNG  ...Cài đặt không ghi lỗi"; hong=$((hong + 1)); }
+noi khong-phai-lenh "Giảm 1 độ"; cho "Không rõ"; sleep 1
+xet "Mã khóa đã hỏng thì thôi hỏi, khỏi phải chờ" "Không rõ lệnh" "Gemini: |gửi xe"
+$ADB shell "settings delete global autokey_gemini; settings delete global test_gemini; settings delete global test_tieng; rm -f $NHA/gemini" >/dev/null
+[ $hong = 0 ] && echo "Tất cả đều đạt." || echo "$hong tình huống hỏng."; exit $((hong > 0))

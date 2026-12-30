@@ -157,6 +157,27 @@ final class Config {
         Settings.Global.putInt(c.getContentResolver(), TALK, on ? 1 : 0);
     }
 
+    /** Nhờ Gemini hiểu câu lạ: rỗng là tắt, còn lại là một trong ba trạng thái dưới. Mã khóa không nằm ở đây, xem Gemini. */
+    static final String GEMINI_ON = "co", GEMINI_TRYING = "thu", GEMINI_FAILED = "loi:";
+    private static final String GEMINI = "autokey_gemini";
+
+    static String geminiState(Context c) {
+        String v = Settings.Global.getString(c.getContentResolver(), GEMINI);
+        return v == null ? "" : v;
+    }
+
+    static boolean geminiOn(Context c) {
+        return GEMINI_ON.equals(geminiState(c));
+    }
+
+    static void setGeminiState(Context c, String state) {
+        Settings.Global.putString(c.getContentResolver(), GEMINI, state);
+    }
+
+    static Uri geminiUri() {
+        return Settings.Global.getUriFor(GEMINI);
+    }
+
     /** Mô hình giọng nói: rỗng là chưa tải, còn lại là một trong ba trạng thái dưới. */
     static final String VOICE_READY = "xong", VOICE_LOADING = "tai:", VOICE_FAILED = "loi:";
 

@@ -88,6 +88,19 @@ Từ bản `2026122905`. Nói tiếng Việt, máy nghe và làm ngay trên xe, 
 | "bài kế", "bài trước", "dừng nhạc", "phát nhạc" | Như nút nhạc trên vô lăng |
 | "tăng âm lượng", "giảm âm lượng" | Mỗi lần nói đổi 3 nấc |
 
+### Hiểu thêm câu lạ bằng Gemini (tùy chọn, mặc định tắt)
+
+Từ bản `2026122907`, trong **Cài đặt** → **Ra lệnh giọng nói** → **Hiểu thêm câu lạ bằng Gemini**. Câu quen vẫn làm ngay trên máy; câu nào
+máy không hiểu mới hỏi Gemini, cần có mạng.
+
+- Mỗi người tự lấy mã khóa của mình ở [aistudio.google.com/apikey](https://aistudio.google.com/apikey) rồi dán vào. Google yêu cầu từ 18 tuổi,
+  và điều khoản của họ ghi API này cho người làm phần mềm, không phải cho người tiêu dùng.
+- Chỉ gửi **chữ** của câu đó, không gửi tiếng nói, không gửi gì về xe. Dùng gói miễn phí thì người của Google có thể đọc câu đã gửi.
+- Gemini chỉ được chọn trong danh sách lệnh có sẵn, AutoKey soát lại, lạ là bỏ. Kính và cửa sổ trời vẫn phải bấm nút đồng ý.
+- Mã khóa nằm trong thư mục riêng của AutoKey, app khác không đọc được. **Tắt** là xóa luôn.
+
+### Nên biết
+
 - Không rõ lệnh thì hiện câu nó nghe được rồi thôi, không đoán bừa. Đang gọi điện thì không nghe. Đang lùi thì không mở app, không tắt camera.
 - Kính và điều hòa đi qua dịch vụ xe chuẩn của Android ô tô (`CarPropertyManager`), đúng dịch vụ AutoKeyServer đang dùng. Mỗi lần
   làm xong nó hỏi lại xe rồi ghi vào Nhật ký, ví dụ "Xe: cửa sổ trời 100%". **Chưa thử trên xe thật**: lần đầu thử lúc đậu xe.

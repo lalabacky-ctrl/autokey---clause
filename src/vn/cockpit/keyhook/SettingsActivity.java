@@ -36,6 +36,7 @@ import android.os.SystemClock;
 import android.text.SpannableStringBuilder;
 import android.text.TextUtils;
 import android.text.style.ForegroundColorSpan;
+import android.text.InputType;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -45,6 +46,8 @@ import android.view.Window;
 import android.widget.AdapterView;
 import android.widget.BaseAdapter;
 import android.widget.FrameLayout;
+import android.view.inputmethod.EditorInfo;
+import android.widget.EditText;
 import android.widget.GridView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -166,6 +169,8 @@ public class SettingsActivity extends Activity {
     private TextView updateHead, updateBody, updateGo;
     /** Chữ và nút trong hộp ra lệnh giọng nói, null khi chưa mở lần nào. */
     private TextView voiceHead, voiceBody, voiceGo;
+    /** Dòng trạng thái và nút tắt trong hộp Gemini, null khi chưa mở lần nào. */
+    private TextView geminiHead, geminiOff;
 
     private final Runnable refresh = new Runnable() {
         @Override public void run() {
@@ -186,6 +191,10 @@ public class SettingsActivity extends Activity {
 
     private final ContentObserver voiceWatch = new ContentObserver(h) {
         @Override public void onChange(boolean self) { showVoiceState(); }
+    };
+
+    private final ContentObserver geminiWatch = new ContentObserver(h) {
+        @Override public void onChange(boolean self) { showGeminiState(); }
     };
 
     private Intent command(String cmd) {
@@ -385,6 +394,7 @@ public class SettingsActivity extends Activity {
         fresh = true;
         getContentResolver().registerContentObserver(Config.logUri(), false, logWatch);
         getContentResolver().registerContentObserver(Config.voiceUri(), false, voiceWatch);
+        getContentResolver().registerContentObserver(Config.geminiUri(), false, geminiWatch);
         h.post(refresh);
         Update.watcher = updateWatch;
         Update.look(getApplicationContext());
@@ -406,6 +416,7 @@ public class SettingsActivity extends Activity {
         h.removeCallbacks(refresh);
         getContentResolver().unregisterContentObserver(logWatch);
         getContentResolver().unregisterContentObserver(voiceWatch);
+        getContentResolver().unregisterContentObserver(geminiWatch);
         Update.watcher = null;
     }
 
@@ -660,6 +671,11 @@ public class SettingsActivity extends Activity {
         chatChoice(box, new Runnable() {
             @Override public void run() { showVoice(dialog); }
         });
+        String gemini = Config.geminiState(this);
+        choice(box, "Hiểu thêm câu lạ bằng Gemini", (gemini.isEmpty() ? "Không" : Config.geminiOn(this) ? "Có" : gemini.equals(Config.GEMINI_TRYING) ? "Đang thử" : "Bị lỗi") + "  ›",
+                false, Config.geminiOn(this) ? OK : gemini.startsWith(Config.GEMINI_FAILED) ? BAD : GHOST, new View.OnClickListener() {
+            @Override public void onClick(View v) { showGemini(dialog); }
+        });
         LinearLayout halves = new LinearLayout(this), left = column(), right = column();
         halves.setPadding(px(18), px(10), px(18), px(6));
         halves.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
@@ -693,6 +709,68 @@ public class SettingsActivity extends Activity {
         });
         showVoiceState();
         show(dialog, "Ra lệnh giọng nói", scrolling(box), 1040, actions);
+    }
+
+    /** Hộp Gemini: nói rõ gửi gì đi đâu, rồi mới tới chỗ dán mã khóa. */
+    private void showGemini(final Dialog dialog) {
+        LinearLayout box = column();
+        geminiHead = text(box, 22, TEXT);
+        geminiHead.setPadding(px(18), px(4), px(18), px(10));
+        TextView about = text(box, 17, MUTED);
+        about.setLineSpacing(px(4), 1);
+        about.setPadding(px(18), 0, px(18), px(16));
+        about.setText("Câu quen vẫn làm ngay trên máy. Câu nào máy không hiểu mới hỏi Gemini, cần có mạng. Kính và cửa sổ trời vẫn phải bấm nút đồng ý.\n"
+                + "Chỉ gửi chữ của câu đó cho Google, không gửi tiếng nói. Dùng gói miễn phí thì người của Google có thể đọc, đừng nói chuyện riêng tư.\n"
+                + "Lấy mã khóa của riêng bạn ở aistudio.google.com/apikey. Google yêu cầu từ 18 tuổi, và ghi API này cho người làm phần mềm, không phải cho người tiêu dùng.");
+        final EditText typed = new EditText(this);
+        typed.setTextSize(TypedValue.COMPLEX_UNIT_PX, 19 * unit);
+        typed.setTextColor(TEXT);
+        typed.setHintTextColor(FAINT);
+        typed.setHint(Config.geminiState(this).isEmpty() ? "Dán hoặc gõ mã khóa vào đây" : "Dán mã khóa khác nếu muốn đổi");
+        typed.setSingleLine(true);
+        typed.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        typed.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        typed.setPadding(px(18), px(13), px(18), px(13));
+        typed.setBackground(rounded(0x14FFFFFF, 14, 0x2EFFFFFF));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.leftMargin = lp.rightMargin = px(18);
+        lp.bottomMargin = px(8);
+        box.addView(typed, lp);
+        LinearLayout actions = hint("Tắt là xóa luôn mã khóa khỏi máy.");
+        geminiOff = ghost(actions, "Tắt", new View.OnClickListener() {
+            @Override public void onClick(View v) { gemini(null); }
+        });
+        ghost(actions, "Lưu và thử", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                String key = Gemini.clean(typed.getText().toString());
+                if (typed.length() == 0 && !Config.geminiState(SettingsActivity.this).isEmpty()) key = ""; // thử lại mã khóa đã lưu
+                if (key == null) {
+                    KeyHook.say(getApplicationContext(), typed.length() == 0 ? "Dán mã khóa vào ô rồi bấm lại" : "Mã khóa này chưa đúng, xem lại có thiếu chữ nào không");
+                    return;
+                }
+                gemini(key);
+                typed.setText("");
+            }
+        }).setTextColor(OK);
+        showGeminiState();
+        show(dialog, "Hiểu thêm câu lạ bằng Gemini", scrolling(box), 760, actions);
+    }
+
+    private void gemini(String key) {
+        try {
+            Voice.gemini(this, key);
+        } catch (ReflectiveOperationException e) {
+            KeyHook.say(getApplicationContext(), "Không gọi được phần giọng nói");
+        }
+    }
+
+    private void showGeminiState() {
+        if (geminiHead == null) return;
+        String state = Config.geminiState(this);
+        boolean on = Config.geminiOn(this), failed = state.startsWith(Config.GEMINI_FAILED);
+        geminiHead.setText(on ? "●  Đang bật" : failed ? state.substring(Config.GEMINI_FAILED.length()) : state.isEmpty() ? "Đang tắt" : "Đang thử mã khóa…");
+        geminiHead.setTextColor(on ? OK : failed ? BAD : TEXT);
+        geminiOff.setVisibility(state.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
     /** Một nhóm câu mẫu, mỗi câu một viên. */

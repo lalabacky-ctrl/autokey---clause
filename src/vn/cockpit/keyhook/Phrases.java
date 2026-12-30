@@ -417,6 +417,66 @@ final class Phrases {
         return c.action.startsWith(Config.APP_PREFIX);
     }
 
+    // ---------------- lệnh do Gemini chọn ----------------
+
+    private static final Pattern TITLE_DEGREES = Pattern.compile("Nhiệt độ (\\d{2})°"), TITLE_FAN = Pattern.compile("Gió mức (\\d{1,2})"),
+            TITLE_PART = Pattern.compile("(Mở .+) (\\d{1,2})%"), TITLE_APP = Pattern.compile("Mở app (.+)");
+    /** Câu có ý cấm: "đừng mở cửa sổ trời". Gemini có hiểu ngược thì cũng không được động tới kính. */
+    private static final Pattern FORBIDS = Pattern.compile("\\b(?:dung|khong|khoan|chua|cam|thoi)\\b");
+
+    /** Danh sách tên lệnh cho Gemini chọn, mỗi dòng một lệnh. */
+    static String titles() {
+        StringBuilder all = new StringBuilder();
+        for (Command c : builtIn()) if (!Config.NONE.equals(c.action)) all.append(c.title).append('\n');
+        return all + "Nhiệt độ N° (N từ " + Vehicle.COOLEST + " tới " + Vehicle.WARMEST + ", ví dụ: Nhiệt độ 24°)\n"
+                + "Gió mức N (N từ 1 tới " + Vehicle.MAX_FAN + ", ví dụ: Gió mức 3)\n"
+                + "Thêm N% sau lệnh mở kính, cửa sổ trời, rèm để chỉ mở một phần (ví dụ: Mở kính lái 50%)\n"
+                + "Mở app T (T là tên app người nói nhắc tới, ví dụ: Mở app YouTube)\n";
+    }
+
+    /** Soát lại những gì Gemini chọn. @return null nếu có cái nào lạ: làm nửa vời thì thà không làm */
+    static Command chosen(String heard, List<String> titles, List<Command> commands) {
+        if (titles.isEmpty() || titles.size() > MOST) return null;
+        List<Command> picked = new ArrayList<>();
+        List<String> actions = new ArrayList<>(), names = new ArrayList<>();
+        boolean forbids = FORBIDS.matcher(String.join(" ", words(heard))).find();
+        for (String title : titles) {
+            Command c = titled(title, commands);
+            if (c == null || forbids && c.action.startsWith(Vehicle.PREFIX) && Vehicle.needsConfirm(c.action)) return null;
+            if (actions.contains(c.action)) continue;
+            picked.add(c);
+            actions.add(c.action);
+            names.add(c.title);
+        }
+        if (picked.size() == 1) return picked.get(0);
+        for (Command c : picked) if (!c.action.startsWith(Vehicle.PREFIX)) return null; // làm chung một lượt thì chỉ có việc của xe
+        return new Command(Vehicle.together(actions), String.join(", ", names));
+    }
+
+    private static Command titled(String title, List<Command> commands) {
+        for (Command c : commands) if (c.title.equalsIgnoreCase(title) && !Config.NONE.equals(c.action)) return c;
+        Matcher m = TITLE_DEGREES.matcher(title);
+        if (m.matches()) {
+            int n = Integer.parseInt(m.group(1));
+            return n < Vehicle.COOLEST || n > Vehicle.WARMEST ? null : new Command(Vehicle.temperature(n), title);
+        }
+        m = TITLE_FAN.matcher(title);
+        if (m.matches()) {
+            int n = Integer.parseInt(m.group(1));
+            return n < 1 || n > Vehicle.MAX_FAN ? null : new Command(Vehicle.fan(n), title);
+        }
+        m = TITLE_PART.matcher(title);
+        if (m.matches()) {
+            Command whole = titled(m.group(1), commands);
+            return whole == null || !Vehicle.opensGlass(whole.action) || Integer.parseInt(m.group(2)) == 0 ? null
+                    : new Command(Vehicle.partly(whole.action, Integer.parseInt(m.group(2))), title);
+        }
+        m = TITLE_APP.matcher(title);
+        if (!m.matches()) return null;
+        Command app = closest(words("mở " + m.group(1)), commands);
+        return app != null && opensApp(app) ? app : null;
+    }
+
     /** Bỏ dấu, bỏ chữ hoa, tách từng tiếng. Dấu thanh là thứ bộ nhận giọng hay nghe lẫn nhất. */
     static String[] words(String s) {
         String plain = MARKS.matcher(Normalizer.normalize(s.toLowerCase(Locale.ROOT), Normalizer.Form.NFD)).replaceAll("")

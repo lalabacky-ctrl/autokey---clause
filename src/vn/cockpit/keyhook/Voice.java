@@ -41,7 +41,7 @@ final class Voice {
     private static final int TRIES = 3;
 
     /** Việc giao cho VoiceService. */
-    static final String LISTEN = "nghe", LOAD = "tai", REPORT = "bao";
+    static final String LISTEN = "nghe", LOAD = "tai", REPORT = "bao", GEMINI = "gemini";
 
     private static final class Part {
         final String name, sha256;
@@ -72,6 +72,12 @@ final class Voice {
      */
     static void ask(Context c, String job) throws ReflectiveOperationException {
         Intent i = new Intent(job).setClass(c, VoiceService.class);
+        Context.class.getMethod("startServiceAsUser", Intent.class, UserHandle.class).invoke(c, i, KeyHook.handle(0));
+    }
+
+    /** Lưu mã khóa Gemini rồi thử luôn. Đi thẳng tới VoiceService, không qua chỗ app khác đọc được. @param key null là tắt */
+    static void gemini(Context c, String key) throws ReflectiveOperationException {
+        Intent i = new Intent(GEMINI).setClass(c, VoiceService.class).putExtra("ma", key);
         Context.class.getMethod("startServiceAsUser", Intent.class, UserHandle.class).invoke(c, i, KeyHook.handle(0));
     }
 

@@ -104,6 +104,7 @@ public class VoiceService extends Service {
             if (intent != null && Voice.LOAD.equals(intent.getAction())) load();
             else if (intent != null && Voice.LISTEN.equals(intent.getAction())) listen();
             else if (intent != null && Voice.REPORT.equals(intent.getAction())) report(intent.getStringExtra("loi"));
+            else if (intent != null && Voice.GEMINI.equals(intent.getAction())) setGemini(intent.getStringExtra("ma"));
         } catch (Throwable t) {
             Log.w(TAG, "lỗi phần giọng nói", t);
             finish(VoiceCard.FAIL, "Giọng nói bị lỗi", String.valueOf(t.getMessage()));
@@ -179,6 +180,9 @@ public class VoiceService extends Service {
         if (sound != null && sound.stopped) return; // vừa bấm thôi, đang dọn
         if (sound != null) { // đang nghe mà bấm lần nữa: thôi
             sound.stopped = true;
+            ear.execute(new Runnable() {
+                @Override public void run() { Gemini.cancel(); }
+            });
             finish(VoiceCard.INFO, "Đã thôi", "");
             return;
         }
@@ -267,7 +271,7 @@ public class VoiceService extends Service {
                     }
                     Log.i(TAG, "nghe: " + heard);
                     if (heard.isEmpty()) result(null, "Không nghe thấy gì", "Bấm nút rồi nói ngay sau tiếng bíp.");
-                    else understand(heard);
+                    else understand(from, heard);
                 } catch (Throwable t) {
                     Log.w(TAG, "không nhận được giọng", t);
                     result(null, "Giọng nói bị lỗi", String.valueOf(t.getMessage()));
@@ -276,12 +280,58 @@ public class VoiceService extends Service {
         });
     }
 
-    private void understand(String heard) throws ReflectiveOperationException {
-        Phrases.Command command = Phrases.match(heard, commands());
-        if (command == null) result(null, "Không rõ lệnh", "Nghe được: “" + heard + "”");
+    private void understand(Sound from, String heard) throws ReflectiveOperationException {
+        List<Phrases.Command> commands = commands();
+        Phrases.Command command = Phrases.match(heard, commands);
+        String unsure = "Nghe được: “" + heard + "”";
+        if (command == null && Gemini.ready(this)) {
+            waiting(from, "“" + heard + "”");
+            try {
+                List<String> titles = Gemini.ask(this, heard);
+                Log.i(TAG, "Gemini: " + titles);
+                command = Phrases.chosen(heard, titles, commands);
+            } catch (Gemini.Refused e) {
+                unsure = e.getMessage();
+                if (e.badKey) Config.setGeminiState(this, Config.GEMINI_FAILED + e.getMessage());
+            } catch (IOException | org.json.JSONException e) {
+                Log.w(TAG, "không hỏi được Gemini", e);
+                if (!from.stopped) unsure = "Gemini không trả lời. " + unsure;
+            }
+            if (from.stopped) { // bấm thôi trong lúc chờ
+                done();
+                return;
+            }
+        }
+        if (command == null) result(null, "Không rõ lệnh", unsure);
         else if (Config.NONE.equals(command.action)) result(null, "Đã thôi", "");
         else if (Vehicle.needsConfirm(command.action)) ask(command);
         else result(command, command.title, "“" + heard + "”");
+    }
+
+    private void waiting(final Sound from, final String heard) {
+        main.post(new Runnable() {
+            @Override public void run() { if (sound == from && !from.stopped) show(VoiceCard.BUSY, "Đang hỏi Gemini", heard); }
+        });
+    }
+
+    /** @param key null là tắt, rỗng là thử lại mã khóa đã lưu */
+    private void setGemini(final String key) {
+        Config.setGeminiState(this, key == null ? "" : Config.GEMINI_TRYING);
+        work.execute(new Runnable() {
+            @Override public void run() {
+                String state = key == null ? "" : Config.GEMINI_ON;
+                try {
+                    if (key == null || !key.isEmpty()) Gemini.save(VoiceService.this, key);
+                    if (key != null) Gemini.ask(VoiceService.this, "trong này ngộp thở quá");
+                } catch (Gemini.Refused e) {
+                    if (e.badKey) state = Config.GEMINI_FAILED + e.getMessage(); // hết lượt hay quá tải thì mã khóa vẫn tốt
+                } catch (Exception e) {
+                    Log.w(TAG, "không thử được Gemini", e);
+                    state = Config.GEMINI_FAILED + "Chưa thử được, xem lại mạng";
+                }
+                Config.setGeminiState(VoiceService.this, state);
+            }
+        });
     }
 
     /** Kính và cửa sổ trời: hỏi lại bằng thẻ nổi, bấm nút lần nữa mới làm. */
