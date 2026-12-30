@@ -15,6 +15,7 @@ chuan_bi() {
   [ -w /dev/kvm ] || sudo chmod 666 /dev/kvm
   echo no | $sdk/avdmanager create avd -f -n thu -k "$anh" >/dev/null
   printf '%s\n' hw.ramSize=4096 hw.cpu.ncore=4 hw.lcd.density=160 hw.keyboard=no hw.mainKeys=no disk.dataPartition.size=6G >> "$THU/avd/thu.avd/config.ini"
+  $ADB start-server 2>/dev/null # máy ảo lên cũng tự chạy adb, hai bên cùng khởi động một lúc là giành cổng nhau
   nohup "$ANDROID_HOME/emulator/emulator" -avd thu -port 5554 -skin 1920x1080 -writable-system -no-window -no-audio -no-boot-anim -no-snapshot \
     -gpu swiftshader_indirect > "$THU/may-ao.log" 2>&1 &
 
