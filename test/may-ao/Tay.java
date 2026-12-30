@@ -205,7 +205,7 @@ public final class Tay {
             double contrast = colors ? contrast(shot, place) : CONTRAST;
             if (contrast < CONTRAST) wrong.add(String.format(Locale.ROOT, "%s mờ quá: %.1f", name, contrast));
         }
-        if (node.isScrollable()) scroll = place;
+        if (node.isScrollable() || "android.widget.GridView".contentEquals(String.valueOf(node.getClassName()))) scroll = place; // lưới nằm dưới hàng khác thì Android 9 báo sai là không cuộn được
         for (int i = 0; i < node.getChildCount(); i++) inspect(node.getChild(i), scroll, shot, colors, wrong);
     }
 

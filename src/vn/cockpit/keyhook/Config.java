@@ -482,7 +482,8 @@ final class Config {
         return action;
     }
 
-    private static String appName(Context c, String packageName) {
+    /** Tên người ta vẫn gọi app đó. App đã gỡ thì đành trả lại tên gói. */
+    static String appName(Context c, String packageName) {
         PackageManager pm = c.getPackageManager();
         try {
             return pm.getApplicationInfo(packageName, ANY_APP).loadLabel(pm).toString();

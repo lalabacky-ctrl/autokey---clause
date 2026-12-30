@@ -669,9 +669,9 @@ public class VoiceService extends Service {
         List<String> actions = actions(command);
         if (Config.NONE.equals(command.action)) result(null, "Đã thôi", "");
         else if (command.action.startsWith(Routines.PREFIX)) {
-            if (needsConfirm(actions)) ask(command, command.title + " nha?", told(command) + ".\n", Clips.question(actions), ASK_MS);
+            if (needsConfirm(actions)) ask(command, command.title + " nha?", told(command) + ".\n", "", Clips.question(actions), ASK_MS);
             else result(command, command.title, told(command));
-        } else if (needsConfirm(actions)) ask(command, command.title + " nha?", "", Clips.question(actions), ASK_MS);
+        } else if (needsConfirm(actions)) ask(command, command.title + " nha?", "", "", Clips.question(actions), ASK_MS);
         else result(command, command.title, "“" + heard + "”");
     }
 
@@ -868,8 +868,9 @@ public class VoiceService extends Service {
      * Kính với cửa sổ trời thì đọc to câu hỏi, gật rồi mới làm. Gật bằng nút hay bằng lời đều được, để yên là thôi.
      *
      * @param before lời dặn thêm, nằm trên dòng chỉ cách trả lời
+     * @param then gật thì xe làm gì, để trống khi tên việc nằm sẵn trong câu hỏi
      */
-    private void ask(final Phrases.Command command, final String title, final String before, final String aloud, final long lasts) {
+    private void ask(final Phrases.Command command, final String title, final String before, final String then, final String aloud, final long lasts) {
         main.post(new Runnable() {
             @Override public void run() {
                 if (asking != null) answered(asking);
@@ -878,7 +879,7 @@ public class VoiceService extends Service {
                 final Question q = asking = new Question(command, aloud, lasts, hears, silent);
                 Log.i(TAG, "hỏi lại: " + command.title);
                 boolean button = !byHand && (Config.howToTalk(VoiceService.this) != null || command.action.startsWith(Routines.PREFIX));
-                String how = button ? hears ? "Bấm nút, hay nói “đồng ý”" : "Bấm nút để đồng ý" : hears ? "Chạm vào đây, hay nói “đồng ý”" : "Chạm vào đây để đồng ý";
+                String how = (button ? "Bấm nút" : "Chạm vào đây") + (then.isEmpty() ? hears ? ", hay nói “đồng ý”" : " để đồng ý" : (hears ? " hay nói “đồng ý”" : "") + then);
                 show(VoiceCard.ASK, title, before + how + "\nĐể yên là thôi");
                 waitFor(ALOUD_MS);
                 rest();
@@ -1061,7 +1062,7 @@ public class VoiceService extends Service {
         boolean roof = (glass & Vehicle.ROOF) != 0;
         String left = Vehicle.left(glass);
         if (sound != null || asking != null) KeyHook.say(this, left);
-        else ask(new Phrases.Command(Vehicle.glass(glass, 0), Vehicle.closing(glass)), left, "", !roof ? LEFT_GLASS : glass == Vehicle.ROOF ? LEFT_ROOF : LEFT_BOTH, REMIND_MS);
+        else ask(new Phrases.Command(Vehicle.glass(glass, 0), Vehicle.closing(glass)), left, "", " là đóng", !roof ? LEFT_GLASS : glass == Vehicle.ROOF ? LEFT_ROOF : LEFT_BOTH, REMIND_MS);
     }
 
     /** Đang chào, null là không. */

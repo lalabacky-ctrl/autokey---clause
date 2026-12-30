@@ -64,6 +64,7 @@ import android.widget.TextView;
 import java.text.Collator;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
@@ -140,6 +141,7 @@ public class SettingsActivity extends Activity {
     private final class Box extends Dialog {
         /** Về màn trước, ngay trong hộp này. null là đang ở màn đầu. */
         Runnable back;
+        String title;
 
         Box() {
             super(SettingsActivity.this);
@@ -251,12 +253,15 @@ public class SettingsActivity extends Activity {
         @Override public void onChange(boolean self) { showTalkState(); }
     };
 
-    /** Đang ở đây mà bấm nút trên vô lăng, trúng ô còn trống: mở luôn hộp chọn của ô đó. Đang mở hộp khác thì thôi. */
+    /** Mấy trang chỉ để xem. Trang đang gõ dở, đang coi nhật ký, đang tải bản mới thì không nằm trong này. */
+    private static final List<String> GIVES_WAY = Arrays.asList("Cài đặt", "Ra lệnh giọng nói", "Câu của tôi", "Thông tin");
+
+    /** Đang ở đây mà bấm nút trên vô lăng, trúng ô còn trống: mở luôn hộp chọn của ô đó. */
     private final ContentObserver chooseWatch = new ContentObserver(h) {
         @Override public void onChange(boolean self) {
             String[] to = Config.choosing(SettingsActivity.this);
-            boolean picking = picker != null && picker.isShowing(), busy = shown != null && shown.isShowing() && shown != talkBox;
-            if (to != null && (picking || !busy)) chooseAction(picking ? picker : new Box(), new Slot(to[0], Integer.parseInt(to[1])));
+            boolean open = shown != null && shown.isShowing() && shown != talkBox;
+            if (to != null && (!open || shown == picker || GIVES_WAY.contains(((Box) shown).title))) chooseAction(open ? shown : new Box(), new Slot(to[0], Integer.parseInt(to[1])));
         }
     };
 
@@ -691,6 +696,11 @@ public class SettingsActivity extends Activity {
                 @Override public void onClick(View v) {
                     new RoutinePages(SettingsActivity.this, dialog, new Runnable() {
                         @Override public void run() { chooseAction(dialog, slot); }
+                    }, new RoutinePages.Made() {
+                        @Override public void made(Routines.Routine one) {
+                            assign(slot, one.action());
+                            dialog.dismiss();
+                        }
                     }).showAll();
                 }
             });
@@ -830,7 +840,7 @@ public class SettingsActivity extends Activity {
         showGeminiState();
         int mine = Routines.all(this).size();
         choice(box, "Câu của tôi: một câu làm nhiều việc", (mine == 0 ? "Thêm" : mine + " câu") + "  ›", false, mine == 0 ? GHOST : OK, new View.OnClickListener() {
-            @Override public void onClick(View v) { new RoutinePages(SettingsActivity.this, dialog, voice(dialog)).showAll(); }
+            @Override public void onClick(View v) { new RoutinePages(SettingsActivity.this, dialog, voice(dialog), null).showAll(); }
         });
         LinearLayout left = column(), right = (LinearLayout) halves(box, left).getChildAt(1);
         sayings(left, "Điều hòa, ghế, rèm", WheelView.MODE_COLOR, "bật điều hòa", "hai mươi bốn độ", "nóng quá", "tăng gió", "lấy gió trong", "bật ghế mát", "mở rèm");
@@ -1318,6 +1328,7 @@ public class SettingsActivity extends Activity {
 
     ScrollView scrolling(View content) {
         ScrollView scroll = new ScrollView(this);
+        scroll.setScrollbarFadingEnabled(false); // còn nội dung bên dưới thì phải thấy là còn
         scroll.addView(content);
         return scroll;
     }
@@ -1349,6 +1360,7 @@ public class SettingsActivity extends Activity {
         grid.setNumColumns(GridView.AUTO_FIT);
         grid.setColumnWidth(px(130));
         grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
+        grid.setScrollbarFadingEnabled(false);
         grid.setSelector(rounded(0x22FFFFFF, 16, 0));
         grid.setAdapter(appCells);
         grid.setOnItemClickListener(new AdapterView.OnItemClickListener() {
@@ -1572,6 +1584,7 @@ public class SettingsActivity extends Activity {
      */
     void show(final Dialog dialog, String title, View content, int maxWidth, LinearLayout actions, final Runnable back) {
         ((Box) dialog).back = back;
+        ((Box) dialog).title = title;
         Window window = dialog.getWindow();
         if (!dialog.isShowing()) window.requestFeature(Window.FEATURE_NO_TITLE);
         LinearLayout panel = new LinearLayout(this) {

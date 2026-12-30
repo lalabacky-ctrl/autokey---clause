@@ -311,12 +311,15 @@ final class Voice {
         }
     }
 
-    /** App đang giữ micro, null là không ai giữ. Android chỉ cho một app thu tiếng một lúc. */
+    /** Tên app đang giữ micro, null là không biết ai. Android chỉ cho một app thu tiếng một lúc. */
     static String listener(Context c) {
         try {
             for (AudioRecordingConfiguration one : c.getSystemService(AudioManager.class).getActiveRecordingConfigurations()) {
-                Object name = AudioRecordingConfiguration.class.getMethod("getClientPackageName").invoke(one);
-                if (name != null && !c.getPackageName().equals(name)) return name.toString();
+                int uid = (Integer) AudioRecordingConfiguration.class.getMethod("getClientUid").invoke(one);
+                if (uid == Process.myUid()) continue; // chính mình: chung mã với cả hệ thống nên hỏi tên thì Android kể là "android"
+                String[] names = c.getPackageManager().getPackagesForUid(uid);
+                String label = names == null ? null : Config.appName(c, names[0]);
+                return label == null || label.equals(names[0]) ? "app khác" : label;
             }
         } catch (Exception e) {
             Log.w(TAG, "không hỏi được ai đang giữ micro", e);

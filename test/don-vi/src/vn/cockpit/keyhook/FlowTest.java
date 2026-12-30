@@ -2149,6 +2149,10 @@ public class FlowTest {
         tap(a.getWindow().getDecorView(), "Cài đặt"); tap(dialog(), "Nhịp bấm");
         click("mode"); click("mode"); idle(1_500);
         assertTrue(texts(dialog()).get(1), texts(dialog()).get(1).startsWith("Nhịp bấm"));
+        box().dismiss(); idle(1_000);
+        tap(a.getWindow().getDecorView(), "Cài đặt"); // trang chỉ để xem thì nhường
+        click("mode"); click("mode"); idle(1_500);
+        assertEquals("Nút MODE  ·  bấm 2 lần", texts(dialog()).get(0));
     }
 
     /** App hay mở nằm hàng đầu, khỏi cuộn tìm. */
@@ -2268,6 +2272,29 @@ public class FlowTest {
         waitFor(root, "Câu đã xóa (Đi cày)");
         latest().onBackPressed();
         assertEquals("quay lại đúng ô đang chọn dở", "Nút GEELY  ·  bấm 2 lần", texts(dialog()).get(0));
+
+        tap(dialog(), "Thêm câu"); tap(dialog(), "Nghỉ trưa"); tap(dialog(), "Lưu"); // đang chọn việc cho nút: thêm xong là gán luôn
+        assertFalse(latest().isShowing());
+        assertEquals("cau:Nghỉ trưa", Config.get(app, "home", 2));
+        waitFor(root, "“Nghỉ trưa”");
+    }
+
+    /** AutoKey chung mã với cả hệ thống, Android kể nó là "android": micro trục trặc thì đừng đổ cho "android" đang giữ. */
+    @Test public void whoHoldsTheMicrophone() throws Exception {
+        assertNull(Voice.listener(app));
+        org.robolectric.shadows.ShadowAudioManager audio = shadowOf(app.getSystemService(android.media.AudioManager.class));
+        android.media.AudioRecordingConfiguration mine = audio.createActiveRecordingConfiguration(1, 6, "android"), other = audio.createActiveRecordingConfiguration(2, 6, "tro.ly");
+        java.lang.reflect.Field uid = android.media.AudioRecordingConfiguration.class.getDeclaredField("mClientUid");
+        uid.setAccessible(true);
+        uid.setInt(mine, android.os.Process.myUid());
+        audio.setActiveRecordingConfigurations(Arrays.asList(mine), false);
+        assertNull(Voice.listener(app));
+        audio.setActiveRecordingConfigurations(Arrays.asList(mine, other), false);
+        assertEquals("app khác", Voice.listener(app));
+        installLauncherApp("tro.ly", "Trợ lý");
+        shadowOf(app.getPackageManager()).getInternalMutablePackageInfo("tro.ly").applicationInfo.nonLocalizedLabel = "Trợ lý xe";
+        shadowOf(app.getPackageManager()).setPackagesForUid(uid.getInt(other), "tro.ly");
+        assertEquals("Trợ lý xe", Voice.listener(app));
     }
 
     /** Câu mẫu không phải để ngắm: chạm vào là xe làm thử. */

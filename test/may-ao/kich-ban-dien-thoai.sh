@@ -12,9 +12,9 @@ r = zxingcpp.read_barcodes(Image.open(sys.argv[1]).convert("L")); print(r[0].tex
   [[ $url =~ ^http://([0-9.]+):([0-9]+)/#([A-Za-z0-9_-]{76})$ ]] || { echo "$url"; return 1; }
   IP=${BASH_REMATCH[1]} CONG=${BASH_REMATCH[2]} TRON=${BASH_REMATCH[3]}
 }
-vao() { # đường dẫn, thân (nếu gửi): xe trả lời gì
-  local hoi="GET $1 HTTP/1.1\r\nHost: xe\r\n\r\n"; [ $# = 1 ] || hoi="POST $1 HTTP/1.1\r\nHost: xe\r\nContent-Type: text/plain;charset=UTF-8\r\nContent-Length: ${#2}\r\n\r\n$2"
-  $ADB shell "printf '$hoi' | toybox nc -w 5 -q 120 $IP $CONG 2>&1"
+vao() { # đường dẫn, thân (nếu gửi): xe trả lời gì. Xem trang thì giữ máy thêm 2 giây: nc của Android mà cả hai bên cùng gác máy thì nó bỏ mất đoạn sau 4096 byte
+  local cho="; sleep 2" hoi="GET $1 HTTP/1.1\r\nHost: xe\r\n\r\n"; [ $# = 1 ] || cho= hoi="POST $1 HTTP/1.1\r\nHost: xe\r\nContent-Type: text/plain;charset=UTF-8\r\nContent-Length: ${#2}\r\n\r\n$2"
+  $ADB shell "(printf '$hoi'$cho) | toybox nc -w 5 -q 120 $IP $CONG 2>&1"
 }
 gui() { # mã khóa: trộn đúng cách trang trên điện thoại làm, gửi, in câu xe trả lời
   vao /gui "$("$PY" -c 'import base64, sys

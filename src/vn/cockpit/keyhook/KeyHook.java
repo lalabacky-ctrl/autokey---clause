@@ -357,7 +357,7 @@ public final class KeyHook {
         try {
             String action = Config.get(app, key, slot);
             if (CHOOSING.contains(key) && Config.NONE.equals(action) && slot != 1 && !(Config.VOICE.equals(key) && slot == Config.HOLD && Config.phoneLinked(app))) {
-                note(app, line + " → chọn việc cho ô này", null);
+                note(app, line + " → chưa gán", null);
                 Config.choose(app, key, slot);
                 return;
             }

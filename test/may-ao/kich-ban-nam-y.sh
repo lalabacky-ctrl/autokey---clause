@@ -73,7 +73,7 @@ mot_cau() { # dạy một câu, câu đó làm nhiều việc
   noi di-lam; cho "Xe: |Không "; sleep 5
   xet "Nói “đi làm thôi”: mở app, bật điều hòa, phát nhạc" "nghe: đi làm thôi@START u0 .*test.youtube@gửi xe 0x15200510" "Không rõ lệnh" test.youtube
   $ADB shell "input keyevent HOME; sleep 1; am start -W -n $MAN_HINH >/dev/null"; bam $MODE 3
-  thay "Nút MODE  ·  bấm 3 lần" && an "Đi làm.*" && [ "$(gia_tri mode_3)" = "cau:Đi làm" ]; cham "Gán câu đó cho MODE 3 lần" $? "giá trị: $(gia_tri mode_3)"
+  thay "Nút MODE  ·  bấm 3 lần" && an "“Đi làm”" && [ "$(gia_tri mode_3)" = "cau:Đi làm" ]; cham "Gán câu đó cho MODE 3 lần" $? "giá trị: $(gia_tri mode_3)"
   $ADB shell "input keyevent HOME; sleep 2; cmd activity force-stop test.youtube; $MOI"; bam $MODE 3; cho "Xe: " 60; sleep 4
   xet "...bấm nút là làm hết, khỏi nói" "START u0 .*test.youtube@gửi xe 0x15200510" "" test.youtube
   $ADB shell input keyevent HOME; noi quen-di-lam; cho "thẻ giọng nói: (Đã quên|Không)"; sleep 1
@@ -86,7 +86,7 @@ nhac_kinh() { # tắt máy mà kính còn mở
   $ADB shell input keyevent HOME; dat $KHOA 0 4; for v in 16 64 256 1024 $NOC; do dat $KINH $v 0; done; sleep 1
   micro im-lang; dat $KHOA 0 2; sleep 8; xet "Tắt máy, kính đóng hết: không nói gì" "khóa điện: 2" "hỏi|gửi xe"
   dat $KHOA 0 4; dat $KINH 256 50; sleep 1; micro dong-y im-lang; dat $KHOA 0 2; cho "Xe: |không ai trả lời" 120; sleep 1
-  xet "Tắt máy, kính sau bên trái còn mở: nhắc thành tiếng, nói “đồng ý” là đóng giùm" "khóa điện: 2@Tắt máy, kính sau bên trái còn mở@hỏi to: Kính còn mở, đóng lại nha@nghe trả lời: đồng ý@gửi xe 0x13400bc0 vùng 256 = 0@Xe: kính sau bên trái" ""
+  xet "Tắt máy, kính sau bên trái còn mở: nhắc thành tiếng, nói “đồng ý” là đóng giùm" "khóa điện: 2@Tắt máy, kính sau bên trái còn mở@hỏi to: Kính còn mở, đóng lại nha@nghe trả lời: đồng ý@gửi xe 0x13400bc0 vùng 256 = 0@Xe: kính sau trái 0%" ""
   dat $KHOA 0 4; dat $KINH 16 100; dat $KINH $NOC 30; sleep 1; micro im-lang; dat $KHOA 0 2; cho "không ai trả lời" 120
   xet "Còn mở cả kính lẫn cửa sổ trời: nhắc cả hai, không ai trả lời thì không tự đóng" "Tắt máy, .*còn mở@hỏi to: Kính với cửa sổ trời còn mở@không ai trả lời" "gửi xe"
   dat $KHOA 0 4; sleep 1; micro im-lang; dat $KHOA 0 2; sleep 0.5; dat $KHOA 0 4; sleep 8

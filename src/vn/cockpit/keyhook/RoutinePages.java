@@ -21,11 +21,18 @@ final class RoutinePages {
     private final Dialog dialog;
     /** Về trang trước của danh sách. */
     private final Runnable back;
+    /** Đang chọn việc cho một nút mà thêm câu mới: thêm xong là gán luôn cho nút đó. null là không phải. */
+    private final Made made;
 
-    RoutinePages(SettingsActivity on, Dialog dialog, Runnable back) {
+    interface Made {
+        void made(Routines.Routine one);
+    }
+
+    RoutinePages(SettingsActivity on, Dialog dialog, Runnable back, Made made) {
         this.on = on;
         this.dialog = dialog;
         this.back = back;
+        this.made = made;
     }
 
     /** Câu đang sửa, chưa lưu. */
@@ -73,7 +80,7 @@ final class RoutinePages {
         on.tappable(on.chip(chips, "+  Câu khác", WheelView.VOICE_COLOR), new View.OnClickListener() {
             @Override public void onClick(View v) { edit(new Draft(null, "", new ArrayList<Phrases.Command>())); }
         });
-        on.show(dialog, "Câu của tôi", on.scrolling(box), 860, on.hint(all.isEmpty() ? "" : "Gán vào nút vô lăng cũng được: chạm ô của nút, câu của tôi nằm trong đó."), back);
+        on.show(dialog, "Câu của tôi", on.scrolling(box), 860, on.hint(all.isEmpty() || made != null ? "" : "Gán vào nút vô lăng cũng được: chạm ô của nút, câu của tôi nằm trong đó."), back);
     }
 
     /** Một câu: tên, các việc, và nút làm thử. Chạm vào để sửa. */
@@ -119,7 +126,7 @@ final class RoutinePages {
                 refresh.run();
             }
         };
-        LinearLayout left = on.column(), right = (LinearLayout) on.halves(inner, left).getChildAt(1);
+        LinearLayout left = on.column(), right = (LinearLayout) on.halves(box, left).getChildAt(1);
         group(left, "Điều hòa, ghế, rèm", WheelView.MODE_COLOR, adder, Vehicle.power(true), Vehicle.temperature(22), Vehicle.temperature(24), Vehicle.temperature(26), Vehicle.fan(2), Vehicle.fan(5),
                 Vehicle.insideAir(true), Vehicle.insideAir(false), Vehicle.seat(true, Vehicle.DRIVER_SEAT, true), Vehicle.glass(Vehicle.SHADE, 100), Vehicle.glass(Vehicle.SHADE, 0), Vehicle.power(false));
         group(left, "Kính, cửa sổ trời  ·  hỏi lại rồi mới làm", SettingsActivity.BAD, adder, Vehicle.glass(Vehicle.WINDOWS, 0), Vehicle.glass(Vehicle.ROOF, 0), Vehicle.glass(Vehicle.ROOF, 100), Vehicle.tilt(),
@@ -210,14 +217,16 @@ final class RoutinePages {
     private void save(Draft draft) {
         String name = Routines.name(draft.name), problem = Routines.taken(name);
         if (problem == null && draft.jobs.isEmpty()) problem = "Chưa chọn việc nào";
-        for (Routines.Routine one : Routines.all(on)) if (problem == null && Routines.same(one.name, name) && (draft.before == null || !Routines.same(draft.before, name))) problem = "Đã có câu “" + one.name + "”, đặt tên khác giúp";
-        if (problem == null && !Routines.save(on, draft.before, new Routines.Routine(name, draft.jobs))) problem = "Đủ " + Routines.MOST + " câu rồi, xóa bớt một câu đã";
+        for (Routines.Routine have : Routines.all(on)) if (problem == null && Routines.same(have.name, name) && (draft.before == null || !Routines.same(draft.before, name))) problem = "Đã có câu “" + have.name + "”, đặt tên khác giúp";
+        Routines.Routine one = new Routines.Routine(name, draft.jobs);
+        if (problem == null && !Routines.save(on, draft.before, one)) problem = "Đủ " + Routines.MOST + " câu rồi, xóa bớt một câu đã";
         if (problem != null) {
             KeyHook.say(on.getApplicationContext(), problem);
             return;
         }
         on.updateSlots();
-        showAll();
+        if (draft.before == null && made != null) made.made(one);
+        else showAll();
     }
 
     // ---------------- có sẵn ----------------
