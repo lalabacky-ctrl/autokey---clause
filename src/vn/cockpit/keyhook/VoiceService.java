@@ -50,8 +50,8 @@ public class VoiceService extends Service {
     private static final long ASK_MS = 6_000;
     /** Sớm hơn chừng này thì chưa ai kịp đọc câu hỏi. */
     private static final long READ_MS = 1_000;
-    /** Lời báo không được thì để lâu hơn, còn kịp đọc. */
-    private static final long SHOW_FAIL_MS = 4_000;
+    /** Lời báo không được, hay còn phải chờ gì, thì để lâu hơn cho kịp đọc. */
+    private static final long SHOW_LONG_MS = 4_000;
     /** Chờ xe trả lời lâu hơn chừng này thì cất thẻ. Xe báo sau thì hiện lại. */
     private static final long WORK_MS = 9_000;
     /** Bấm thôi rồi mà chừng này chưa dọn xong là micro hoặc loa treo: tắt hẳn phần này, lần bấm sau nó chạy lại từ đầu. */
@@ -390,9 +390,7 @@ public class VoiceService extends Service {
         }
         if (loading.contains(Voice.EAR) || !Voice.EAR.ready(this)) { // chưa tải kịp, hay file bị dọn mất
             load(Voice.EAR, true);
-            String state = Config.voiceState(this);
-            finish(VoiceCard.INFO, "Đang tải bộ nghe" + (state.startsWith(Config.VOICE_LOADING) ? "  ·  " + state.substring(Config.VOICE_LOADING.length()) + "%" : ""),
-                    "30 MB, một lần. Xong máy sẽ báo.");
+            finish(VoiceCard.LOADING, progress(Voice.EAR), "30 MB, một lần. Xong máy sẽ báo.");
             return;
         }
         final Sound mine = newSound();
@@ -502,7 +500,15 @@ public class VoiceService extends Service {
         }
     }
 
-    /** File hỏng thì tải lại luôn, khỏi bắt ai vào cài đặt. */
+    private static final String STILL_LOADING = "Đang tải ";
+
+    /** Tựa thẻ lúc còn thiếu đồ: "Đang tải giọng đọc  ·  40%". */
+    private String progress(Voice.Kit kit) {
+        String state = Voice.state(this, kit);
+        return STILL_LOADING + (kit == Voice.EAR ? "bộ nghe" : "giọng đọc") + (state.startsWith(Config.VOICE_LOADING) ? "  ·  " + state.substring(Config.VOICE_LOADING.length()) + "%" : "");
+    }
+
+    /** File hỏng hay còn thiếu thì tải luôn, khỏi bắt ai vào cài đặt. */
     private void reload(final Voice.Kit kit) {
         main.post(new Runnable() {
             @Override public void run() { load(kit, true); }
@@ -531,6 +537,11 @@ public class VoiceService extends Service {
                     if (reply.isEmpty() && told) reply = Collections.singletonList("Nhớ rồi nha.");
                     if (reply.isEmpty() && chatting) reply = Collections.singletonList(answer.titles.isEmpty() ? "Câu này chưa nghe rõ, nói lại giúp nhé." : "Cái đó chưa làm được.");
                     else if (!reply.isEmpty()) remember(heard, new Gemini.Answer(answer.wish, Collections.<String>emptyList(), String.join(" ", reply), answer.name, answer.role, answer.style));
+                } else if (command == null && Voice.wants(this, Voice.READER)) {
+                    // Vừa bật Gemini là người ta nói chuyện thử liền, mà giọng đọc còn đang tải: nói rõ đang chờ gì, kẻo tưởng Gemini hỏng.
+                    title = progress(Voice.READER);
+                    unsure = "Xong là trò chuyện được, máy sẽ báo. " + unsure;
+                    reload(Voice.READER);
                 }
             } catch (Gemini.Refused e) {
                 unsure = e.getMessage();
@@ -678,7 +689,8 @@ public class VoiceService extends Service {
                 // Lệnh cho xe: chưa biết xe có làm không, chờ phần xử lý phím báo lại rồi mới hiện dấu tích.
                 if (command != null && command.action.startsWith(Vehicle.PREFIX)) working(title, more);
                 else {
-                    finish(command != null ? VoiceCard.DONE : "Đã thôi".equals(title) || OVER.equals(title) ? VoiceCard.INFO : VoiceCard.FAIL, title, more);
+                    finish(command != null ? VoiceCard.DONE : "Đã thôi".equals(title) || OVER.equals(title) ? VoiceCard.INFO
+                            : title.startsWith(STILL_LOADING) ? VoiceCard.LOADING : VoiceCard.FAIL, title, more);
                     if (chatting) next(NEXT_MS);
                 }
                 Intent i = KeyHook.command(VoiceService.this, "noi").putExtra("nghe", more.isEmpty() ? title : title + (more.startsWith("“") ? " " : ". ") + more);
@@ -755,7 +767,7 @@ public class VoiceService extends Service {
     private void finish(int state, String title, String more) {
         log(title, more);
         show(state, title, more);
-        main.postDelayed(hide, state == VoiceCard.FAIL ? SHOW_FAIL_MS : SHOW_MS);
+        main.postDelayed(hide, state == VoiceCard.FAIL || state == VoiceCard.LOADING ? SHOW_LONG_MS : SHOW_MS);
     }
 
     /** Phần xử lý phím báo lệnh vừa rồi ra sao. @param problem null là xong */

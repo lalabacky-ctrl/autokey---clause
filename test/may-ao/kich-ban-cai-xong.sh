@@ -11,7 +11,12 @@ trang() { # như máy chưa cài bao giờ
 }
 may_len() { $ADB shell "cmd activity broadcast -a android.intent.action.BOOT_COMPLETED -n $APP/vn.cockpit.keyhook.WakeReceiver" >/dev/null; }
 mang() { $ADB shell "svc wifi $1; svc data $1"; } # enable, disable
-nhanh() { $ADB emu network speed "$1" >/dev/null; }
+DK=$(mktemp); echo "0 0" > "$DK"; python3 "$(dirname "$0")/mang-cham.py" 8899 "$DK" & MC=$!; trap 'kill $MC $TAY_PID 2>/dev/null; rm -rf "$DK" "$TAM"; $ADB shell "rm -f /data/local/tmp/tay.jar; settings put global http_proxy :0"' EXIT
+qua_cong() { echo "$1 $2" > "$DK"; $ADB shell "settings put global http_proxy 10.0.2.2:8899"; } # KB mỗi giây, cứ mấy KB thì đứt; 0 là không
+di_thang() { # máy chủ chạy bài này mà phải qua cổng mới ra mạng được thì máy ảo cũng vậy
+  if [ -n "$HTTPS_PROXY" ]; then qua_cong 0 0; return; fi
+  $ADB shell "settings put global http_proxy :0; for k in http_proxy global_http_proxy_host global_http_proxy_port global_http_proxy_exclusion_list; do settings delete global \$k; done" >/dev/null
+}
 XONG="[ \"\$(settings get global autokey_giong_noi)\" = xong ]"
 phan_tram() { gia_tri giong_noi | grep -oP '^tai:\K[0-9]+'; }
 mo() { $ADB shell "am start -W -n $MAN_HINH >/dev/null"; }
@@ -19,16 +24,18 @@ mo() { $ADB shell "am start -W -n $MAN_HINH >/dev/null"; }
 $ADB shell "logcat -c; mkdir -p $NHA/tieng"; $ADB push -q "$2/." $NHA/tieng/; $ADB shell "chown -R system:system $NHA/tieng; restorecon -R $NHA"
 
 # ---- cài lên máy trắng, mạng chậm vừa phải để còn kịp nhìn ----
-trang; nhanh 8000; $ADB install -r "$1" >/dev/null
+trang; qua_cong 800 0; $ADB install -r "$1" >/dev/null
 cho 90 "settings get global autokey_giong_noi | grep -q ^tai:"; cham "Vừa cài xong, không bấm gì: máy tự tải bộ nghe" $? "$(gia_tri giong_noi)"
 mo; thay "Nút trò chuyện  ·  đang tải giọng nói [0-9]+%"; cham "Mở AutoKey ra thấy đang tải tới đâu" $?
 [ "$(gia_tri voice_1)" = null ]; cham "Chưa tải xong thì chưa giành nút của xe" $? "$(gia_tri voice_1)"
-# Mạng kẹt thì app tự thử lại, nên chờ rộng tay.
-cho 200 "p=\$(settings get global autokey_giong_noi); [ \"\${p#tai:}\" -ge 20 ] 2>/dev/null"; cu=$(phan_tram)
+cho 60 "p=\$(settings get global autokey_giong_noi); [ \"\${p#tai:}\" -ge 20 ] 2>/dev/null"; cu=$(phan_tram)
 $ADB shell "kill -9 \$(pidof $APP:autokey_noi)"; sleep 1; may_len; it=100
 for i in $(seq 1 12); do sleep 0.5; moi=$(phan_tram); [ -n "$moi" ] && [ "$moi" -lt "$it" ] && it=$moi; done
 [ -n "$cu" ] && [ "$it" -ge "$cu" ]; cham "Tắt máy lúc đang tải ${cu}%: lên lại thì tải tiếp, không tải lại từ đầu" $? "tụt về $it%, đang ghi: $(gia_tri giong_noi)"
-nhanh full; cho 400 "$XONG"; cham "Tải xong bộ nghe" $? "$(gia_tri giong_noi)"
+qua_cong 0 3000 # xe chạy ngoài đường, sóng chập chờn
+$ADB shell "for i in \$(seq 1 300); do case \"\$(settings get global autokey_giong_noi)\" in xong) exit 0;; loi*) exit 1;; esac; sleep 0.5; done; exit 1"
+cham "Mạng cứ 3 MB lại đứt một lần: vẫn tải một mạch tới xong" $? "$(gia_tri giong_noi)"
+cho 400 "$XONG"; cham "Tải xong bộ nghe" $? "$(gia_tri giong_noi)"; di_thang
 [ "$(gia_tri voice_1)" = nghe_lenh ]; cham "Nút trò chuyện tự thành ra lệnh giọng nói" $? "$(gia_tri voice_1)"
 $ADB shell logcat -d -v raw | grep -q "^báo: Bấm nút trò chuyện rồi nói, ví dụ"; cham "Có báo cho người lái biết bấm gì, nói gì" $?
 thay "Nút trò chuyện  ·  bấm 1 lần" && thay "Ra lệnh giọng nói" && thay ".*Bấm nút trò chuyện rồi nói, ví dụ “bật điều hòa”.*"; cham "Màn hình đang mở cũng đổi theo" $?

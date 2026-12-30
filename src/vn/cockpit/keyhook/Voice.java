@@ -42,7 +42,7 @@ final class Voice {
     static final int JOB = 1_263_827_492;
     private static final long RETRY_MS = 30_000;
 
-    private static final class Part {
+    static final class Part {
         final String name, source, sha256;
         final long size;
 
@@ -82,7 +82,7 @@ final class Voice {
         private final String folder, source;
         private final Part[] parts;
 
-        private Kit(String folder, String source, Part... parts) {
+        Kit(String folder, String source, Part... parts) {
             this.folder = folder;
             this.source = source;
             this.parts = parts;
@@ -113,23 +113,11 @@ final class Voice {
 
         private void load(Context c, Part p, final long before, final long all, final Progress progress) throws IOException {
             File part = in(c, p.name + ".dang-tai");
-            for (int n = 1; ; n++) {
-                try {
-                    String sha256 = Download.get((p.source == null ? source : p.source) + p.name, null, part, p.size, true, new Download.Progress() {
-                        @Override public void at(long bytes) { progress.at((int) ((before + bytes) * 100 / all)); }
-                    });
-                    if (!sha256.equals(p.sha256)) {
-                        if (!part.delete()) Log.w(TAG, "không xóa được " + part);
-                        throw new Plain.Told(Download.WRONG);
-                    }
-                    p.fit(part);
-                    if (!part.renameTo(in(c, p.name))) throw new Plain.Told("không ghi được file");
-                    return;
-                } catch (IOException e) {
-                    Log.w(TAG, "không tải được " + p.name + ", lần " + n, e); // khúc đã tải để lại, lần sau tải tiếp
-                    if (n == TRIES) throw e;
-                }
-            }
+            Download.whole(new String[]{(p.source == null ? source : p.source) + p.name}, null, part, p.size, p.sha256, TRIES, new Download.Progress() {
+                @Override public void at(long bytes) { progress.at((int) ((before + bytes) * 100 / all)); }
+            });
+            p.fit(part);
+            if (!part.renameTo(in(c, p.name))) throw new Plain.Told("không ghi được file");
         }
 
         private static final String OPENING = "dang-mo";

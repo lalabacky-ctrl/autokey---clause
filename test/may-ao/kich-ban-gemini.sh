@@ -4,7 +4,7 @@ ADB=$ANDROID_HOME/platform-tools/adb; APP=com.flyme.auto.keyserver; NHA=/data/us
 K='cmd activity broadcast -a test.fakecar.KEY --ei prop 1090651392 --ei clicks 1 --ei hold 80 --ei gap 100'
 $ADB shell "setprop ctl.stop goldfish-logcat; mkdir -p $NHA/giong-noi $NHA/tieng"; $ADB push -q "$1/." $NHA/giong-noi/ && $ADB push -q "$2/." $NHA/tieng/
 $ADB shell "echo -n gia-gia-gia-gia-gia-gia-gia > $NHA/gemini; chown -R system:system $NHA/giong-noi $NHA/tieng $NHA/gemini; chmod 600 $NHA/gemini; restorecon -R $NHA
-  settings put global autokey_voice_1 nghe_lenh; settings put global autokey_giong_noi xong; settings delete global test_xe; input keyevent HOME" >/dev/null
+  settings put global autokey_voice_1 nghe_lenh; settings put global autokey_giong_noi xong; settings put global autokey_tro_chuyen 0; settings delete global test_xe; input keyevent HOME" >/dev/null
 # "logcat -c" có khi xóa không hết (máy bận, có người đang đọc), nên mỗi bài ghi một mốc rồi chỉ xét từ mốc đó.
 MOI="logcat -c; log -t AutoKeyThu ==moi=="
 SAP="Process: com.flyme.auto.keyserver|Fatal signal.*(keyserver|autokey)|ANR in com.flyme" # chỉ tính AutoKey: trên máy ảo mấy phần khác của Android lâu lâu cũng sập
@@ -62,5 +62,11 @@ $ADB shell "$MOI; settings put global test_gemini 401; am startservice -n $APP/v
 $ADB shell "settings put global test_tieng $NHA/tieng/bat-may-lanh.wav; $K >/dev/null"; cho "Xe: |Không rõ" 120; tt=$($ADB shell settings get global autokey_gemini)
 xet "Đang chờ Google nhận mã mới mà ra lệnh: làm liền, không phải chờ" "Google chưa nhận mã khóa mới@Xe: điều hòa bật" ""
 [ "$tt" = thu ] && echo "ĐẠT   ...lúc đó mã vẫn đang được thử" || { echo "HỎNG  ...lúc đó mã vẫn đang được thử | $tt"; hong=$((hong + 1)); }
-$ADB shell "settings delete global autokey_gemini; settings delete global test_gemini; settings delete global test_tieng; rm -f $NHA/gemini" >/dev/null
+# Vừa bật Gemini là người ta nói chuyện thử liền, lúc đó giọng đọc còn đang tải.
+moi; bat; $ADB shell "settings delete global autokey_tro_chuyen; settings put global autokey_giong_doc tai:40" >/dev/null
+noi khong-phai-lenh trong; cho "thẻ giọng nói: "; sleep 1
+xet "Giọng đọc còn đang tải mà hỏi chuyện: nói rõ tải tới đâu, không báo là không rõ lệnh" "thẻ giọng nói: Đang tải giọng đọc  ·  [0-9]+%. Xong là trò chuyện được" "Không rõ lệnh|gửi xe"
+noi nong-qua trong; cho "Xe: |Không rõ"; sleep 1
+xet "...ra lệnh cho xe thì vẫn làm liền" "Xe: nhiệt độ" "Gemini|Đang tải"
+moi; $ADB shell "for k in autokey_gemini autokey_giong_doc autokey_tro_chuyen test_gemini test_tieng; do settings delete global \$k; done; rm -rf $NHA/gemini $NHA/giong-doc" >/dev/null
 [ $hong = 0 ] && echo "Tất cả đều đạt." || echo "$hong tình huống hỏng."; exit $((hong > 0))

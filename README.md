@@ -279,14 +279,14 @@ bash test/may-ao/chay.sh nut nhac man-hinh noi
 
 | Nhóm | Thử gì |
 |---|---|
-| `cai-xong` | Như người vừa cài lần đầu: máy trắng, không bấm gì, bộ nghe thật phải tự tải rồi nút trò chuyện nói được liền; mất mạng, tắt ngang thì tải tiếp |
+| `cai-xong` | Như người vừa cài lần đầu: máy trắng, không bấm gì, bộ nghe thật phải tự tải rồi nút trò chuyện nói được liền; mạng chậm, mạng đứt hoài, mất mạng, tắt ngang thì tải tiếp (`mang-cham.py`) |
 | `dien-thoai` | Gửi mã khóa Gemini từ điện thoại: giải hình mã trên màn hình xe, mở trang, gửi mã; mã sai, mã mới tạo, mất mạng, không có wifi |
 | `nut`, `nhac` | MODE / GEELY / trò chuyện, cả lúc đang lùi xe; nút nhạc với hai app nhạc giả, một cái đóng vai YouTube, một cái đóng vai app theo xe |
 | `man-hinh`, `may-len` | Chạm từng ô, từng mục như người dùng; khởi động lại máy để thử ô "Lúc máy lên" |
 | `soat` | Đi hết mọi màn ở bốn cỡ màn hình, tìm chữ bị cắt, chữ mờ, nút nhỏ quá, câu lỗi của máy lọt ra; thử nút quay lại |
 | `do-muot` | Đo thời gian mở, độ mượt lúc cuộn, độ trễ từ nút tới app, chip và bộ nhớ lúc để yên; so với app Cài đặt của Android trên cùng máy |
 | `noi`, `xe-loi`, `gemini`, `tro-chuyen` | Phát câu nói thử vào micro giả: ra lệnh, xe trở chứng, câu lạ nhờ Gemini, trò chuyện. Gemini ở đây là giả, không cần mã khóa |
-| `cap-nhat` | Tự cập nhật với hai bản cũ / mới và một GitHub giả: lúc suôn sẻ, và lúc mất mạng, đứt giữa chừng, máy hết chỗ, giờ sai, file ký lạ |
+| `cap-nhat` | Tự cập nhật với hai bản cũ / mới và một GitHub giả: lúc suôn sẻ, và lúc mất mạng, mạng đứt hoài, tắt ngang, máy hết chỗ, giờ sai, file ký lạ |
 | `ben` | Bấm loạn xạ và ra lệnh liên tục, coi có sập, treo, phình bộ nhớ không |
 
 Máy không có KVM vẫn chạy được (chậm):

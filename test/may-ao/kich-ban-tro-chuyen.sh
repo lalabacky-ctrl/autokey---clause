@@ -98,15 +98,19 @@ that() { # giọng đọc thật, chờ lâu
 tat() {
   $ADB shell "input keyevent HOME; settings put global autokey_tro_chuyen 0"; noi "$LOI" $CHUYEN; cho "Không rõ lệnh"; sleep 2
   xet "Tắt trò chuyện: câu chuyện phiếm thì đứng yên" "Không rõ lệnh" "đọc: "
-  $ADB shell "settings delete global autokey_tro_chuyen; mv $NHA/giong-doc $NHA/cat"; noi "$LOI" $CHUYEN; cho "Không rõ lệnh"; sleep 2
-  xet "Mất giọng đọc: vẫn ra lệnh, không sập" "Không rõ lệnh" "đọc: "
+  $ADB shell "settings delete global autokey_tro_chuyen; mv $NHA/giong-doc $NHA/cat"; noi "$LOI" $CHUYEN; cho "thẻ giọng nói: "; sleep 2
+  xet "Mất giọng đọc: nói rõ là đang tải lại, không sập" "thẻ giọng nói: Đang tải giọng đọc" "đọc: |Không rõ lệnh"
   # App đã tạo lại thư mục giong-doc rỗng: bỏ nó đi rồi mới trả bộ cũ về, không thì bộ cũ chui vào trong nó.
-  $ADB shell "settings delete global test_doc; rm -rf $NHA/giong-doc; mv $NHA/cat $NHA/giong-doc; cp -rp $NHA/giong-doc $NHA/cat; f=$NHA/giong-doc/vi_VN-vais1000-medium.onnx; n=\$(stat -c %s \$f); head -c \$n /dev/zero > \$f; kill \$(pidof $APP:autokey_noi); sleep 3"
-  for i in 1 2 3; do noi "$LOI" $CHUYEN; sleep 35; done; noi "$LOI" nong-qua; cho "Xe: |Không "; sleep 1
-  xet "Giọng đọc hỏng ruột: ra lệnh vẫn được" "Xe: nhiệt độ" ""
+  $ADB shell "kill \$(pidof $APP:autokey_noi); settings put global autokey_giong_doc xong; settings delete global test_doc; rm -rf $NHA/giong-doc; mv $NHA/cat $NHA/giong-doc; cp -rp $NHA/giong-doc $NHA/cat; f=$NHA/giong-doc/vi_VN-vais1000-medium.onnx; n=\$(stat -c %s \$f); head -c \$n /dev/zero > \$f; sleep 3"
+  # Gặp file hỏng thì thư viện báo lỗi, hoặc làm sập cả phần giọng nói. Tới lần mở thứ ba là máy phải biết mà tải lại.
+  for i in 1 2 3; do noi "$LOI" $CHUYEN; cho "thẻ giọng nói: |$SAP" 80; sleep 2; nk | grep -q "thẻ giọng nói: Đang tải giọng đọc" && break; done
+  xet "Giọng đọc hỏng ruột: máy tự thấy rồi tự tải lại, nói rõ là đang tải" "thẻ giọng nói: Đang tải giọng đọc" ""
+  noi "$LOI" nong-qua; cho "Xe: |Không "; sleep 1
+  xet "...lúc đó ra lệnh vẫn được" "Xe: nhiệt độ" ""
   # Mạng nhanh thì tải lại xong rồi, chậm thì đang tải, không có mạng thì ghi lý do. Miễn đừng ghi là tốt mà file còn hỏng.
-  $ADB shell "cd $NHA; f=vi_VN-vais1000-medium.onnx; [ \"\$(settings get global autokey_giong_doc)\" != xong ] || cmp -s giong-doc/\$f cat/\$f" && echo "ĐẠT   ...và tự tải lại, khỏi ai bấm gì" || { echo "HỎNG  ...Cài đặt ghi là tốt mà file còn hỏng"; hong=$((hong + 1)); }
-  $ADB shell "rm -rf $NHA/giong-doc; mv $NHA/cat $NHA/giong-doc; settings put global autokey_giong_doc xong"
+  $ADB shell "for i in \$(seq 1 90); do case \"\$(settings get global autokey_giong_doc)\" in tai:*) sleep 1;; *) break;; esac; done; cd $NHA; f=vi_VN-vais1000-medium.onnx; [ \"\$(settings get global autokey_giong_doc)\" != xong ] || cmp -s giong-doc/\$f cat/\$f"
+  [ $? = 0 ] && echo "ĐẠT   ...ghi là tốt thì file đúng từng byte" || { echo "HỎNG  ...Cài đặt ghi là tốt mà file còn hỏng"; hong=$((hong + 1)); }
+  $ADB shell "kill \$(pidof $APP:autokey_noi); rm -rf $NHA/giong-doc; mv $NHA/cat $NHA/giong-doc; settings put global autokey_giong_doc xong"
 }
 for p in ${@:4}; do $p; done; [ $# -lt 4 ] && { co_ban; ngat; chen; ten; that; tat; }
 $ADB shell "for k in autokey_gemini autokey_giong_doc autokey_tro_chuyen test_gemini test_tieng test_doc; do settings delete global \$k; done; rm -rf $NHA/gemini $NHA/giong-doc" >/dev/null

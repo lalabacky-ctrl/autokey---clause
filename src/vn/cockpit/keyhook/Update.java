@@ -41,7 +41,7 @@ final class Update {
     private static final String[] SOURCES = {
             "https://raw.githubusercontent.com/lalabacky-ctrl/autokey---clause/main/apk/",
             "https://api.github.com/repos/lalabacky-ctrl/autokey---clause/contents/apk/"};
-    private static final String APK = "AutoKey.apk", INFO = "phien-ban.json";
+    private static final String APK = "AutoKey.apk", INFO = "phien-ban.json", ACCEPT = "application/vnd.github.raw+json"; // chỗ sau đưa thẳng nội dung file
     private static final int MAX_INFO_BYTES = 64 * 1024;
 
     /** Số của việc hẹn giờ. Mọi app hệ thống dùng chung một dãy số, nên lấy số lạ kẻo đè mất việc của app khác. */
@@ -239,7 +239,7 @@ final class Update {
         File[] files = folder(c).listFiles();
         if (files == null) return;
         for (File f : files) {
-            boolean keep = release != null && (f.getName().equals(INFO) || f.equals(apk(c)));
+            boolean keep = release != null && (f.getName().equals(INFO) || f.equals(apk(c)) || f.equals(part(c)));
             if (!keep && !f.delete()) Log.w(TAG, "không xóa được " + f);
         }
     }
@@ -273,7 +273,7 @@ final class Update {
         set(Step.ASKING, null);
         File fresh = file(c, INFO + ".moi");
         try {
-            get(INFO, fresh, null);
+            getInfo(fresh);
             Release latest = new Release(new String(Files.readAllBytes(fresh.toPath()), StandardCharsets.UTF_8));
             if (!fresh.renameTo(file(c, INFO))) throw new Plain.Told("không ghi được file");
             know(c, latest);
@@ -287,37 +287,31 @@ final class Update {
     }
 
     private static boolean load(Context c) {
-        percent = 0;
+        File part = part(c);
+        percent = (int) (part.length() * 100 / release.size);
         set(Step.LOADING, null);
-        File part = file(c, "dang-tai");
+        String[] urls = SOURCES.clone();
+        for (int i = 0; i < urls.length; i++) urls[i] += APK;
         try {
-            get(APK, part, release);
+            Download.whole(urls, ACCEPT, part, release.size, release.sha256, urls.length, progress(release.size));
             if (!part.renameTo(apk(c))) throw new Plain.Told("không ghi được file");
             set(Step.READY, null);
             return true;
         } catch (IOException e) {
-            if (!part.delete()) Log.w(TAG, "không xóa được " + part);
             rest(c, Step.UNKNOWN, "Chưa tải được: " + Plain.why(e) + ".");
             return false;
         }
     }
 
-    /**
-     * Tải một file từ chỗ đầu tiên lấy được.
-     *
-     * @param expected file APK phải đúng cỡ và đúng mã SHA-256 của bản này. null là đang tải tờ khai
-     */
-    private static void get(String name, File out, Release expected) throws IOException {
+    /** Tải tờ khai, từ chỗ đầu tiên lấy được. */
+    private static void getInfo(File out) throws IOException {
         IOException failed = null;
         for (String source : SOURCES) {
             try {
-                // Accept: chỗ sau đưa thẳng nội dung file.
-                String sha256 = Download.get(source + name, "application/vnd.github.raw+json", out,
-                        expected == null ? MAX_INFO_BYTES : expected.size, expected == null ? null : progress(expected.size));
-                if (expected != null && !sha256.equals(expected.sha256)) throw new Plain.Told("file tải về không đúng");
+                Download.get(source + INFO, ACCEPT, out, MAX_INFO_BYTES, null);
                 return;
             } catch (IOException e) {
-                Log.w(TAG, "không tải được " + source + name, e);
+                Log.w(TAG, "không tải được " + source + INFO, e);
                 failed = e;
             }
         }
@@ -397,7 +391,7 @@ final class Update {
         final String message = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE), why;
         switch (status) {
             case PackageInstaller.STATUS_PENDING_USER_ACTION: why = "máy đòi bấm xác nhận"; break;
-            case PackageInstaller.STATUS_FAILURE_STORAGE: why = "máy hết chỗ trống"; break;
+            case PackageInstaller.STATUS_FAILURE_STORAGE: why = Plain.NO_ROOM; break;
             case PackageInstaller.STATUS_FAILURE_CONFLICT:
             case PackageInstaller.STATUS_FAILURE_INCOMPATIBLE: why = "bản này không hợp với bản đang có trên máy"; break;
             case PackageInstaller.STATUS_FAILURE_INVALID: why = "file cài bị hỏng hoặc sai khóa ký"; break;
@@ -436,6 +430,11 @@ final class Update {
     /** File đã tải trọn và đúng mã mới được mang tên này. */
     private static File apk(Context c) {
         return file(c, release.version + ".apk");
+    }
+
+    /** Đang tải dở. Mất mạng, tắt máy thì nằm đây chờ tải tiếp. */
+    private static File part(Context c) {
+        return file(c, release.version + ".dang-tai");
     }
 
     private static File file(Context c, String name) {

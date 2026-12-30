@@ -69,15 +69,17 @@ bat_dau "" 1; $ADB shell "settings put global auto_time 0; date -u 010100002020 
 [ -z "$(co | sed 's/phien-ban.json.moi //')" ]; cham "Giờ trên máy sai: chưa tải gì" $? "đang có: $(co)"
 dung_gio; cho 300 "[ -f $KHO/$MOI.apk ]"; cham "Giờ đúng lại thì tự tải" $? "đang có: $(co)"
 
-bat_dau dut 1; hen; cho 40 "[ -f $KHO/dang-tai ]"; cho 300 "[ ! -f $KHO/dang-tai ]" # file 24 MB, máy ảo ghi chậm
-[ "$(co)" = "phien-ban.json " ]; cham "Đứt mạng giữa lúc tải: không giữ file dở" $? "đang có: $(co)"
+bat_dau dut 1; hen
+cho 300 "[ -f $KHO/$MOI.apk ]"; khuc=$(grep -c "AutoKey.apk.*bytes=[1-9]" "$D/may-chu.log"); [ -n "$($ADB shell ls $KHO/$MOI.apk 2>/dev/null)" ] && [ "$khuc" -ge 5 ]
+cham "Mạng cứ 3 MB lại đứt một lần: tải tiếp $khuc khúc, tới xong" $? "đang có: $(co), $(tail -3 "$D/may-chu.log" | tr '\n' ' ')"
 
 bat_dau cham 1; hen
-cho 20 "[ -f $KHO/dang-tai ]"; sleep 2; $ADB shell "kill -9 \$(pidof $APP:autokey)"; echo > "$D/kieu"
-cho 300 "[ -f $KHO/$MOI.apk ]"; cham "Bị tắt ngang lúc đang tải: tự tải lại từ đầu" $? "đang có: $(co)"
+cho 20 "[ -f $KHO/$MOI.dang-tai ]"; sleep 4; $ADB shell "kill -9 \$(pidof $APP:autokey)"; echo > "$D/kieu"
+cho 300 "[ -f $KHO/$MOI.apk ]" && grep -q "AutoKey.apk.*bytes=[1-9]" "$D/may-chu.log"
+cham "Bị tắt ngang lúc đang tải: tự tải tiếp, không tải lại từ đầu" $? "đang có: $(co), $(tail -3 "$D/may-chu.log" | tr '\n' ' ')"
 
-bat_dau "" 1; day_may 3; hen; sleep 8; cho 300 "[ ! -f $KHO/dang-tai ]"; sleep 2 # tải dở từ hai chỗ, máy ảo ghi chậm
-[ "$(co)" = "phien-ban.json " ]; cham "Máy hết chỗ lúc tải: không giữ file dở" $? "đang có: $(co)"
+bat_dau "" 1; day_may 10; hen; sleep 8
+[ "$(co)" = "phien-ban.json " ] && ! grep -q AutoKey.apk "$D/may-chu.log"; cham "Máy gần hết chỗ: không tải, chừa lại cho xe" $? "đang có: $(co)"
 $ADB shell rm /data/local/tmp/chiem-cho
 cho 300 "[ -f $KHO/$MOI.apk ]"; cham "Có chỗ lại thì tự tải" $? "đang có: $(co)"
 day_may 3; phim=$($ADB shell pidof $APP); may_len

@@ -32,8 +32,9 @@ final class Plain {
         }
     }
 
+    static final String NO_ROOM = "máy hết chỗ trống";
     /** Phần cài đặt của Android báo hết chỗ bằng lời, không có mã lỗi. */
-    private static final Pattern NO_ROOM = Pattern.compile("(?i)enough space|no space left|no room|failed to allocate");
+    private static final Pattern FULL = Pattern.compile("(?i)enough space|no space left|no room|failed to allocate");
 
     private Plain() {
     }
@@ -43,7 +44,7 @@ final class Plain {
         for (Throwable e = t; e != null; e = e.getCause()) {
             if (e instanceof Told) return e.getMessage();
             if (e instanceof ErrnoException && ((ErrnoException) e).errno == OsConstants.ENOSPC
-                    || e instanceof IOException && NO_ROOM.matcher(String.valueOf(e.getMessage())).find()) return "máy hết chỗ trống";
+                    || e instanceof IOException && FULL.matcher(String.valueOf(e.getMessage())).find()) return NO_ROOM;
             if (e instanceof GeneralSecurityException) return "không nối an toàn được, xem lại ngày giờ trên máy";
             if (e instanceof SocketTimeoutException) return "mạng chậm quá";
             if (e instanceof UnknownHostException || e instanceof ConnectException || e instanceof NoRouteToHostException) return "không có mạng";

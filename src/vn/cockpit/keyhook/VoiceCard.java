@@ -20,12 +20,12 @@ import android.view.View;
  * đổi cỡ cửa sổ giữa chừng thì hình bị giật.
  */
 final class VoiceCard extends View {
-    /** Đang nghe; đang hiểu hoặc chờ xe làm; hỏi lại; xe làm rồi; không được; chỉ báo cho biết; đang đọc câu trả lời. */
-    static final int LISTEN = 0, BUSY = 1, ASK = 2, DONE = 3, FAIL = 4, INFO = 5, TALK = 6;
+    /** Đang nghe; đang hiểu hoặc chờ xe làm; hỏi lại; xe làm rồi; không được; thôi rồi; đang đọc câu trả lời; còn đang tải đồ về. */
+    static final int LISTEN = 0, BUSY = 1, ASK = 2, DONE = 3, FAIL = 4, INFO = 5, TALK = 6, LOADING = 7;
     /** Biến đi mất chừng này. */
     static final long LEAVE_MS = 200;
 
-    private static final int[] COLORS = {0xFFB58CFF, 0xFFB58CFF, 0xFFFFB454, 0xFF4CD08A, 0xFFFF7A6B, 0xFF8C96AB, 0xFF3CCFC0};
+    private static final int[] COLORS = {0xFFB58CFF, 0xFFB58CFF, 0xFFFFB454, 0xFF4CD08A, 0xFFFF7A6B, 0xFF8C96AB, 0xFF3CCFC0, 0xFF5B8CFF};
     private static final int BLUE = 0xFF5B8CFF, TEAL = 0xFF3CCFC0;
     private static final int TEXT = 0xFFF2F4F8, MUTED = 0xFFA3ACBE, TOP = 0xF71E2536, BOTTOM = 0xF7121724;
     private static final long ENTER_MS = 260, CHANGE_MS = 280, MARK_MS = 320;
@@ -250,6 +250,14 @@ final class VoiceCard extends View {
                 canvas.drawLine(x, y - 11 * unit, x, y - 11 * unit + 13 * unit * mark, stroke);
                 if (mark > 0.7f) canvas.drawCircle(x, y + 10 * unit, 2.2f * unit, fill);
                 break;
+            case LOADING: { // mũi tên rơi xuống khay
+                float tip = y - 11 * unit + 15 * unit * mark, wing = 6.5f * unit * mark;
+                canvas.drawLine(x, y - 11 * unit, x, tip, stroke);
+                canvas.drawLine(x - wing, tip - wing, x, tip, stroke);
+                canvas.drawLine(x + wing, tip - wing, x, tip, stroke);
+                canvas.drawLine(x - 10 * unit, y + 11 * unit, x + 10 * unit, y + 11 * unit, stroke);
+                break;
+            }
             default: {
                 float s = 7.5f * unit * mark;
                 canvas.drawLine(x - s, y - s, x + s, y + s, stroke);

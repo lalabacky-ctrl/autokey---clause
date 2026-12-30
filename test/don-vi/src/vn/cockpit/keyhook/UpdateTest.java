@@ -78,12 +78,12 @@ public class UpdateTest {
                     }
                     asked.add(path + " " + agent + " " + accept + (from == 0 ? "" : " từ " + from));
                     byte[] b = files.get(path);
-                    if (!resumes) from = 0;
+                    if (!resumes || b == null) from = 0;
                     if (from > 0) b = Arrays.copyOfRange(b, from, b.length);
                     OutputStream out = s.getOutputStream();
                     out.write(((b == null ? "HTTP/1.1 404 Not Found" : from > 0 ? "HTTP/1.1 206 Partial Content" : "HTTP/1.1 200 OK") + "\r\nContent-Length: "
                             + (b == null ? 0 : b.length + cut) + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
-                    if (b != null) out.write(b);
+                    if (b != null) out.write(b, 0, breaksAfter == 0 ? b.length : Math.min(b.length, breaksAfter));
                     out.flush();
                 } catch (IOException e) {
                     if (socket.isClosed()) return;
@@ -93,6 +93,8 @@ public class UpdateTest {
     }
     /** Khai dài hơn thật chừng này byte: như mạng đứt giữa chừng. */
     volatile int cut;
+    /** Gửi được chừng này byte thì đứt, 0 là không đứt. */
+    volatile int breaksAfter;
     /** Máy chủ có cho tải tiếp khúc còn lại không. */
     volatile boolean resumes = true;
 
@@ -239,7 +241,7 @@ public class UpdateTest {
             assertEquals(sha(whole), Download.get(url, null, out, whole.length, true, at::add));
             assertEquals(whole.length, out.length());
             assertTrue(asked.get(0), asked.get(0).endsWith(" từ " + had));
-            assertTrue("số phần trăm không tụt về 0", !allowed || at.get(0) > had);
+            assertTrue("số phần trăm không tụt về 0", at.get(0) > had);
             assertEquals(whole.length, (long) at.get(at.size() - 1));
             assertEquals("đủ rồi thì khỏi hỏi mạng", sha(whole), Download.get(url, null, out, whole.length, true, null));
             assertEquals(1, asked.size());
@@ -249,6 +251,97 @@ public class UpdateTest {
         assertNotEquals(sha(whole), Download.get(url, null, out, whole.length, true, null));
         java.nio.file.Files.write(out.toPath(), new byte[whole.length + 1]);
         assertEquals(sha(whole), Download.get(url, null, out, whole.length, true, null));
+    }
+
+    /** Xe chạy ngoài đường, sóng đứt hoài: lần nào cũng nhích thêm được thì tải tới xong, không nhích nổi mới thôi. */
+    @Test public void keepsGoingAsLongAsEveryTryBringsSomething() throws Exception {
+        byte[] whole = new byte[300_000]; new Random(6).nextBytes(whole);
+        Voice.Kit kit = new Voice.Kit("thu-tai", "http://127.0.0.1:" + first.port() + "/", new Voice.Part("bo-nghe", whole.length, sha(whole)));
+        files.put("1/bo-nghe", whole);
+        breaksAfter = 40_000;
+        List<Integer> at = new ArrayList<>();
+        kit.load(app, at::add);
+        assertTrue(kit.ready(app));
+        assertEquals(asked.toString(), 8, asked.size());
+        for (int i = 1; i < at.size(); i++) assertTrue(at.toString(), at.get(i) >= at.get(i - 1));
+
+        File file = new File(app.getFilesDir(), "thu-tai/bo-nghe");
+        assertArrayEquals(whole, java.nio.file.Files.readAllBytes(file.toPath()));
+        assertTrue(file.delete()); asked.clear(); files.remove("1/bo-nghe");
+        try {
+            kit.load(app, at::add);
+            fail("máy chủ không có file mà vẫn tải được");
+        } catch (Plain.Told e) {
+            assertEquals("máy chủ trả lời 404", e.getMessage());
+        }
+        assertEquals("ba lần không được thì thôi, chờ lịch hẹn", 3, asked.size());
+        assertFalse(kit.ready(app));
+    }
+
+    @Test public void fullDiskGivesTheRoomBack() throws Exception {
+        Voice.Kit kit = new Voice.Kit("thu-day", "http://127.0.0.1:" + first.port() + "/", new Voice.Part("bo-nghe", 1L << 50, ""));
+        File part = new File(app.getFilesDir(), "thu-day/bo-nghe.dang-tai");
+        assertTrue(part.getParentFile().mkdirs());
+        java.nio.file.Files.write(part.toPath(), new byte[1000]);
+        try {
+            kit.load(app, percent -> {});
+            fail("file to hơn cả bộ nhớ mà vẫn tải");
+        } catch (Plain.Told e) {
+            assertEquals("máy hết chỗ trống", e.getMessage());
+        }
+        assertFalse(part.exists());
+        assertTrue("chưa tải gì mà đã biết là không đủ chỗ", asked.isEmpty());
+    }
+
+    /** Bản mới nặng 24 MB mà xe chạy ngoài đường: khúc nào tải được thì giữ. */
+    @Test public void updateGoesOnWhereItStopped() throws Exception {
+        byte[] apk = publish("1", 200, "");
+        breaksAfter = 40_000;
+        assertTrue(check());
+        assertEquals(asked.toString(), 9, asked.size()); // tờ khai, rồi tám khúc
+        assertTrue(asked.get(8), asked.get(8).endsWith(" từ 280000"));
+        assertEquals(Arrays.asList("200.apk", "phien-ban.json"), names());
+        boot();
+        assertEquals(Arrays.asList(sha(apk)), committed);
+    }
+
+    @Test public void whatIsDownloadedWaitsForTheNetwork() throws Exception {
+        byte[] apk = publish("1", 200, "");
+        files.remove("1/AutoKey.apk");
+        assertFalse(check());
+        assertEquals(Arrays.asList("phien-ban.json"), names());
+        File part = new File(app.getFilesDir(), "cap-nhat/200.dang-tai");
+        java.nio.file.Files.write(part.toPath(), Arrays.copyOf(apk, 100_000));
+        assertFalse(check());
+        assertEquals("hỏi lại thì khúc đã tải vẫn còn", 100_000, part.length());
+        publish("2", 200, ""); resumes = false; breaksAfter = 60_000; // chỗ sau không cho tải tiếp, đưa lại từ đầu, mà cũng đứt
+        assertFalse(check());
+        assertEquals(100_000, part.length());
+        assertArrayEquals(Arrays.copyOf(apk, 100_000), java.nio.file.Files.readAllBytes(part.toPath()));
+        breaksAfter = 0;
+        assertTrue(check());
+        assertEquals(Arrays.asList("200.apk", "phien-ban.json"), names());
+        boot();
+        assertEquals(Arrays.asList(sha(apk)), committed);
+    }
+
+    @Test public void halfOfAnotherFileIsNeverUsed() throws Exception {
+        publish("1", 200, "");
+        files.remove("1/AutoKey.apk");
+        assertFalse(check());
+        byte[] apk = publish("1", 200, ""); publish("2", 200, "");
+        java.nio.file.Files.write(new File(app.getFilesDir(), "cap-nhat/200.dang-tai").toPath(), new byte[100_000]); // ruột hỏng
+        assertTrue(check()); // tải tiếp xong mới biết là sai, bỏ đi tải lại
+        boot();
+        assertEquals(Arrays.asList(sha(apk)), committed);
+
+        java.nio.file.Files.write(new File(app.getFilesDir(), "cap-nhat/200.dang-tai").toPath(), new byte[100_000]);
+        restarted();
+        byte[] newer = publish("1", 201, "");
+        assertTrue(check());
+        assertEquals("có bản khác thì bỏ khúc của bản cũ", Arrays.asList("201.apk", "phien-ban.json"), names());
+        boot();
+        assertEquals(Arrays.asList(sha(apk), sha(newer)), committed);
     }
 
     @Test public void theVoiceJobEndsWhenNothingIsLeftToFetch() throws Exception {
@@ -354,16 +447,16 @@ public class UpdateTest {
         }
     }
 
-    @Test public void connectionCutHalfwayIsNotKept() throws Exception {
+    @Test public void filesShorterThanDeclaredAreNotKept() throws Exception {
         publish("1", 200, "");
         assertTrue(check()); // tờ khai và file đều trọn
         for (File x : folder()) x.delete();
         byte[] info = files.get("1/phien-ban.json");
         files.put("1/AutoKey.apk", Arrays.copyOf(files.get("1/AutoKey.apk"), 150_000));
         cut = 5;
-        assertFalse(check()); // tờ khai đứt
+        assertFalse(check());
         cut = 0;
-        assertFalse(check()); // file đứt
+        assertFalse(check());
         assertEquals(Update.Step.FOUND, Update.step);
         assertEquals(Arrays.asList("phien-ban.json"), names());
         assertArrayEquals(info, java.nio.file.Files.readAllBytes(new File(app.getFilesDir(), "cap-nhat/phien-ban.json").toPath()));
