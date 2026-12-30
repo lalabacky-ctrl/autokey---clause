@@ -631,8 +631,11 @@ final class Phrases {
                 job[end] = c;
             }
         }
-        if (cost[n] == Double.MAX_VALUE) {
-            unknown[0] = String.join(" ", Arrays.copyOfRange(raw, reached, n));
+        if (cost[n] == Double.MAX_VALUE) { // chỉ nói đúng khúc lạ, tới việc hiểu được kế tiếp thì thôi
+            int end = reached + 1;
+            while (end < n && !begins(raw, plain, end, commands)) end++;
+            while (end > reached + 1 && LINK.matcher(plain[end - 1]).matches()) end--;
+            unknown[0] = String.join(" ", Arrays.copyOfRange(raw, reached, end));
             return null;
         }
         List<Command> all = new ArrayList<>();
@@ -643,6 +646,18 @@ final class Phrases {
             if (!twice) all.add(0, job[at]);
         }
         return all;
+    }
+
+    /** Từ tiếng này có bắt đầu một việc hiểu được không. */
+    private static boolean begins(String[] raw, String[] plain, int start, List<Command> commands) {
+        if (!STARTS.matcher(plain[start]).matches()) return false;
+        for (int end = start + 1; end <= raw.length; end++) {
+            if (end < raw.length && !STARTS.matcher(plain[end]).matches() && !LINK.matcher(plain[end]).matches()) continue;
+            String part = String.join(" ", Arrays.copyOfRange(raw, start, end));
+            Command c = single(part, commands);
+            if (c != null && like(part, c, commands) >= TAUGHT) return true;
+        }
+        return false;
     }
 
     /** Việc có sẵn này gọi tên là gì, để hiện trong danh sách chọn. */

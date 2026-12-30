@@ -73,7 +73,7 @@ public class RoutinesTest {
         assertNull(lesson.routine);
         assertEquals("về nhà", lesson.name);
         assertEquals("mở với itm hai mươi bốn độ", lesson.list);
-        assertTrue(lesson.problem, lesson.problem.startsWith("Chưa hiểu “mở với itm"));
+        assertEquals("Chưa hiểu “mở với itm”", lesson.problem);
         // Gemini đoán ra thì nhớ.
         Routines.Lesson guessed = lesson.with(Phrases.taught(Arrays.asList("Mở app VietMap Live", "Nhiệt độ 24°"), known));
         assertEquals("Về nhà: Mở VietMap Live, nhiệt độ 24°", guessed.routine.name + ": " + guessed.routine.told());
@@ -82,6 +82,17 @@ public class RoutinesTest {
         Routines.Lesson partly = Routines.learn("từ giờ tao nói đi làm thì mở zalo rồi kêu vợ dậy", known);
         assertNull(partly.routine);
         assertEquals("Chưa hiểu “kêu vợ dậy”", partly.problem);
+    }
+
+    /** Kể năm việc mà chỉ một việc không hiểu thì chê đúng việc đó, chê cả câu thì không ai biết sai chỗ nào. */
+    @Test public void cheDungKhucKhongHieu() {
+        for (String list : new String[]{"mở cái tủ lạnh bật điều hòa đóng rèm rồi phát nhạc", "mở cái tủ lạnh rồi phát nhạc", "bật điều hòa mở cái tủ lạnh phát nhạc",
+                "bật điều hòa rồi mở cái tủ lạnh", "mở cái tủ lạnh", "phát nhạc mở cái tủ lạnh hai mươi bốn độ rồi mở cái máy giặt"}) {
+            Routines.Lesson lesson = Routines.learn("từ giờ tao nói về nhà thì " + list, known);
+            assertNull(list, lesson.routine);
+            assertEquals(list, "Chưa hiểu “mở cái tủ lạnh”", lesson.problem);
+            assertEquals("nhờ Gemini thì vẫn đưa cả câu", list, lesson.list);
+        }
     }
 
     @Test public void khongPhaiDay() {

@@ -669,7 +669,7 @@ public class VoiceService extends Service {
         List<String> actions = actions(command);
         if (Config.NONE.equals(command.action)) result(null, "Đã thôi", "");
         else if (command.action.startsWith(Routines.PREFIX)) {
-            if (needsConfirm(actions)) ask(command, command.title + " nha?", told(command) + ".\n", "", Clips.question(actions), ASK_MS);
+            if (needsConfirm(actions)) ask(command, command.title + " nha?", told(command), "", Clips.question(actions), ASK_MS);
             else result(command, command.title, told(command));
         } else if (needsConfirm(actions)) ask(command, command.title + " nha?", "", "", Clips.question(actions), ASK_MS);
         else result(command, command.title, "“" + heard + "”");
@@ -867,10 +867,10 @@ public class VoiceService extends Service {
     /**
      * Kính với cửa sổ trời thì đọc to câu hỏi, gật rồi mới làm. Gật bằng nút hay bằng lời đều được, để yên là thôi.
      *
-     * @param before lời dặn thêm, nằm trên dòng chỉ cách trả lời
+     * @param jobs   các việc của câu tự đặt, trống là chỉ có việc nằm sẵn trong tựa
      * @param then gật thì xe làm gì, để trống khi tên việc nằm sẵn trong câu hỏi
      */
-    private void ask(final Phrases.Command command, final String title, final String before, final String then, final String aloud, final long lasts) {
+    private void ask(final Phrases.Command command, final String title, final String jobs, final String then, final String aloud, final long lasts) {
         main.post(new Runnable() {
             @Override public void run() {
                 if (asking != null) answered(asking);
@@ -878,7 +878,7 @@ public class VoiceService extends Service {
                 boolean silent = KeyHook.inCall(VoiceService.this), hears = !silent && Voice.possible(VoiceService.this) && Voice.EAR.ready(VoiceService.this) && !loading.contains(Voice.EAR);
                 final Question q = asking = new Question(command, aloud, lasts, hears, silent);
                 Log.i(TAG, "hỏi lại: " + command.title);
-                show(VoiceCard.ASK, title, before + how(button, hears, then) + "\nĐể yên là thôi");
+                show(VoiceCard.ASK, title, how(button, hears, then) + "\n" + (jobs.isEmpty() ? "Để yên là thôi" : jobs));
                 waitFor(ALOUD_MS);
                 rest();
                 ear.execute(new Runnable() {

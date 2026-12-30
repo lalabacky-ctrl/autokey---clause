@@ -35,7 +35,7 @@ final class VoiceCard extends View {
     private static final long ENTER_MS = 260, CHANGE_MS = 280, MARK_MS = 320;
 
     /** Cỡ của cửa sổ và của thẻ, tính theo màn hình cao 720. */
-    private static final float WIDTH = 760, HEIGHT = 170, EDGE = 16, PILL = 88, ORB = 54, PAD = 17, TEXT_MAX = 440, TALK_MAX = 570, RIGHT = 32;
+    private static final float WIDTH = 760, HEIGHT = 192, EDGE = 16, PILL = 88, ORB = 54, PAD = 17, TEXT_MAX = 440, TALK_MAX = 570, RIGHT = 32;
     /** Lúc hỏi lại: máy đang đọc câu hỏi; đang nghe trả lời; không nghe được, chỉ còn bấm nút. */
     static final int ALOUD = 0, HEARS = 1, PRESS = 2;
     /** Vạch cạn dần ở mép dưới lúc hỏi lại. */
