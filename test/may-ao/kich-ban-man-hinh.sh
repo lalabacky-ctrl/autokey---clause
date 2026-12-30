@@ -108,7 +108,7 @@ an "Đóng" && thay "Nút GEELY"; cham "Đóng hộp Gemini" $?
 an "Bấm 1 lần.*" && thay "Chọn “Không làm gì” thì nút này mất luôn việc của xe."; cham "Ô bấm 1 lần: báo trước là Không làm gì thì mất việc của xe" $?; an "Đóng"
 for i in 1 2; do $ADB shell "input keyevent HOME; sleep 1; cmd statusbar expand-notifications; sleep 2"; an "AutoKey đang chạy"; sleep 2; done
 n=$($ADB shell dumpsys activity activities | grep -cE "Hist #.*SettingsActivity"); [ "$n" = 1 ]; cham "Mở từ thông báo hai lần: vẫn một màn hình, không chồng lên" $? "$n"
-$ADB shell 'l=; for i in $(seq 10 70); do l="$l
+$ADB shell 'settings delete global autokey_home_3 >/dev/null; l=; for i in $(seq 10 70); do l="$l
 10:00:$i Dòng cũ $i"; done; settings put global autokey_nhat_ky "$l"'
 an "Cài đặt" && an "Nhật ký" && thay "(?s).*Dòng cũ 70.*" && $ADB shell "input swipe 960 800 960 400 300" && sleep 1; bam $GEELY 3; sleep 3
 ! hoi thay 1 "(?s).*GEELY bấm 3 lần.*"; cham "Đang cuộn xem Nhật ký mà bấm nút: chữ đứng yên" $?
