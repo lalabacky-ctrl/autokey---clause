@@ -186,7 +186,6 @@ public class VoiceService extends Service {
             else if (intent != null && Voice.REPORT.equals(intent.getAction())) report(intent.getStringExtra("loi"));
             else if (intent != null && Voice.GEMINI.equals(intent.getAction())) setGemini(intent.getStringExtra("ma"));
             else if (intent != null && Voice.TYPED.equals(intent.getAction())) typed(intent.getStringExtra("cau"));
-            else if (intent != null && Voice.DO.equals(intent.getAction())) perform(intent.getStringExtra("viec"), intent.getBooleanExtra("tay", false));
             else if (intent != null && Voice.GREET.equals(intent.getAction())) greet(intent.getStringExtra("do"));
             else if (intent != null && Voice.REMIND.equals(intent.getAction())) remind(Integer.parseInt(intent.getStringExtra("kinh")));
         } catch (Throwable t) {
@@ -443,7 +442,7 @@ public class VoiceService extends Service {
         }.start();
     }
 
-    /** Mọi lệnh hiểu được, kể cả app và câu tự đặt. Hỏi tên từng app thì lâu, nên hỏi sẵn trong lúc người ta còn đang nói. */
+    /** Mọi lệnh hiểu được, kể cả mở app. Hỏi tên từng app thì lâu, nên hỏi sẵn trong lúc người ta còn đang nói. */
     private volatile FutureTask<List<Phrases.Command>> known;
 
     private void learnNames() {
@@ -514,10 +513,6 @@ public class VoiceService extends Service {
                 main.post(new Runnable() {
                     @Override public void run() { if (card != null && sound == from && !from.stopped) card.words(capital(text)); }
                 });
-                if (Routines.teaching(text)) { // dạy câu mới thì kể dài
-                    from.chat();
-                    return 0;
-                }
                 return Phrases.pause(text, match(text, known()), known());
             }
         };
@@ -616,9 +611,7 @@ public class VoiceService extends Service {
 
     private void understand(Sound from, String heard) throws ReflectiveOperationException, IOException, InterruptedException {
         List<Phrases.Command> commands = known();
-        if (taught(from, heard, commands)) return;
-        // Câu "từ giờ tao nói..." mà chưa hiểu thì vẫn là lời dặn: đừng thấy trong đó có "hạ kính" mà hạ liền.
-        boolean rule = Routines.teaching(heard), talks = Voice.talks(this), wordy = rule || chatting && talks && heard.split(" ").length > WORDY;
+        boolean talks = Voice.talks(this), wordy = chatting && talks && heard.split(" ").length > WORDY;
         Phrases.Command command = wordy ? null : match(heard, commands);
         List<String> reply = Collections.emptyList();
         String unsure = "Nghe được: “" + heard + "”", title = "Không rõ lệnh", wish = "ra lệnh cho xe";
@@ -630,7 +623,7 @@ public class VoiceService extends Service {
                 Gemini.Answer answer = Gemini.ask(this, heard, talks ? new ArrayList<>(turns) : null);
                 wish = answer.wish;
                 Log.i(TAG, "Gemini: " + answer.titles);
-                if (!rule) command = Phrases.chosen(heard, answer.titles, commands);
+                command = Phrases.chosen(heard, answer.titles, commands);
                 wordy = false;
                 if (command == null && talks) {
                     boolean told = keep(heard, answer);
@@ -657,7 +650,7 @@ public class VoiceService extends Service {
                 return;
             }
         }
-        if (wordy && !rule) command = match(heard, commands); // không hỏi được Gemini thì tự hiểu lấy
+        if (wordy) command = match(heard, commands); // không hỏi được Gemini thì tự hiểu lấy
         if (command != null && talks) remember(heard, new Gemini.Answer(wish, Arrays.asList(command.title.split(", ")), ""));
         if (command == null && !reply.isEmpty()) speak(from, reply);
         else if (command == null) result(null, title, unsure);
@@ -668,76 +661,18 @@ public class VoiceService extends Service {
     private void take(Phrases.Command command, String heard) {
         List<String> actions = actions(command);
         if (Config.NONE.equals(command.action)) result(null, "Đã thôi", "");
-        else if (command.action.startsWith(Routines.PREFIX)) {
-            if (needsConfirm(actions)) ask(command, command.title + " nha?", told(command), "", Clips.question(actions), ASK_MS);
-            else result(command, command.title, told(command));
-        } else if (needsConfirm(actions)) ask(command, command.title + " nha?", "", "", Clips.question(actions), ASK_MS);
+        else if (needsConfirm(actions)) ask(command, command.title + " nha?", "", Clips.question(actions), ASK_MS);
         else result(command, command.title, "“" + heard + "”");
     }
 
-    /** Từng việc của lệnh này: câu tự đặt thì có nhiều việc. */
-    private List<String> actions(Phrases.Command command) {
-        Routines.Routine routine = command.action.startsWith(Routines.PREFIX) ? Routines.find(this, command.action) : null;
-        List<String> all = new ArrayList<>();
-        for (String one : routine == null ? Collections.singletonList(command.action) : routine.actions()) all.addAll(one.startsWith(Vehicle.PREFIX) ? Vehicle.parts(one) : Collections.singletonList(one));
-        return all;
-    }
-
-    private String told(Phrases.Command command) {
-        Routines.Routine routine = Routines.find(this, command.action);
-        return routine == null ? "" : routine.told();
+    /** Từng việc của lệnh này: "đóng hết kính rồi bật điều hòa" là hai việc. */
+    private static List<String> actions(Phrases.Command command) {
+        return command.action.startsWith(Vehicle.PREFIX) ? Vehicle.parts(command.action) : Collections.singletonList(command.action);
     }
 
     private static boolean needsConfirm(List<String> actions) {
         for (String one : actions) if (one.startsWith(Vehicle.PREFIX) && Vehicle.needsConfirm(one)) return true;
         return false;
-    }
-
-    /** "Từ giờ tao nói đi làm thì mở bản đồ, bật điều hòa", "quên câu đi làm đi". @return true là đúng kiểu câu đó, đã lo xong */
-    private boolean taught(Sound from, String heard, List<Phrases.Command> commands) {
-        Routines.Lesson lesson = Routines.learn(heard, commands);
-        String forget = lesson == null ? Routines.forgets(heard) : null;
-        if (lesson == null && forget == null) return false;
-        boolean talks = Gemini.ready(this) && Voice.talks(this); // không phải dạy câu mới thì để Gemini trò chuyện tiếp
-        if (forget != null) {
-            Routines.Routine old = Routines.named(this, forget);
-            if (old == null && talks) return false;
-            if (old != null) Routines.delete(this, old);
-            tell(old == null ? VoiceCard.FAIL : VoiceCard.DONE, old == null ? "Không có câu “" + forget + "”" : "Đã quên “" + old.name + "”", "");
-            return true;
-        }
-        if (lesson.routine == null && !lesson.list.isEmpty() && Gemini.ready(this)) { // tên app nằm giữa câu hay bị nghe chệch
-            waiting(from, "“" + heard + "”");
-            try {
-                List<String> titles = Gemini.jobs(this, lesson.list);
-                Log.i(TAG, "Gemini đoán việc: " + titles);
-                Routines.Lesson guessed = lesson.with(Phrases.taught(titles, commands));
-                if (guessed != null) lesson = guessed;
-            } catch (Exception e) {
-                Log.w(TAG, "không nhờ Gemini đoán việc được", e);
-            }
-            if (from.stopped) { // bấm thôi trong lúc chờ
-                done();
-                return true;
-            }
-            if (lesson.routine == null && !lesson.list.isEmpty() && talks) return false;
-        }
-        if (lesson.routine == null) tell(VoiceCard.FAIL, lesson.problem, lesson.more);
-        else if (!Routines.save(this, null, lesson.routine)) tell(VoiceCard.FAIL, "Đủ " + Routines.MOST + " câu rồi", "Nói “quên câu…” để bớt.");
-        else tell(VoiceCard.DONE, "Nhớ rồi: “" + lesson.routine.name + "”", lesson.routine.told());
-        return true;
-    }
-
-    /** Báo kết quả của việc làm ngay ở đây, không nhờ phần xử lý phím. */
-    private void tell(final int state, final String title, final String more) {
-        main.post(new Runnable() {
-            @Override public void run() {
-                finish(state, title, more);
-                sendBroadcast(KeyHook.command(VoiceService.this, "noi").putExtra("nghe", more.isEmpty() ? title : title + ". " + more));
-                if (chatting) next(NEXT_FAIL_MS);
-            }
-        });
-        done();
     }
 
     /** Việc này do bấm nút nào mà ra, như "Bấm nút MODE 3 lần". Null là do chạm trên màn hình: hỏi lại thì chỉ cách chạm. */
@@ -764,20 +699,6 @@ public class VoiceService extends Service {
                 }
             }
         });
-    }
-
-    /** Nút gán cho một câu tự đặt. Đang hỏi lại đúng câu đó mà bấm nữa là đồng ý. */
-    private void perform(String action, boolean byHand) {
-        if (asking != null) {
-            if (asking.command.action.equals(action)) pressed();
-            return;
-        }
-        stopGreeting();
-        if (sound != null) return; // đang nghe hay đang nói
-        button = byHand ? null : Config.howTo(this, action);
-        Routines.Routine routine = Routines.find(this, action);
-        if (routine == null) finish(VoiceCard.FAIL, "Câu này đã xóa", "Mở AutoKey chọn việc khác cho nút.");
-        else take(routine.command(), "");
     }
 
     /** "Từ giờ em tên là Bống nha": nhớ luôn cho những lần sau. */
@@ -867,10 +788,9 @@ public class VoiceService extends Service {
     /**
      * Kính với cửa sổ trời thì đọc to câu hỏi, gật rồi mới làm. Gật bằng nút hay bằng lời đều được, để yên là thôi.
      *
-     * @param jobs   các việc của câu tự đặt, trống là chỉ có việc nằm sẵn trong tựa
      * @param then gật thì xe làm gì, để trống khi tên việc nằm sẵn trong câu hỏi
      */
-    private void ask(final Phrases.Command command, final String title, final String jobs, final String then, final String aloud, final long lasts) {
+    private void ask(final Phrases.Command command, final String title, final String then, final String aloud, final long lasts) {
         main.post(new Runnable() {
             @Override public void run() {
                 if (asking != null) answered(asking);
@@ -878,7 +798,7 @@ public class VoiceService extends Service {
                 boolean silent = KeyHook.inCall(VoiceService.this), hears = !silent && Voice.possible(VoiceService.this) && Voice.EAR.ready(VoiceService.this) && !loading.contains(Voice.EAR);
                 final Question q = asking = new Question(command, aloud, lasts, hears, silent);
                 Log.i(TAG, "hỏi lại: " + command.title);
-                show(VoiceCard.ASK, title, how(button, hears, then) + "\n" + (jobs.isEmpty() ? "Để yên là thôi" : jobs));
+                show(VoiceCard.ASK, title, how(button, hears, then) + "\nĐể yên là thôi");
                 waitFor(ALOUD_MS);
                 rest();
                 ear.execute(new Runnable() {
@@ -926,7 +846,7 @@ public class VoiceService extends Service {
             return;
         }
         Log.i(TAG, "đồng ý bằng tay");
-        if (answered(q)) result(q.command, q.command.title, told(q.command));
+        if (answered(q)) result(q.command, q.command.title, "");
     }
 
     /** Đọc to câu hỏi rồi nghe trả lời. Loa hay micro có trục trặc thì vẫn còn cái thẻ với nút bấm. Chạy ở luồng ear. */
@@ -1021,7 +941,7 @@ public class VoiceService extends Service {
         main.post(new Runnable() {
             @Override public void run() {
                 if (!answered(q)) return;
-                if (reply == Phrases.YES) result(q.command, q.command.title, told(q.command));
+                if (reply == Phrases.YES) result(q.command, q.command.title, "");
                 else if (other != null) take(other, heard);
                 else {
                     free();
@@ -1072,7 +992,7 @@ public class VoiceService extends Service {
         boolean roof = (glass & Vehicle.ROOF) != 0;
         String left = Vehicle.left(glass);
         if (sound != null || asking != null) KeyHook.say(this, left);
-        else ask(new Phrases.Command(Vehicle.glass(glass, 0), Vehicle.closing(glass)), left, "", " là đóng", !roof ? LEFT_GLASS : glass == Vehicle.ROOF ? LEFT_ROOF : LEFT_BOTH, REMIND_MS);
+        else ask(new Phrases.Command(Vehicle.glass(glass, 0), Vehicle.closing(glass)), left, " là đóng", !roof ? LEFT_GLASS : glass == Vehicle.ROOF ? LEFT_ROOF : LEFT_BOTH, REMIND_MS);
     }
 
     /** Đang chào, null là không. */
@@ -1172,7 +1092,6 @@ public class VoiceService extends Service {
             List<String> names = Phrases.names(a.packageName, label);
             all.add(Phrases.openApp(Config.APP_PREFIX + a.packageName + "/" + a.name, label, names));
         }
-        for (Routines.Routine r : Routines.all(this)) all.add(r.command());
         return all;
     }
 

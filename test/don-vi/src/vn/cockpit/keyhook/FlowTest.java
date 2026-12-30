@@ -636,7 +636,6 @@ public class FlowTest {
 
     /** Bấm y như lúc gọi ra câu hỏi thì mới là gật: gán "MODE 2 lần" mà thẻ chỉ ghi "Bấm nút" thì người ta bấm một cái, không ăn. */
     @Test public void theCardSaysExactlyHowToAgree() {
-        assertNull(Config.howTo(app, "cau:Đi làm"));
         assertEquals("Chạm vào đây, hay nói “đồng ý”", VoiceService.how(null, true, ""));
         assertEquals("Chạm vào đây để đồng ý", VoiceService.how(null, false, ""));
         Config.set(app, Config.VOICE, 1, Config.LISTEN);
@@ -645,11 +644,12 @@ public class FlowTest {
         assertEquals("máy tự nhắc thì phải nói", "Bấm nút trò chuyện hay nói “đồng ý” là đóng", VoiceService.how(Config.howToTalk(app), true, " là đóng"));
         assertEquals("Bấm nút trò chuyện là đóng", VoiceService.how(Config.howToTalk(app), false, " là đóng"));
         assertEquals("Chạm vào đây hay nói “đồng ý” là đóng", VoiceService.how(null, true, " là đóng"));
-        Config.set(app, Config.MODE, 3, "cau:Đi làm");
-        assertEquals("Bấm nút MODE 3 lần, hay nói “đồng ý”", VoiceService.how(Config.howTo(app, "cau:Đi làm"), true, ""));
+        Config.set(app, Config.VOICE, 1, null);
+        Config.set(app, Config.MODE, 3, Config.LISTEN);
+        assertEquals("Bấm nút MODE 3 lần, hay nói “đồng ý”", VoiceService.how(Config.howToTalk(app), true, ""));
         Config.set(app, Config.MODE, 3, null);
-        Config.set(app, Config.HOME, Config.HOLD, "cau:Đi làm");
-        assertEquals("Giữ nút GEELY, hay nói “đồng ý”", VoiceService.how(Config.howTo(app, "cau:Đi làm"), true, ""));
+        Config.set(app, Config.HOME, Config.HOLD, Config.LISTEN);
+        assertEquals("Giữ nút GEELY, hay nói “đồng ý”", VoiceService.how(Config.howToTalk(app), true, ""));
     }
 
     @Test public void keyProcessAnswersPing() {
@@ -2190,114 +2190,6 @@ public class FlowTest {
         tap(dialog(), "YouTube");
         assertEquals("app:com.google.android.youtube/com.google.android.youtube.Main", Config.get(app, "home", 2));
         assertFalse(latest().isShowing());
-    }
-
-    // ---------------- câu của tôi ----------------
-
-    private static Routines.Routine routine(String name, String... jobs) {
-        List<Phrases.Command> all = new ArrayList<>();
-        for (int i = 0; i < jobs.length; i += 2) all.add(new Phrases.Command(jobs[i], jobs[i + 1]));
-        return new Routines.Routine(name, all);
-    }
-
-    @Test public void oneSentenceDoesItsJobsInOrder() {
-        assertFalse(KeyHook.init(app));
-        idle(3_000); Calls.LOG.clear();
-        Routines.save(app, null, routine("Đi làm", MAPS, "Mở Maps", Config.SAY_NEXT, "Bài kế", Config.SAY_CAMERA_ON, "Mở camera 360"));
-        app.sendBroadcast(KeyHook.command(app, "noi").putExtra("nghe", "đi làm").putExtra("viec", "cau:Đi làm"));
-        idle(10);
-        assertEquals("com.example.maps", shadowOf(app).getNextStartedActivity().getComponent().getPackageName());
-        assertTrue("app còn đang mở, khoan bấm gì", Calls.LOG.isEmpty());
-        idle(1_800);
-        assertEquals(Arrays.asList("ke:1", "ke:2"), Calls.LOG);
-        idle(300);
-        assertEquals(Arrays.asList("ke:1", "ke:2", "avm"), Calls.LOG);
-        Calls.LOG.clear();
-        said("cau:Đã xóa mất"); // xóa đúng lúc vừa nói: không sập, không làm gì
-        assertTrue(Calls.LOG.isEmpty());
-        assertNull(shadowOf(app).getNextStartedActivity());
-    }
-
-    /** Một việc trong câu hỏng thì mấy việc sau vẫn làm. */
-    @Test public void aMissingAppDoesNotStopTheRest() {
-        assertFalse(KeyHook.init(app));
-        idle(3_000); Calls.LOG.clear();
-        Routines.save(app, null, routine("Đi làm", "app:da.go/da.go.Main", "Mở app đã gỡ", Config.SAY_NEXT, "Bài kế"));
-        said("cau:Đi làm");
-        assertEquals(Arrays.asList("ke:1", "ke:2"), Calls.LOG);
-    }
-
-    @Test public void aButtonCanCallASentence() {
-        Routines.save(app, null, routine("Đi làm", Config.SAY_NEXT, "Bài kế"));
-        set("voice", 1, "cau:Đi làm");
-        talkEvent(1);
-        assertEquals("nhờ phần giọng nói làm, vì có câu phải hỏi lại", Arrays.asList("lam vn.cockpit.keyhook.VoiceService u0"), started);
-    }
-
-    @Test public void sentencesCanBeMadeOnTheScreen() throws Exception {
-        installLauncherApp("ban.do", "Bản đồ"); installLauncherApp("com.vietmap.s1", "VietMap Live");
-        Config.setVoiceState(app, Config.VOICE_READY);
-        SettingsActivity a = screen();
-        a.onWindowFocusChanged(true);
-        for (int i = 0; i < 200 && ((List<?>) field(a, "apps")).isEmpty(); i++) { Thread.sleep(20); idle(20); }
-        android.view.View root = a.getWindow().getDecorView();
-        tap(root, "Cài đặt"); tap(dialog(), "Ra lệnh giọng nói"); tap(dialog(), "Câu của tôi: một câu làm nhiều việc");
-        assertEquals(Arrays.asList("‹", "Câu của tôi", "Nói một câu, xe làm một loạt việc"), texts(dialog()).subList(0, 3));
-
-        tap(dialog(), "Đi làm"); // câu có sẵn
-        assertEquals("Đi làm", fields(dialog()).get(0).getText().toString());
-        assertTrue(texts(dialog()).toString(), texts(dialog()).containsAll(Arrays.asList("Mở VietMap Live   ✕", "Bật điều hòa   ✕", "Nhiệt độ 24°   ✕", "Phát nhạc   ✕")));
-        tap(dialog(), "Nhiệt độ 26°"); // thay 24°, đúng chỗ cũ
-        tap(dialog(), "Phát nhạc   ✕"); // bỏ
-        tap(dialog(), "Lưu");
-        assertEquals("Mở VietMap Live, bật điều hòa, nhiệt độ 26°", Routines.find(app, "cau:Đi làm").told());
-        assertTrue(texts(dialog()).toString(), texts(dialog()).containsAll(Arrays.asList("“Đi làm”", "Mở VietMap Live, bật điều hòa, nhiệt độ 26°", "Làm thử")));
-        assertFalse("có rồi thì thôi mời", texts(dialog()).contains("Đi làm"));
-
-        SCREEN_STARTED.clear();
-        tap(dialog(), "Làm thử");
-        assertEquals(Arrays.asList("lam vn.cockpit.keyhook.VoiceService u0"), SCREEN_STARTED);
-
-        tap(dialog(), "+  Câu khác");
-        ShadowToast.reset();
-        tap(dialog(), "Lưu");
-        assertEquals("Chưa có tên", ShadowToast.getTextOfLatestToast());
-        fields(dialog()).get(0).setText("đi  chơi");
-        tap(dialog(), "Lưu");
-        assertEquals("Chưa chọn việc nào", ShadowToast.getTextOfLatestToast());
-        tap(dialog(), "App khác  ›");
-        for (int i = 0; i < 200 && grid(dialog()).getCount() == 0; i++) { Thread.sleep(20); idle(20); }
-        grid(dialog()).performItemClick(null, 0, 0);
-        assertEquals("chọn app xong quay lại, tên gõ dở vẫn còn", "đi  chơi", fields(dialog()).get(0).getText().toString());
-        fields(dialog()).get(0).setText("đi làm");
-        tap(dialog(), "Lưu");
-        assertEquals("Đã có câu “Đi làm”, đặt tên khác giúp", ShadowToast.getTextOfLatestToast());
-        fields(dialog()).get(0).setText("đi chơi");
-        tap(dialog(), "Lưu");
-        assertEquals("Mở Bản đồ", Routines.find(app, "cau:Đi chơi").told());
-
-        latest().dismiss(); idle(1_000); // gán câu vừa đặt vô nút
-        tap(root, "Chưa gán");
-        assertTrue(texts(dialog()).toString(), texts(dialog()).containsAll(Arrays.asList("Câu của tôi, làm nhiều việc", "“Đi làm”", "“Đi chơi”", "Thêm câu")));
-        tap(dialog(), "“Đi làm”");
-        assertEquals("cau:Đi làm", Config.get(app, "home", 2));
-        waitFor(root, "“Đi làm”");
-
-        tap(root, "“Đi làm”"); tap(dialog(), "Thêm câu"); tap(dialog(), "“Đi làm”"); // đổi tên thì nút theo tên mới
-        fields(dialog()).get(0).setText("Đi cày");
-        tap(dialog(), "Lưu");
-        assertEquals("cau:Đi cày", Config.get(app, "home", 2));
-        waitFor(root, "“Đi cày”");
-        tap(dialog(), "“Đi cày”"); tap(dialog(), "Xóa câu này");
-        assertNull(Routines.find(app, "cau:Đi cày"));
-        waitFor(root, "Câu đã xóa (Đi cày)");
-        latest().onBackPressed();
-        assertEquals("quay lại đúng ô đang chọn dở", "Nút GEELY  ·  bấm 2 lần", texts(dialog()).get(0));
-
-        tap(dialog(), "Thêm câu"); tap(dialog(), "Nghỉ trưa"); tap(dialog(), "Lưu"); // đang chọn việc cho nút: thêm xong là gán luôn
-        assertFalse(latest().isShowing());
-        assertEquals("cau:Nghỉ trưa", Config.get(app, "home", 2));
-        waitFor(root, "“Nghỉ trưa”");
     }
 
     /** AutoKey chung mã với cả hệ thống, Android kể nó là "android": micro trục trặc thì đừng đổ cho "android" đang giữ. */

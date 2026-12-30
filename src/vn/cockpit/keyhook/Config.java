@@ -119,14 +119,9 @@ final class Config {
 
     /** Bấm gì để ra lệnh giọng nói, null là chưa nút nào gọi được. */
     static String howToTalk(Context c) {
-        return howTo(c, LISTEN);
-    }
-
-    /** Bấm gì thì ra việc này: "Bấm nút MODE 3 lần", "Giữ nút GEELY". Null là chưa gán cho nút nào. */
-    static String howTo(Context c, String action) {
         for (String key : new String[]{VOICE, MODE, HOME}) {
             for (int n : SLOTS) {
-                if (!action.equals(get(c, key, n))) continue;
+                if (!LISTEN.equals(get(c, key, n))) continue;
                 String button = "nút" + keyName(key).substring(3);
                 return n == HOLD ? "Giữ " + button : "Bấm " + button + (n == 1 ? "" : " " + n + " lần");
             }
@@ -477,10 +472,6 @@ final class Config {
             ActivityInfo entry = entry(pm, action);
             if (entry != null) return "Mở " + entry.loadLabel(pm);
             return "App đã gỡ (" + appOf(action) + ")";
-        }
-        if (action.startsWith(Routines.PREFIX)) {
-            String name = action.substring(Routines.PREFIX.length());
-            return Routines.find(c, action) == null ? "Câu đã xóa (" + name + ")" : "“" + name + "”";
         }
         if (action.startsWith(BACK_PREFIX)) return "Về " + appName(c, action.substring(BACK_PREFIX.length()));
         if (action.startsWith(PLAYER_PREFIX)) return appName(c, action.substring(PLAYER_PREFIX.length()));

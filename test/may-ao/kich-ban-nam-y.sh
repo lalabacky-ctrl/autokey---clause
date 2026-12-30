@@ -1,13 +1,13 @@
 #!/bin/bash
 # Mấy cái mới của bản 2026123001, thử như người ngồi trong xe: nói "đồng ý" thay cho bấm nút, chữ hiện theo lời nói, bấm nút nào mở ô đó,
-# dạy một câu làm nhiều việc, tắt máy mà quên đóng kính thì nhắc, mấy chỗ nhỏ. Chào lúc máy lên thì ở kich-ban-may-len.sh.
+# tắt máy mà quên đóng kính thì nhắc, mấy chỗ nhỏ. Chào lúc máy lên thì ở kich-ban-may-len.sh.
 # Cài như kich-ban-giong-noi.sh: kich-ban-nam-y.sh <thư mục mô hình> <thư mục tiếng nói> [phần...]
 source "$(dirname "$0")/tay.sh"
 NHA=/data/user_de/0/$APP/files; T=$NHA/tieng; CALC=com.android.calculator2/com.android.calculator2.Calculator
 KHOA=$((0x11400409)); KINH=$((0x13400BC0)); NOC=65536 # khóa điện: 4 nổ máy, 2 tắt. NOC là vùng của cửa sổ trời
 $ADB shell "setprop ctl.stop goldfish-logcat; mkdir -p $NHA/giong-noi $T"; $ADB push -q "$1/." $NHA/giong-noi/ && $ADB push -q "$2/." $T/
 $ADB shell "chown -R system:system $NHA/giong-noi $T; restorecon -R $NHA; settings put global autokey_voice_1 nghe_lenh; settings put global autokey_giong_noi xong; input keyevent HOME
-  for k in autokey_voice_2 autokey_voice_3 autokey_voice_giu autokey_cau autokey_nhac_kinh autokey_gemini test_xe; do settings delete global \$k; done" >/dev/null
+  for k in autokey_voice_2 autokey_voice_3 autokey_voice_giu autokey_nhac_kinh autokey_gemini test_xe; do settings delete global \$k; done" >/dev/null
 
 # "logcat -c" có khi xóa không hết (máy bận, có người đang đọc), nên mỗi bài ghi một mốc rồi chỉ xét từ mốc đó.
 MOI="logcat -c; log -t AutoKeyThu ==moi=="
@@ -66,22 +66,6 @@ nut_nao() { # đang mở AutoKey, bấm nút nào mấy lần thì mở đúng �
   $ADB shell "settings delete global autokey_mode_2; input keyevent HOME" >/dev/null
 }
 
-mot_cau() { # dạy một câu, câu đó làm nhiều việc
-  $ADB shell "input keyevent HOME; cmd activity force-stop test.youtube; settings delete global autokey_cau" >/dev/null
-  noi day-di-lam; cho "thẻ giọng nói: (Nhớ|Không|Chưa)"; sleep 1
-  xet "Dạy bằng miệng “từ giờ tôi nói đi làm thì mở YouTube, bật điều hòa rồi phát nhạc”: nhớ, chưa làm gì" "nghe: từ giờ@thẻ giọng nói: Nhớ rồi: “Đi làm”. Mở .*, bật điều hòa, phát nhạc" "gửi xe|START u0 .*test.youtube"
-  noi di-lam; cho "Xe: |Không "; sleep 5
-  xet "Nói “đi làm thôi”: mở app, bật điều hòa, phát nhạc" "nghe: đi làm thôi@gửi xe 0x15200510@Nút dừng / phát" "Không rõ lệnh" test.youtube
-  $ADB shell "input keyevent HOME; sleep 1; am start -W -n $MAN_HINH >/dev/null"; bam $MODE 3
-  thay "Nút MODE  ·  bấm 3 lần" && an "“Đi làm”" && [ "$(gia_tri mode_3)" = "cau:Đi làm" ]; cham "Gán câu đó cho MODE 3 lần" $? "giá trị: $(gia_tri mode_3)"
-  $ADB shell "input keyevent HOME; sleep 2; cmd activity force-stop test.youtube; $MOI"; bam $MODE 3; cho "Xe: " 60; sleep 4
-  xet "...bấm nút là làm hết, khỏi nói" "bấm 3 lần → cau:Đi làm@gửi xe 0x15200510@Nút dừng / phát" "" test.youtube
-  $ADB shell input keyevent HOME; noi quen-di-lam; cho "thẻ giọng nói: (Đã quên|Không)"; sleep 1
-  xet "“Quên câu đi làm đi”: quên" "thẻ giọng nói: Đã quên “Đi làm”" "gửi xe|START u0 .*test.youtube"
-  $ADB shell "$MOI"; bam $MODE 3; sleep 4; xet "Nút còn gán câu đã xóa: báo rõ, không làm bậy" "thẻ giọng nói: Câu này đã xóa" "gửi xe|START u0 .*test.youtube"
-  $ADB shell "settings delete global autokey_mode_3" >/dev/null
-}
-
 nhac_kinh() { # tắt máy mà kính còn mở
   $ADB shell input keyevent HOME; dat $KHOA 0 4; for v in 16 64 256 1024 $NOC; do dat $KINH $v 0; done; sleep 1
   micro im-lang; dat $KHOA 0 2; sleep 8; xet "Tắt máy, kính đóng hết: không nói gì" "khóa điện: 2" "hỏi|gửi xe"
@@ -105,6 +89,6 @@ cho_nho() { # chạm câu mẫu, thông báo trên thanh trạng thái
   an "AutoKey đang chạy"; sleep 3; [[ $(dang_o) == *SettingsActivity* ]]; cham "...chạm vào là mở AutoKey" $? "$(dang_o)"; $ADB shell "cmd statusbar collapse; input keyevent HOME"
 }
 
-for p in ${@:3}; do $p; done; [ $# -lt 3 ] && { hoi_lai; theo_loi; nut_nao; mot_cau; nhac_kinh; cho_nho; }
-$ADB shell "rm -r $T; for k in test_tieng autokey_voice_1 autokey_giong_noi autokey_cau; do settings delete global \$k; done" >/dev/null
+for p in ${@:3}; do $p; done; [ $# -lt 3 ] && { hoi_lai; theo_loi; nut_nao; nhac_kinh; cho_nho; }
+$ADB shell "rm -r $T; for k in test_tieng autokey_voice_1 autokey_giong_noi; do settings delete global \$k; done" >/dev/null
 [ $hong = 0 ] && echo "Tất cả đều đạt." || { echo "$hong chỗ hỏng."; exit 1; }

@@ -33,7 +33,6 @@ NEW_VERSION = 2026123001
 # Bản này có gì mới: hiện trong hộp "Cập nhật" trên xe.
 NEWS = ("Máy hỏi lại bằng tiếng, bấm nút hay nói “đồng ý” đều được, khỏi nhìn màn hình. "
         "Nói tới đâu chữ hiện tới đó, nghe đủ lệnh là chạy liền. "
-        "Dạy một câu làm nhiều việc: “từ giờ tôi nói đi làm thì mở bản đồ, bật điều hòa rồi phát nhạc”. "
         "Mở AutoKey rồi bấm một nút 2 lần, 3 lần là chọn việc cho đúng ô đó. "
         "Tắt máy mà quên đóng kính thì xe nhắc.")
 PLATFORM_SHA1 = "27196e386b875e76adf700e7ea84e4c6eee33dfa"

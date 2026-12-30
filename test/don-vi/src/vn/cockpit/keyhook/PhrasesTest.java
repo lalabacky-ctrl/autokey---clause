@@ -219,16 +219,7 @@ public class PhrasesTest {
     @Test public void nghePhaiChoBaoLau() {
         quiet(450, "bật điều hòa đi", "bài kế", "tắt nhạc", "tăng âm lượng", "hai mươi bốn độ", "mở youtube", "hạ kính một nửa", "mở cửa sổ trời nha", "hé cửa sổ trời", "hạ kính hai mươi phần trăm", "gió mức ba");
         quiet(800, "bật điều hòa", "mở cửa sổ trời", "hạ kính", "mở kính bên phụ", "nóng quá");
-        quiet(0, "mở", "mở cửa", "hai mươi", "hôm nay trời", "", "từ giờ tao nói đi làm thì mở bản đồ");
-    }
-
-    /** Việc có sẵn hiện trong danh sách chọn phải có tên, và phải là việc làm được. */
-    @Test public void tenTungViec() {
-        assertEquals("Nhiệt độ 24°", Phrases.job(Vehicle.temperature(24)).title);
-        assertEquals("Gió mức 3", Phrases.job(Vehicle.fan(3)).title);
-        assertEquals("Mở kính lái 50%", Phrases.job(Vehicle.partly(Vehicle.glass(Vehicle.DRIVER, 100), 50)).title);
-        assertEquals("Hé cửa sổ trời", Phrases.job(Vehicle.tilt()).title);
-        assertEquals("Phát nhạc", Phrases.job(Config.SAY_PLAY).title);
+        quiet(0, "mở", "mở cửa", "hai mươi", "hôm nay trời", "");
     }
 
     private static String wanted(String code) {

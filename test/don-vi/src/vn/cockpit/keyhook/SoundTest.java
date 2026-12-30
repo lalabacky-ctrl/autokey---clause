@@ -108,27 +108,4 @@ public class SoundTest {
         around(1_200 + 1_100, heard(0.002, 700, 1_200)); // "đồng ý"
         around(5_500, heard(0.002, 500, 9_000)); // hỏi có một câu mà ai đó cứ nói hoài
     }
-
-    /** Đang nghe mà biết là dạy câu mới thì nới ra liền. */
-    @Test public void dangNgheMaNoiRa() throws Exception {
-        final Sound[] it = new Sound[1];
-        it[0] = new Sound() {
-            private int at;
-
-            @Override int read(short[] buffer) {
-                for (int i = 0; i < buffer.length; i++, at++) {
-                    int ms = at / 16;
-                    buffer[i] = (short) (32767 * (0.002 * Math.sin(at * 0.7) + (ms >= 500 && ms < 4_000 || ms >= 5_000 && ms < 11_000 ? 0.1 * Math.sin(at * 0.1) : 0)));
-                    if (ms == 2_000) it[0].chat();
-                }
-                return buffer.length;
-            }
-        };
-        int ms = it[0].listen(new Sound.Level() {
-            @Override public void at(float level) { }
-
-            @Override public boolean cutIn() { return false; }
-        }).length / 16;
-        around(11_000 + 1_300, ms);
-    }
 }

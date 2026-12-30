@@ -95,7 +95,7 @@ jobs:
           - {ten: Trò chuyện, nhom: "tro-chuyen:co_ban"}
           - {ten: Cắt ngang lúc trò chuyện và lời chào, nhom: "tro-chuyen:ngat:chen:chao"}
           - {ten: Hỏi lại bằng tiếng và chữ hiện theo lời, nhom: "nam-y:hoi_lai:theo_loi"}
-          - {ten: Một câu nhiều việc và nhắc đóng kính, nhom: "nam-y:mot_cau:nhac_kinh:nut_nao:cho_nho"}
+          - {ten: Nhắc đóng kính và bấm nút nào chọn việc cho nút đó, nhom: "nam-y:nhac_kinh:nut_nao:cho_nho"}
           - {ten: Tên vai văn phong và giọng đọc thật, nhom: "tro-chuyen:ten:that:tat"}
           - {ten: Bấm loạn xạ 15 phút, nhom: "ben:15"}
     steps:

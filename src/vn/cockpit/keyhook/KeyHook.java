@@ -70,8 +70,6 @@ public final class KeyHook {
     private static final long PRELOAD_DELAY_MS = 20_000;
     /** Phần phím đặt ô thông báo trống lúc vừa chạy, có khi trễ: chừng này sau thì đặt lại cho có hình có chữ. */
     private static final long[] BADGE_MS = {3_000, 25_000};
-    /** Làm nhiều việc một lượt: mở app thì chờ nó hiện đã rồi mới tới việc sau. */
-    private static final long AFTER_APP_MS = 1_800, AFTER_MS = 300;
     /** Nói "tăng âm lượng" thì bấm giùm mấy cái, cách nhau bao lâu. */
     private static final int VOLUME_STEPS = 3;
     private static final long VOLUME_GAP_MS = 200;
@@ -383,7 +381,6 @@ public final class KeyHook {
             else if (Config.GO_HOME.equals(action)) replayDefault(app, Config.HOME);
             else if (Config.CAMERA_360.equals(action)) AVMManager.INSTANCE.controlAVM();
             else if (Config.LISTEN.equals(action)) listen(app, null);
-            else if (action.startsWith(Routines.PREFIX)) Voice.perform(app, action, false);
         } catch (Throwable t) {
             note(app, "Không làm được" + Config.WHY + (t instanceof InvocationTargetException ? t.getCause() : t), null);
             say(app, Config.keyName(key) + " bị lỗi, xem Nhật ký trong AutoKey.");
@@ -402,39 +399,6 @@ public final class KeyHook {
         note(app, line, null);
         if (action == null) return;
         lastApp = null;
-        if (action.startsWith(Routines.PREFIX)) all(app, Routines.find(app, action));
-        else carry(app, action);
-    }
-
-    /** Làm hết các việc của một câu tự đặt. Việc của xe gom lại, chạy riêng một luồng, còn lại thì lần lượt. */
-    private static void all(final Context app, final Routines.Routine routine) {
-        if (routine == null) {
-            Voice.report(app, "Câu này đã xóa");
-            return;
-        }
-        List<String> car = new ArrayList<>();
-        long at = 0;
-        for (final String action : routine.actions()) {
-            if (action.startsWith(Vehicle.PREFIX)) {
-                car.add(action);
-                continue;
-            }
-            MAIN.postDelayed(new Runnable() {
-                @Override public void run() {
-                    try {
-                        note(app, "“" + routine.name + "”", action);
-                        carry(app, action);
-                    } catch (Throwable t) {
-                        Log.w(TAG, "không làm được " + action, t);
-                    }
-                }
-            }, at);
-            at += action.startsWith(Config.APP_PREFIX) || Config.LAST_APP.equals(action) || Config.GO_HOME.equals(action) ? AFTER_APP_MS : AFTER_MS;
-        }
-        if (!car.isEmpty()) Vehicle.run(app, Vehicle.together(car));
-    }
-
-    private static void carry(Context app, String action) throws ReflectiveOperationException {
         if (action.startsWith(Config.APP_PREFIX) || Config.LAST_APP.equals(action)) {
             if (!canStartApp()) {
                 Voice.report(app, "Đang lùi xe, không mở app");

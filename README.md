@@ -77,24 +77,12 @@ tới đó, nghe đủ lệnh là làm liền, xong thì kêu một tiếng, kh�
 | "tăng gió", "giảm gió", "gió mức ba", "lấy gió trong", "lấy gió ngoài" | Quạt và đường gió |
 | "mở cửa sổ trời", "đóng cửa sổ trời", "hé cửa sổ trời", "hạ kính", "hạ kính bên phụ", "đóng kính sau bên trái", "đóng hết kính" | Máy **hỏi lại bằng tiếng**, bấm nút hay nói "đồng ý" là làm ngay. Để yên hay nói "thôi" thì không làm. "Hạ kính" không nói rõ bên nào là kính lái |
 | "mở kính một nửa", "hé kính một chút", "mở cửa sổ trời ba mươi phần trăm" | Mở chừng đó, cũng hỏi lại như trên |
-| "đi làm", "đi ngủ"… | [Câu tự đặt](#một-câu-làm-nhiều-việc): làm một loạt việc |
 | "bật ghế mát", "tắt sưởi ghế", "bật ghế mát bên phụ", "ghế lạnh quá", "nóng mông quá" | Ghế mát, sưởi ghế. Xe nào không có thì nó báo |
 | "đóng cửa sổ rồi bật điều hòa" | Tối đa ba việc của xe trong một câu. Nghe ra thiếu một việc thì không làm việc nào |
 | "mở rèm", "đóng rèm" | Rèm che nắng. Cửa sổ trời còn mở thì không đóng rèm |
 | "về app trước", "về màn hình chính" | Như tên gọi |
 | "bài kế", "bài trước", "dừng nhạc", "phát nhạc" | Như nút nhạc trên vô lăng |
 | "tăng âm lượng", "giảm âm lượng" | Mỗi lần nói đổi 3 nấc |
-
-### Một câu làm nhiều việc
-
-Từ bản `2026123001`. Dạy bằng miệng, một lần là nhớ: **"từ giờ tôi nói đi làm thì mở bản đồ, bật điều hòa rồi phát nhạc"**. Từ đó nói "đi làm"
-hay "đi làm thôi" là máy làm hết.
-
-- Muốn bỏ thì nói "quên câu đi làm". Xem, sửa, thêm bằng tay ở **Cài đặt** → **Ra lệnh giọng nói** → **Câu của tôi**.
-- **Gán vào nút vô lăng cũng được**: chạm ô của nút, câu của mình nằm trong đó. Chưa có thì bấm **Thêm câu** ngay chỗ đó, lưu xong là nút nhận luôn.
-- Dạy mà có việc nghe không ra thì máy nói rõ việc nào và chưa nhớ gì, không nhớ thiếu.
-- Trong câu có kính hay cửa sổ trời thì máy vẫn hỏi lại một lần rồi mới làm.
-- Giữ được 20 câu. Tên đừng trùng với lệnh có sẵn như "bật điều hòa".
 
 ### Nhắc đóng kính, chào lúc lên xe
 
@@ -308,7 +296,7 @@ bash test/may-ao/chay.sh nut nhac man-hinh noi
 | `man-hinh`, `may-len` | Chạm từng ô, từng mục như người dùng; khởi động lại máy để thử ô "Lúc máy lên" |
 | `soat` | Đi hết mọi màn ở bốn cỡ màn hình, tìm chữ bị cắt, chữ mờ, nút nhỏ quá, câu lỗi của máy lọt ra; thử nút quay lại |
 | `do-muot` | Đo thời gian mở, độ mượt lúc cuộn, độ trễ từ nút tới app, chip và bộ nhớ lúc để yên; so với app Cài đặt của Android trên cùng máy |
-| `nam-y` | Nói "đồng ý" thay cho bấm nút, chữ hiện theo lời nói, bấm nút nào mở ô đó, dạy một câu nhiều việc, nhắc đóng kính lúc tắt máy, chào lúc lên xe |
+| `nam-y` | Nói "đồng ý" thay cho bấm nút, chữ hiện theo lời nói, bấm nút nào mở ô đó, nhắc đóng kính lúc tắt máy, chào lúc lên xe |
 | `noi`, `xe-loi`, `gemini`, `tro-chuyen` | Phát câu nói thử vào micro giả: ra lệnh, xe trở chứng, câu lạ nhờ Gemini, trò chuyện. Gemini ở đây là giả, không cần mã khóa |
 | `cap-nhat` | Tự cập nhật với hai bản cũ / mới và một GitHub giả: lúc suôn sẻ, và lúc mất mạng, mạng đứt hoài, tắt ngang, máy hết chỗ, giờ sai, file ký lạ |
 | `ben` | Bấm loạn xạ và ra lệnh liên tục, coi có sập, treo, phình bộ nhớ không |

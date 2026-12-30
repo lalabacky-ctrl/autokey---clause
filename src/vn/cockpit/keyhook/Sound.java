@@ -16,8 +16,6 @@ class Sound implements Closeable {
     private static final int QUIET_EARLY_MS = 1_100, EARLY_MS = 1_200;
     /** Mấy nhịp đầu còn dính tiếng bíp. */
     private static final int SKIP_MS = 200;
-    /** Câu dài nhất, nói chuyện hay dạy câu mới. */
-    private static final int LONGEST_MS = 20_000;
     /** Đang nói thì ngừng lấy hơi cũng không quá chừng này. */
     private static final int BREATH_MS = 600;
     /** To gấp mấy lần tiếng ồn nền thì coi là đang nói, và ít nhất phải to chừng này. */
@@ -41,8 +39,8 @@ class Sound implements Closeable {
         }
     }
 
-    /** Nghe lâu nhất chừng này, chờ người ta mở miệng chừng này, và im chừng này là nói xong (ms). Đang nghe mà biết là dạy câu mới thì luồng khác nới ra. */
-    private volatile int most = 8_000, wait = 4_500, quiet = 800;
+    /** Nghe lâu nhất chừng này, chờ người ta mở miệng chừng này, và im chừng này là nói xong (ms). */
+    private int most = 8_000, wait = 4_500, quiet = 800;
 
     private AudioRecord record;
     volatile boolean stopped;
@@ -52,9 +50,9 @@ class Sound implements Closeable {
     volatile boolean spoke;
     private volatile long lastVoiceAt;
 
-    /** Trò chuyện, hay dạy câu mới, thì nói dài hơn ra lệnh và hay ngừng lại nghĩ. */
+    /** Trò chuyện thì nói dài hơn ra lệnh, và hay ngừng lại nghĩ. */
     Sound chat() {
-        most = LONGEST_MS;
+        most = 20_000;
         wait = 7_000;
         quiet = 1_300;
         return this;
@@ -88,7 +86,7 @@ class Sound implements Closeable {
 
     /** @return cả câu, mỗi mẫu từ -1 tới 1 */
     float[] listen(Level level) throws IOException {
-        float[] all = new float[RATE * (LONGEST_MS / 1000) + STEP];
+        float[] all = new float[RATE / 1000 * most + STEP];
         short[] buffer = new short[STEP];
         int length = 0;
         double floor = 1;

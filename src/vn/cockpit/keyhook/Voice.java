@@ -37,9 +37,9 @@ final class Voice {
 
     /**
      * Việc giao cho VoiceService. PREPARE: thiếu gì tải nấy. MORE: đang trò chuyện, nghe câu tiếp. ENOUGH: thôi trò chuyện.
-     * TYPED: làm như vừa nói câu này. DO: làm việc này, phải hỏi thì hỏi. GREET: lên xe, chào. REMIND: tắt máy mà kính còn mở.
+     * TYPED: làm như vừa nói câu này. GREET: lên xe, chào. REMIND: tắt máy mà kính còn mở.
      */
-    static final String TYPED = "cau_san", DO = "lam", GREET = "chao", REMIND = "nhac", LISTEN = "nghe", LOAD = "tai", LOAD_READER = "tai_doc", PREPARE = "lo_san", REPORT = "bao", GEMINI = "gemini", MORE = "nghe_tiep", ENOUGH = "thoi_chuyen";
+    static final String TYPED = "cau_san", GREET = "chao", REMIND = "nhac", LISTEN = "nghe", LOAD = "tai", LOAD_READER = "tai_doc", PREPARE = "lo_san", REPORT = "bao", GEMINI = "gemini", MORE = "nghe_tiep", ENOUGH = "thoi_chuyen";
 
     /** Số của việc hẹn giờ, số lạ kẻo đè mất việc của app hệ thống khác. */
     static final int JOB = 1_263_827_492;
@@ -284,11 +284,6 @@ final class Voice {
     /** Làm như vừa nói câu này. */
     static void typed(Context c, String words) throws ReflectiveOperationException {
         ask(c, TYPED, "cau", words);
-    }
-
-    /** Làm một câu tự đặt, phải hỏi thì hỏi. @param byHand do chạm trên màn hình chứ không phải bấm nút vô lăng */
-    static void perform(Context c, String action, boolean byHand) throws ReflectiveOperationException {
-        start(c, new Intent(DO).putExtra("viec", action).putExtra("tay", byHand));
     }
 
     /** @param degrees ngoài trời bao nhiêu độ, null là không biết */

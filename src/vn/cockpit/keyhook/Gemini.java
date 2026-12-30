@@ -150,14 +150,6 @@ final class Gemini {
 
     // ---------------- hỏi ----------------
 
-    /** Chủ xe đang dạy câu mới mà máy nghe chệch: "mở với itm, hai mươi bốn độ". Nhờ nó đoán ra từng việc. */
-    static List<String> jobs(Context c, String list) throws Refused, IOException, JSONException {
-        return ask(c, MANY + list, null).titles;
-    }
-
-    /** Dấu ở đầu câu: đây là danh sách việc, được nhiều lệnh hơn thường. */
-    private static final String MANY = "làm lần lượt: ";
-
     /** @param before các lượt trò chuyện trước đó, null là chỉ hiểu lệnh, không trò chuyện */
     static Answer ask(Context c, String heard, List<Turn> before) throws Refused, IOException, JSONException {
         dropped = false;
@@ -289,8 +281,7 @@ final class Gemini {
             required.put(field);
         }
         JSONObject schema = new JSONObject().put("type", "object").put("additionalProperties", false).put("properties", fields).put("required", required);
-        String rules = heard.startsWith(MANY) ? RULES.replace("tối đa 3 lệnh", "đủ mọi việc trong câu, tối đa " + Phrases.MOST_JOBS + " lệnh") : RULES;
-        JSONArray messages = new JSONArray().put(message("system", rules + Phrases.titles()
+        JSONArray messages = new JSONArray().put(message("system", RULES + Phrases.titles()
                 + (chat ? CHAT + who(name, role, style) + "Bây giờ là " + new SimpleDateFormat("HH:mm, 'ngày' d/M/yyyy", Locale.ROOT).format(now) + "." : "")));
         if (chat) for (Turn t : before) {
             messages.put(message("user", t.heard));
