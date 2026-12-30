@@ -537,7 +537,7 @@ public class VoiceService extends Service {
                     if (reply.isEmpty() && told) reply = Collections.singletonList("Nhớ rồi nha.");
                     if (reply.isEmpty() && chatting) reply = Collections.singletonList(answer.titles.isEmpty() ? "Câu này chưa nghe rõ, nói lại giúp nhé." : "Cái đó chưa làm được.");
                     else if (!reply.isEmpty()) remember(heard, new Gemini.Answer(answer.wish, Collections.<String>emptyList(), String.join(" ", reply), answer.name, answer.role, answer.style));
-                } else if (command == null && Voice.wants(this, Voice.READER)) {
+                } else if (command == null && Voice.missing(this, Voice.READER)) {
                     // Vừa bật Gemini là người ta nói chuyện thử liền, mà giọng đọc còn đang tải: nói rõ đang chờ gì, kẻo tưởng Gemini hỏng.
                     title = progress(Voice.READER);
                     unsure = "Xong là trò chuyện được, máy sẽ báo. " + unsure;
@@ -622,7 +622,7 @@ public class VoiceService extends Service {
                         if (trying != mine) return;
                         trying = null;
                         Config.setGeminiState(VoiceService.this, state);
-                        if (Voice.wants(VoiceService.this, Voice.READER)) load(Voice.READER, false); // bật Gemini là muốn nó trả lời thành tiếng
+                        if (Voice.missing(VoiceService.this, Voice.READER)) load(Voice.READER, false); // bật Gemini là muốn nó trả lời thành tiếng
                         rest();
                     }
                 });

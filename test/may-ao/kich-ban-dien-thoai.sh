@@ -22,7 +22,7 @@ p = base64.urlsafe_b64decode(sys.argv[2]); print("".join("%02x" % (ord(c) ^ p[i 
 }
 toi_gemini() { an "Cài đặt" && an "Ra lệnh giọng nói" && an "Gemini: hiểu câu lạ, trò chuyện"; }
 
-$ADB shell "settings delete global autokey_gemini; rm -f $NHA/gemini; settings put global autokey_giong_noi xong; settings put global autokey_giong_doc xong; settings delete global test_gemini
+$ADB shell "settings delete global autokey_gemini; rm -f $NHA/gemini; settings put global autokey_giong_noi xong; settings delete global autokey_giong_doc; rm -rf $NHA/giong-doc; settings delete global test_gemini
   svc wifi enable; input keyevent HOME; am force-stop $APP; am startservice -n $APP/.service.AutoKeyService; sleep 2; am start -W -n $MAN_HINH; logcat -c" >/dev/null
 toi_gemini && thay "Cho điện thoại vào wifi “.+”.*"; cham "Mở Gemini: nói rõ điện thoại phải vào wifi nào" $?
 loi=$(quet); quet; cham "Hình mã trên màn hình giải được" $? "$loi"
@@ -34,6 +34,7 @@ google "400 API key not valid"; ra=$(gui $KHOA); [ "$ra" = "Mã khóa Gemini kh�
 thay "Mã khóa Gemini không dùng được" && thay "Bỏ mã này" && thay "Thử lại"; cham "...màn hình xe cũng hiện" $?
 google "im|im"; ra=$(gui $KHOA); [[ $ra == "Chưa thử được mã khóa: "*"Xe đã giữ mã, có mạng là tự thử lại."* ]]; cham "Gửi lúc mạng chập chờn: xe giữ mã, hẹn thử lại" $? "$ra"
 google trong; cho 200 "[ \"\$(settings get global autokey_gemini)\" = co ]"; cham "...lát sau tự thử lại, không ai bấm gì" $? "$(gia_tri gemini)"
+cho 20 "settings get global autokey_giong_doc | grep -qE '^(tai:|xong)'"; cham "Bật được là máy tự tải luôn giọng đọc" $? "$(gia_tri giong_doc)"
 thay "Trò chuyện, trả lời thành tiếng" && thay "Tên, vai, văn phong"; cham "Bật được là màn hình tự đổi sang trang chỉnh Gemini" $?
 ! vao / | grep -q "200 OK"; cham "...và trang cho điện thoại đã đóng" $?
 
@@ -55,5 +56,5 @@ google 401; luc=$SECONDS; gui $KHOA > "$TAM/ra" & doi=$!; thay "Đang thử mã 
 wait $doi; ra=$(cat "$TAM/ra"); [[ $ra == "Mã khóa Gemini không dùng được."* ]] && [ $((SECONDS - luc)) -ge 60 ]; cham "Chờ hơn một phút Google vẫn chê: báo hỏng ($((SECONDS - luc)) giây)" $? "$ra"
 
 ! sap; cham "Không sập, không treo" $? "$(sap | head -2)"
-$ADB shell "settings delete global autokey_gemini; settings delete global test_gemini; rm -f $NHA/gemini; input keyevent HOME" >/dev/null
+$ADB shell "for k in autokey_gemini autokey_giong_doc test_gemini; do settings delete global \$k; done; rm -rf $NHA/gemini $NHA/giong-doc; input keyevent HOME" >/dev/null
 [ $hong = 0 ] && echo "Tất cả đều đạt." || { echo "$hong chỗ hỏng."; exit 1; }

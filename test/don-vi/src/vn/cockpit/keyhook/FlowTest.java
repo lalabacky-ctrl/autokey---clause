@@ -1089,6 +1089,22 @@ public class FlowTest {
         assertTrue(texts(dialog()).toString(), texts(dialog()).containsAll(Arrays.asList("Chưa tải được", "Đầu máy này không chạy được.", "Tải lại")));
     }
 
+    /** Tắt "Tự cập nhật" thì máy không tự tải. Nhưng vừa bật Gemini, hay vừa hỏi chuyện nó, là có người đang cần giọng đọc. */
+    @Test public void aNeededVoiceIsMissingEvenWithAutoUpdateOff() {
+        Config.setAutoUpdate(app, false);
+        assertFalse("chưa bật Gemini thì chưa cần", Voice.missing(app, Voice.READER));
+        Config.setGeminiState(app, Config.GEMINI_ON);
+        assertTrue(Voice.missing(app, Voice.READER));
+        assertFalse("không ai đòi thì đừng tự tải", Voice.wants(app, Voice.READER));
+        Config.setReaderState(app, Config.VOICE_LOADING + 40);
+        assertTrue("đang tải dở thì tải cho xong", Voice.wants(app, Voice.READER));
+        Config.setReaderState(app, Config.VOICE_READY);
+        assertTrue("ghi là có mà file mất rồi", Voice.missing(app, Voice.READER));
+        Config.setTalks(app, false);
+        assertFalse("tắt trò chuyện thì hết cần", Voice.missing(app, Voice.READER));
+        Config.setAutoUpdate(app, true);
+    }
+
     @Test public void talkButtonIsOfferedOnceTheVoiceIsReady() {
         android.view.View root = open("Cài đặt").getWindow().getDecorView();
         tap(root, "Cài đặt"); tap(dialog(), "Ra lệnh giọng nói");

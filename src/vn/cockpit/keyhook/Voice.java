@@ -236,11 +236,15 @@ final class Voice {
         return kit.hopeless(c) && state(c, kit).startsWith(Config.VOICE_LOADING);
     }
 
-    /** Bộ này còn thiếu và máy nên tự tải. Tắt "Tự cập nhật" là thôi, trừ khi đang tải dở vì có người bấm. */
+    /** Bộ này đang cần mà chưa dùng được. */
+    static boolean missing(Context c, Kit kit) {
+        boolean needed = kit == EAR || Config.geminiOn(c) && Config.talks(c);
+        return needed && !(Config.VOICE_READY.equals(state(c, kit)) && kit.ready(c)) && !kit.hopeless(c);
+    }
+
+    /** Còn thiếu và máy nên tự tải, khỏi đợi ai. Tắt "Tự cập nhật" là thôi, trừ khi đang tải dở vì có người bấm. */
     static boolean wants(Context c, Kit kit) {
-        String state = state(c, kit);
-        boolean needed = kit == EAR || Config.geminiOn(c) && Config.talks(c), here = Config.VOICE_READY.equals(state) && kit.ready(c);
-        return needed && !here && !kit.hopeless(c) && (Config.autoUpdate(c) || state.startsWith(Config.VOICE_LOADING));
+        return missing(c, kit) && (Config.autoUpdate(c) || state(c, kit).startsWith(Config.VOICE_LOADING));
     }
 
     static String state(Context c, Kit kit) {
