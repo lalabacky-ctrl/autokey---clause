@@ -44,6 +44,7 @@ import android.text.style.ForegroundColorSpan;
 import android.text.style.TypefaceSpan;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -93,6 +94,8 @@ public class SettingsActivity extends Activity {
     private static final int START_SECONDS = 10;
     /** Hai cái của một lần chạm đúp cách nhau chưa tới chừng này. */
     private static final long DOUBLE_TAP_MS = 400;
+    /** Xóa mã khóa thì phải lấy lại từ đầu, nên bấm hai lần trong chừng này mới xóa. */
+    private static final long SURE_MS = 4000;
 
     /** Thẻ tóm tắt cả bốn ô của một nút, chạm vào mới hiện từng ô. */
     private static final int SUMMARY = -1;
@@ -142,6 +145,8 @@ public class SettingsActivity extends Activity {
         /** Về màn trước, ngay trong hộp này. null là đang ở màn đầu. */
         Runnable back;
         String title;
+        /** Cất chữ đang gõ dở trước khi đóng hay đổi trang. null là trang này không có gì để cất. */
+        Runnable keep;
 
         Box() {
             super(SettingsActivity.this);
@@ -156,7 +161,14 @@ public class SettingsActivity extends Activity {
             return covered(this) || tooSoon(e) || super.dispatchTouchEvent(e);
         }
 
+        void keep() {
+            Runnable now = keep;
+            keep = null;
+            if (now != null) now.run();
+        }
+
         @Override public void dismiss() {
+            keep();
             super.dismiss();
             logView = null;
             changedAt = SystemClock.uptimeMillis();
@@ -508,6 +520,13 @@ public class SettingsActivity extends Activity {
         Update.watcher = null;
     }
 
+    /** Máy đổi cỡ chữ, ngôn ngữ, cỡ cửa sổ là dựng lại màn hình này: đóng hộp cho đàng hoàng, chữ gõ dở thì cất. */
+    @Override
+    protected void onDestroy() {
+        if (shown != null) shown.dismiss();
+        super.onDestroy();
+    }
+
     @Override
     public boolean dispatchTouchEvent(MotionEvent e) {
         return covered(null) || tooSoon(e) || super.dispatchTouchEvent(e);
@@ -566,7 +585,7 @@ public class SettingsActivity extends Activity {
         lastLog = log;
         String result = Config.lastResult(log);
         last.setText(result.isEmpty() ? "Bấm thử nút trên vô lăng để kiểm tra" : "Gần nhất  " + result);
-        if (logView != null) logView.setText(colored(log));
+        if (logView != null && ((View) logView.getParent()).getScrollY() == 0) logView.setText(colored(log)); // đang cuộn xem dòng cũ thì đừng đẩy đi
     }
 
     /** Hiện việc đã gán. Tên và icon phải mở file của app khác nên đọc ở luồng phụ. */
@@ -682,7 +701,7 @@ public class SettingsActivity extends Activity {
         String hint = slot.key == null ? "Màn hình chính hiện vài giây là mở. Đang lùi thì lùi xong mới mở."
                 : slot.clicks == Config.HOLD && Config.VOICE.equals(slot.key) ? "Giữ 0,7 giây. Không gán thì lúc nối CarPlay, Android Auto, giữ nút là gọi trợ lý của điện thoại."
                 : slot.clicks == Config.HOLD ? "Giữ 0,7 giây. Gán ô này thì bấm 1 lần phải nhả tay ra mới làm."
-                : slot.clicks > 1 ? "Gán ô này thì bấm 1 lần sẽ chậm hơn một nhịp." : "";
+                : slot.clicks > 1 ? "Gán ô này thì bấm 1 lần sẽ chậm hơn một nhịp." : "Chọn “Không làm gì” thì nút này mất luôn việc của xe.";
         TextView note = text(list, 15, MUTED);
         note.setText(hint);
         note.setPadding(px(18), px(12), px(18), 0);
@@ -864,7 +883,27 @@ public class SettingsActivity extends Activity {
         geminiAbout.setPadding(px(18), 0, px(18), px(14));
         LinearLayout actions = hint(geminiSet ? "Tắt là xóa luôn mã khóa khỏi máy." : "");
         geminiOff = ghost(actions, geminiSet ? "Tắt" : "Bỏ mã này", new View.OnClickListener() {
-            @Override public void onClick(View v) { gemini(null); }
+            private long asked;
+
+            @Override public void onClick(View v) {
+                final TextView off = (TextView) v;
+                long since = SystemClock.uptimeMillis() - asked;
+                if (asked != 0 && since < DOUBLE_TAP_MS) return;
+                if (asked != 0 && since < SURE_MS) {
+                    gemini(null);
+                    return;
+                }
+                asked = SystemClock.uptimeMillis();
+                final CharSequence name = off.getText();
+                off.setText("Bấm lần nữa để xóa mã");
+                off.setTextColor(BAD);
+                h.postDelayed(new Runnable() {
+                    @Override public void run() {
+                        off.setText(name);
+                        off.setTextColor(GHOST);
+                    }
+                }, SURE_MS);
+            }
         });
         geminiAgain = ghost(actions, "Thử lại", new View.OnClickListener() {
             @Override public void onClick(View v) { gemini(""); }
@@ -959,7 +998,7 @@ public class SettingsActivity extends Activity {
         wide.weight = 1;
         wide.bottomMargin = 0; // lề dưới mà để ở đây thì ô bị đẩy lên, mất mép trên
         wide.rightMargin = px(10);
-        TextView save = ghost(line, "Lưu và thử", new View.OnClickListener() {
+        final TextView save = ghost(line, "Lưu và thử", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 String key = Gemini.clean(typed.getText().toString());
                 if (key == null) {
@@ -974,6 +1013,12 @@ public class SettingsActivity extends Activity {
             }
         });
         save.setTextColor(OK);
+        typed.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+            @Override public boolean onEditorAction(TextView v, int action, KeyEvent e) {
+                if (e == null || e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) save.performClick();
+                return true;
+            }
+        });
     }
 
     /** Một bước có số thứ tự. */
@@ -1017,10 +1062,26 @@ public class SettingsActivity extends Activity {
         role.setFilters(new InputFilter[]{new InputFilter.LengthFilter(Config.MOST_ROLE)});
         role.setText(Config.geminiRole(this));
         LinearLayout left = column(), halves = halves(box, left);
+        LinearLayout actions = hint("Nói miệng cũng được: “từ giờ em tên là Bống”, “từ giờ nói xéo xắt nha”. Đừng ghi chuyện riêng tư.");
+        final String[] mine = {null};
+        final TextView undo = ghost(actions, "Lấy lại vai cũ", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                role.setText(mine[0]);
+                v.setVisibility(View.GONE);
+            }
+        });
+        undo.setVisibility(View.GONE);
         Wrap roles = chips(left, "Vai có sẵn, chạm để dùng", WheelView.VOICE_COLOR);
         for (final String[] one : ROLES) {
             tappable(chip(roles, one[0], WheelView.VOICE_COLOR), new View.OnClickListener() {
-                @Override public void onClick(View v) { role.setText(one[1]); }
+                @Override public void onClick(View v) {
+                    String now = role.getText().toString();
+                    if (!now.trim().isEmpty() && !readyMade(now)) { // chữ tự viết thì phải lấy lại được
+                        mine[0] = now;
+                        undo.setVisibility(View.VISIBLE);
+                    }
+                    role.setText(one[1]);
+                }
             });
         }
         final String[] style = {Config.geminiStyle(this)};
@@ -1034,16 +1095,29 @@ public class SettingsActivity extends Activity {
             });
         }
         showStyle(styles, style[0]);
-        LinearLayout actions = hint("Nói miệng cũng được: “từ giờ em tên là Bống”, “từ giờ nói xéo xắt nha”. Đừng ghi chuyện riêng tư.");
-        ghost(actions, "Lưu", new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                Config.setGeminiRole(SettingsActivity.this, name.getText().toString(), role.getText().toString(), style[0]);
+        final Runnable back = new Runnable() {
+            @Override public void run() {
+                ((Box) dialog).keep(); // cất trước, trang Gemini còn hiện tên mới
                 showGemini(dialog);
             }
+        };
+        ghost(actions, "Lưu", new View.OnClickListener() {
+            @Override public void onClick(View v) { back.run(); }
         }).setTextColor(OK);
-        show(dialog, "Tên, vai, văn phong", scrolling(box), 760, actions, new Runnable() {
-            @Override public void run() { showGemini(dialog); }
-        });
+        show(dialog, "Tên, vai, văn phong", scrolling(box), 760, actions, back);
+        dialog.setCanceledOnTouchOutside(false); // chạm trượt ra ngoài thì đừng đóng
+        final String before = name.getText() + "|" + role.getText() + "|" + style[0];
+        ((Box) dialog).keep = new Runnable() {
+            @Override public void run() {
+                if (before.equals(name.getText() + "|" + role.getText() + "|" + style[0])) return; // không sửa gì thì đừng ghi đè tên vừa đổi bằng miệng
+                Config.setGeminiRole(SettingsActivity.this, name.getText().toString(), role.getText().toString(), style[0]);
+            }
+        };
+    }
+
+    private static boolean readyMade(String role) {
+        for (String[] one : ROLES) if (one[1].equals(role)) return true;
+        return false;
     }
 
     /** Viên đang chọn thì sáng lên. */
@@ -1542,6 +1616,8 @@ public class SettingsActivity extends Activity {
      * @param back về màn trước, null là không có
      */
     private void show(final Dialog dialog, String title, View content, int maxWidth, LinearLayout actions, final Runnable back) {
+        ((Box) dialog).keep();
+        dialog.setCanceledOnTouchOutside(true);
         ((Box) dialog).back = back;
         ((Box) dialog).title = title;
         Window window = dialog.getWindow();

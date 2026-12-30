@@ -38,17 +38,17 @@ cho 20 "settings get global autokey_giong_doc | grep -qE '^(tai:|xong)'"; cham "
 thay "Trò chuyện, trả lời thành tiếng" && thay "Tên, vai, văn phong"; cham "Bật được là màn hình tự đổi sang trang chỉnh Gemini" $?
 ! vao / | grep -q "200 OK"; cham "...và trang cho điện thoại đã đóng" $?
 
-google "401|403|401|trong"; an "Tắt" && thay "Lưu và thử" && quet; luc=$SECONDS; ra=$(gui $KHOA); [ "$ra" = ok ]; cham "Mã vừa tạo, Google chưa nhận: xe tự thử lại tới khi được ($((SECONDS - luc)) giây)" $? "$ra"
-cu=$TRON; an "Tắt" && thay "Mở máy ảnh trên điện thoại, quét hình này" && quet && [ "$TRON" != "$cu" ] && ! $ADB shell "[ -e $NHA/gemini ]"; cham "Tắt: xóa mã khỏi máy, hiện hình mã khác" $? "$(gia_tri gemini)"
+google "401|403|401|trong"; tat_gemini && thay "Lưu và thử" && quet; luc=$SECONDS; ra=$(gui $KHOA); [ "$ra" = ok ]; cham "Mã vừa tạo, Google chưa nhận: xe tự thử lại tới khi được ($((SECONDS - luc)) giây)" $? "$ra"
+cu=$TRON; tat_gemini && thay "Mở máy ảnh trên điện thoại, quét hình này" && quet && [ "$TRON" != "$cu" ] && ! $ADB shell "[ -e $NHA/gemini ]"; cham "Tắt: xóa mã khỏi máy, hiện hình mã khác" $? "$(gia_tri gemini)"
 $ADB shell input keyevent HOME; sleep 2; ra=$(gui $KHOA); [ "$ra" = ok ]; cham "Xe đang mở app khác mà điện thoại gửi: vẫn nhận" $? "$ra"
 $ADB shell "am start -W -n $MAN_HINH" >/dev/null; thay "Trò chuyện, trả lời thành tiếng"; cham "...quay lại AutoKey là thấy đã bật" $?
 [ "$($ADB shell "cat $NHA/gemini; stat -c ' %a %U' $NHA/gemini" | tr -d '\r\n')" = "$KHOA 600 system" ] && ! $ADB shell "settings list global; logcat -d" | grep -qE "$KHOA|$TRON"
 cham "Mã khóa chỉ nằm trong file riêng, không lọt vào cài đặt chung hay nhật ký" $? "$($ADB shell "ls -l $NHA/gemini")"
 
-google "401|401|trong"; an "Tắt" && an "Dán hoặc gõ mã khóa vào đây" && phim && go "$KHOA" && an "Lưu và thử" && thay "Đang thử mã khóa…" && cho 15 "dumpsys input_method | grep -q mInputShown=false"; cham "Không có điện thoại thì gõ thẳng: bàn phím tự cất, thấy ngay là đang thử" $? "$(gia_tri gemini)"
+google "401|401|trong"; tat_gemini && an "Dán hoặc gõ mã khóa vào đây" && phim && go "$KHOA" && an "Lưu và thử" && thay "Đang thử mã khóa…" && cho 15 "dumpsys input_method | grep -q mInputShown=false"; cham "Không có điện thoại thì gõ thẳng: bàn phím tự cất, thấy ngay là đang thử" $? "$(gia_tri gemini)"
 cho 100 "[ \"\$(settings get global autokey_gemini)\" = co ]"; thay "Trò chuyện, trả lời thành tiếng"; cham "...Google nhận là bật" $? "$(gia_tri gemini)"
 
-an "Tắt"; thay "Lưu và thử"; $ADB shell svc wifi disable; thay "Xe chưa vào wifi nào" && thay "Cho xe vào wifi.*"; cham "Xe không có wifi: nói rõ phải làm gì" $?
+tat_gemini; thay "Lưu và thử"; $ADB shell svc wifi disable; thay "Xe chưa vào wifi nào" && thay "Cho xe vào wifi.*"; cham "Xe không có wifi: nói rõ phải làm gì" $?
 an "Mở cài đặt wifi.*" && sleep 2 && [[ $(dang_o) == *Wifi* ]]; cham "Có nút mở thẳng cài đặt wifi" $? "$(dang_o)"
 $ADB shell "input keyevent BACK; svc wifi enable"; cho 60 "ip -4 addr show wlan0 | grep -q inet"; thay "Cho điện thoại vào wifi.*" && quet; cham "Vào wifi rồi thì hình mã tự hiện ra" $?
 

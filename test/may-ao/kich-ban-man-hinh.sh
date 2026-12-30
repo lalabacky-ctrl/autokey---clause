@@ -84,8 +84,12 @@ an "Tên, ví dụ: Bống" && phim && thay "Tên, ví dụ: Bống" && thay "L�
 go "  Bống \"ơi\" " && an "Bạn thân" && thay "$DAN"; cham "Gõ tên, chạm vai có sẵn: vai điền vào ô" $?
 an "Lưu" && thay "Bống ơi  ›" && [ "$(gia_tri gemini_ten)" = "Bống ơi" ] && [ "$(gia_tri gemini_vai)" = "$DAN" ]
 cham "Bấm Lưu: nhớ tên và vai, bỏ dấu ngoặc" $? "$(gia_tri gemini_ten) | $(gia_tri gemini_vai)"
-toi_vai && an "Tên, vai, văn phong" && thay "Bống ơi" && an "$DAN" && go "Em gái miền Tây, xưng em gọi anh Hai" && an "Đóng" && [ "$(gia_tri gemini_vai)" = "$DAN" ]
-cham "Mở lại: còn nguyên. Sửa vai rồi bấm Đóng: không đổi gì" $? "$(gia_tri gemini_vai)"
+toi_vai && an "Tên, vai, văn phong" && thay "Bống ơi" && an "$DAN" && go "Em gái miền Tây, xưng em gọi anh Hai" && $ADB shell input keyevent BACK && sleep 1 && $ADB shell input tap 30 600 && sleep 1 && thay "Em gái miền Tây.*"
+cham "Mở lại: còn nguyên. Đang sửa vai mà chạm trượt ra ngoài: hộp không đóng" $?
+an "Đóng" && sleep 1 && [ "$(gia_tri gemini_vai)" = "Em gái miền Tây, xưng em gọi anh Hai" ]; cham "Bấm Đóng: chữ vừa gõ vẫn được giữ" $? "$(gia_tri gemini_vai)"
+toi_vai; an "Tên, vai, văn phong" && an "Bạn thân" && thay "$DAN" && an "Lấy lại vai cũ" && thay "Em gái miền Tây.*"; cham "Lỡ chạm vai có sẵn: lấy lại được vai tự viết" $?
+an "Bạn thân" && $ADB shell "settings put system font_scale 1.15" && sleep 5 && [ "$(gia_tri gemini_vai)" = "$DAN" ]; cham "Máy đổi cỡ chữ lúc đang sửa: chữ gõ dở được giữ" $? "$(gia_tri gemini_vai)"
+$ADB shell settings put system font_scale 1.0; sleep 4
 an "Cài đặt" && an "Ra lệnh giọng nói" && an "Gemini: hiểu câu lạ, trò chuyện" && an "Tên, vai, văn phong" && sleep 3 && an "Bống ơi" && sleep 1 && an "Bống ơi" && sleep 1 && thay "Lưu"
 cham "Chạm vào tên tiếng Việt: không bung bảng sửa chính tả tiếng Anh che hộp" $?
 go "" && an "Lưu" && thay "Đã đặt  ›" && [ -z "$(gia_tri gemini_ten)" ]
@@ -93,10 +97,22 @@ cham "Xóa tên, còn vai: báo đã đặt" $? "$(gia_tri gemini_ten)"
 an "Tên, vai, văn phong" && an "$DAN" && go "" && an "Lưu" && thay "Chưa đặt  ›" && [ -z "$(gia_tri gemini_vai)" ]; cham "Xóa hết: về như chưa đặt" $? "$(gia_tri gemini_vai)"
 an "Tên, vai, văn phong" && an "Lịch sự" && an "Xéo xắt" && an "Lưu" && thay "Đã đặt  ›" && [ "$(gia_tri gemini_giong)" = "Xéo xắt" ]; cham "Chọn văn phong: chạm cái sau thì bỏ cái trước, Lưu là nhớ" $? "$(gia_tri gemini_giong)"
 an "Tên, vai, văn phong" && an "Xéo xắt" && an "Lưu" && thay "Chưa đặt  ›" && [ -z "$(gia_tri gemini_giong)" ]; cham "Chạm lại văn phong đang chọn: thôi chọn" $? "$(gia_tri gemini_giong)"
-an "Tắt" && thay "Mở máy ảnh trên điện thoại, quét hình này" && thay "Lưu và thử"; cham "Tắt Gemini: về lại trang lấy mã khóa" $?
+an "Tắt" && sleep 1 && [ "$(gia_tri gemini)" = co ]; cham "Chạm Tắt một cái: chưa xóa mã khóa" $?
+sleep 4; tat_gemini && thay "Mở máy ảnh trên điện thoại, quét hình này" && thay "Lưu và thử"; cham "Tắt Gemini: về lại trang lấy mã khóa" $?
 an "Dán hoặc gõ mã khóa vào đây" && phim && thay "Dán hoặc gõ mã khóa vào đây" && thay "Lưu và thử" && thay "Đóng"; cham "Gõ mã khóa: bàn phím không che ô mã, nút Lưu và thử, Đóng" $?
+go "ngan" && $ADB shell "logcat -c; input keyevent ENTER" && sleep 1 && $ADB shell logcat -d | grep -q "báo: Mã khóa này chưa đúng"; cham "Phím Xong trên bàn phím: như bấm Lưu và thử" $?
 $ADB shell input keyevent BACK; thay "Mở máy ảnh trên điện thoại, quét hình này" && thay "Lưu và thử"; cham "Cất bàn phím: hộp nở lại như cũ" $?
 an "Đóng" && thay "Nút GEELY"; cham "Đóng hộp Gemini" $?
+
+# Mấy chỗ sửa của bản 2026123002.
+an "Bấm 1 lần.*" && thay "Chọn “Không làm gì” thì nút này mất luôn việc của xe."; cham "Ô bấm 1 lần: báo trước là Không làm gì thì mất việc của xe" $?; an "Đóng"
+for i in 1 2; do $ADB shell "input keyevent HOME; sleep 1; cmd statusbar expand-notifications; sleep 2"; an "AutoKey đang chạy"; sleep 2; done
+n=$($ADB shell dumpsys activity activities | grep -cE "Hist #.*SettingsActivity"); [ "$n" = 1 ]; cham "Mở từ thông báo hai lần: vẫn một màn hình, không chồng lên" $? "$n"
+$ADB shell 'l=; for i in $(seq 10 70); do l="$l
+10:00:$i Dòng cũ $i"; done; settings put global autokey_nhat_ky "$l"'
+an "Cài đặt" && an "Nhật ký" && thay "(?s).*Dòng cũ 70.*" && $ADB shell "input swipe 960 800 960 400 300" && sleep 1; bam $GEELY 3; sleep 3
+! hoi thay 1 "(?s).*GEELY bấm 3 lần.*"; cham "Đang cuộn xem Nhật ký mà bấm nút: chữ đứng yên" $?
+an "‹" && an "Nhật ký" && thay "(?s).*GEELY bấm 3 lần.*"; cham "...mở lại là thấy dòng mới" $?; an "Đóng"
 ! sap; cham "Hết bài vẫn không sập, không treo" $?
 
 $ADB shell "settings delete global autokey_gemini; for k in mode home voice; do for n in 1 2 3 giu; do settings delete global autokey_\${k}_\$n; done; done >/dev/null"

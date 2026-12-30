@@ -22,6 +22,7 @@ phim() { hoi phim; }               # bàn phím ảo phải đang hiện
 soat() { # tên màn: soát màn đang hiện, xem lệnh "soat" trong Tay.java
   local dong=; sleep 0.6; echo "soat||" >&"${TAY[1]}"; read -r -t 60 dong <&"${TAY[0]}"; [ "$dong" = co ]; cham "$1" $? "${dong#khong|}"
 }
+tat_gemini() { an "Tắt" && sleep 0.7 && an "Bấm lần nữa để xóa mã"; } # xóa mã khóa nên phải bấm hai lần
 gia_tri() { $ADB shell settings get global "autokey_$1"; }
 dang_o() { $ADB shell dumpsys activity activities | grep -m1 mResumedActivity; }
 bam() { # nút, số lần, giữ (ms)

@@ -193,7 +193,7 @@ final class Update {
             MAIN.post(new Runnable() {
                 @Override public void run() {
                     updated = true;
-                    if (watched) c.startActivity(new Intent(c, SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    if (watched) c.startActivity(new Intent(c, SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
                     else sayUpdated(c);
                 }
             });

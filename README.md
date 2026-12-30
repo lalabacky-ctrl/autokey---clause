@@ -119,7 +119,7 @@ mới hỏi Gemini, cần có mạng. Là lệnh thì xe làm. Là chuyện phi�
   Dùng gói miễn phí thì người của Google có thể đọc câu đã gửi.
 - Gemini chỉ được chọn trong danh sách lệnh có sẵn, AutoKey soát lại, lạ là bỏ. Kính và cửa sổ trời thì máy vẫn hỏi lại rồi mới làm.
 - Mã khóa đi thẳng từ điện thoại sang xe trong wifi đó, đã trộn với chuỗi chỉ có trong hình mã, ai dùng chung wifi có nghe lén cũng không đọc được. Nó nằm trong
-  thư mục riêng của AutoKey, app khác không đọc được. **Tắt** là xóa luôn. Tên, vai và văn phong thì app khác trên xe đọc được, đừng ghi chuyện riêng tư.
+  thư mục riêng của AutoKey, app khác không đọc được. **Tắt** là xóa luôn, phải bấm hai lần. Tên, vai và văn phong thì app khác trên xe đọc được, đừng ghi chuyện riêng tư.
 
 ### Nên biết
 

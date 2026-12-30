@@ -35,7 +35,7 @@ final class Badge {
         for (StatusBarNotification one : notes.getActiveNotifications()) there |= one.getId() == ID;
         if (!there) return false;
         notes.createNotificationChannel(new NotificationChannel(CHANNEL, "AutoKey đang chạy", NotificationManager.IMPORTANCE_LOW)); // đổi tên kênh, mức giữ nguyên
-        Intent open = new Intent(app, SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Intent open = new Intent(app, SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         UserHandle anyone = (UserHandle) UserHandle.class.getField("CURRENT").get(null); // ai đang ngồi trước màn hình thì mở cho người đó
         PendingIntent tap = (PendingIntent) PendingIntent.class.getMethod("getActivityAsUser", Context.class, int.class, Intent.class, int.class, Bundle.class, UserHandle.class)
                 .invoke(null, app, 0, open, PendingIntent.FLAG_UPDATE_CURRENT, null, anyone);
