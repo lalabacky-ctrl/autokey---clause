@@ -111,38 +111,6 @@ public class FlowTest {
         assertEquals(Arrays.asList("avm"), Calls.LOG);
     }
 
-    @Test public void onlyTheTalkButtonOfClaudeIsRecognised() {
-        for (String yes : new String[]{"Voice mode", "Start voice mode", "Use voice mode", "Voice", "Talk to Claude", "Start voice chat",
-                "Chế độ giọng nói", "Bắt đầu chế độ thoại", "Nói chuyện với Claude", "Trò chuyện bằng giọng nói"})
-            assertTrue(yes, Talk.startsTalking(yes) && !Talk.endsTalking(yes));
-        for (String no : new String[]{"", "Send message", "Microphone", "Dictate", "Voice dictation", "Voice input", "Record voice note",
-                "Voice settings", "Choose a voice", "Invoice", "Attach", "Đọc chính tả bằng giọng nói", "Nhập bằng giọng nói", "Cài đặt giọng nói",
-                "Gửi", "End voice mode", "Exit voice mode", "Kết thúc chế độ giọng nói",
-                "voice " + new String(new char[60]).replace('\0', 'x')})
-            assertFalse(no, Talk.startsTalking(no));
-        for (String end : new String[]{"End voice mode", "Exit voice mode", "Stop voice", "Kết thúc chế độ giọng nói"})
-            assertTrue(end, Talk.endsTalking(end));
-        assertFalse(Talk.endsTalking("Stop recording"));
-        assertFalse(Talk.endsTalking("Close"));
-    }
-
-    @Test public void onlyOpeningClaudeStartsTalking() throws Exception {
-        java.lang.reflect.Field f = Talk.class.getDeclaredField("turn");
-        f.setAccessible(true);
-        install("com.anthropic.claude/com.anthropic.claude.Main");
-        set("voice", 1, "app:com.anthropic.claude/com.anthropic.claude.Main"); set("mode", 1, MAPS);
-        int before = f.getInt(null);
-        click("mode"); idle(4000);
-        assertEquals("app khác: chỉ hủy lượt cũ", before + 1, f.getInt(null));
-        click("voice"); idle(4000);
-        assertEquals("Claude: hủy rồi mở lượt mới", before + 3, f.getInt(null));
-        Config.setTalks(app, false);
-        set("home", 1, "app:com.anthropic.claude/com.anthropic.claude.Main");
-        click("home"); idle(4000);
-        assertEquals("đã tắt trong Cài đặt", before + 4, f.getInt(null));
-        Config.setTalks(app, true);
-    }
-
     @Test public void voiceKeyIsLeftToTheCarUntilAssigned() {
         click("voice"); idle(2000);
         assertEquals(Arrays.asList(false, false), claims);
@@ -929,7 +897,7 @@ public class FlowTest {
         tap(root, "Cài đặt");
         List<String> all = texts(dialog());
         assertEquals(Arrays.asList("Cài đặt", "Nhịp bấm", "Nhanh  ›", "Cập nhật", "Bản " + Config.version(app) + "  ›",
-                "Tâm sự với Claude", "Xe chưa có app Claude", "Ra lệnh giọng nói", "Chưa tải  ›", "Nhật ký", "›", "Thử mở / tắt camera 360", "", "Thông tin", "›", "Đóng"), all);
+                "Ra lệnh giọng nói", "Chưa tải  ›", "Nhật ký", "›", "Thử mở / tắt camera 360", "", "Thông tin", "›", "Đóng"), all);
         tap(dialog(), "Thử mở / tắt camera 360"); // phần phím chưa chạy thì phải nói
         assertEquals("Phần xử lý phím chưa chạy", ShadowToast.getTextOfLatestToast());
         assertFalse(KeyHook.init(app));
@@ -946,7 +914,7 @@ public class FlowTest {
         assertEquals(Arrays.asList("Thông tin", "Chủ sở hữu và phát triển", "Tống Thanh Tâm + Lê Trung Lực",
                 "Nhóm Zalo", "Hội chủ xe Coolray Geely Culy hội", "Phiên bản", "" + Config.version(app),
                 "Phần nghe giọng nói", "sherpa-onnx (Apache 2.0)  ·  mô hình Zipformer-30M-RNNT-6000h của hynt (CC BY-NC-ND 4.0)",
-                "Đóng"), texts(dialog()));
+                "Giọng đọc", "Piper vais1000 (CC BY 4.0)  ·  espeak-ng (GPL 3.0)", "Đóng"), texts(dialog()));
     }
 
     @Test public void rhythmIsPickedFromAList() {

@@ -12,8 +12,11 @@ import org.robolectric.annotation.Config;
 @RunWith(RobolectricTestRunner.class)
 @Config(manifest = Config.NONE, sdk = 28)
 public class SoundTest {
+    /** App khác nói chen vào từ lúc nào tới lúc nào, ms. */
+    private final int[] cutIn = {0, 0};
+
     /** @param talks các đoạn nói, tính bằng ms: từ, tới, từ, tới... @return nghe bao lâu thì thôi, ms */
-    private static int heard(final double noise, final int... talks) throws Exception {
+    private int heard(final double noise, final int... talks) throws Exception {
         return new Sound() {
             private int at;
 
@@ -26,7 +29,14 @@ public class SoundTest {
                 return buffer.length;
             }
         }.listen(new Sound.Level() {
+            private int step;
+
             @Override public void at(float level) { }
+
+            @Override public boolean cutIn() {
+                int ms = step++ * 50;
+                return ms >= cutIn[0] && ms < cutIn[1];
+            }
         }).length / 16;
     }
 
@@ -47,6 +57,13 @@ public class SoundTest {
     @Test public void bamRoiMoiNghiCau() throws Exception {
         around(4500 + 1100, heard(0.002, 3500, 4500));
         around(4500, heard(0.002));
+    }
+
+    @Test public void appChiDuongNoiChenVao() throws Exception {
+        cutIn[0] = 400;
+        cutIn[1] = 2_600;
+        around(4_500, heard(0.002, 500, 2500)); // chỉ có app chỉ đường nói: coi như chưa ai nói gì
+        around(4_100 - 2_200 + 1_100, heard(0.002, 500, 2500, 3200, 4100)); // rồi người lái mới nói: không lẫn lời app kia
     }
 
     @Test public void khongNgheMai() throws Exception {

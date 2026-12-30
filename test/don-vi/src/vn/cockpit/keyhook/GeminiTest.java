@@ -14,6 +14,7 @@ import org.robolectric.annotation.Config;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Date;
 import java.util.List;
 
 /** Gemini trả về gì thì trả, chỉ lệnh có trong danh sách mới được làm. */
@@ -92,13 +93,19 @@ public class GeminiTest {
         assertTrue("kính vẫn phải hỏi lại", Vehicle.needsConfirm(c.action));
     }
 
+    @Test public void tangGiamMayDo() {
+        assertEquals(Vehicle.warmer(-2), chosen("giảm thêm hai độ nữa đi", "Giảm 2 độ"));
+        assertEquals(Vehicle.warmer(3), chosen("tăng ba độ", "Tăng 3 độ"));
+        assertNull(chosen("giảm hai chục độ", "Giảm 20 độ"));
+    }
+
     @Test public void cauHoiGuiDi() throws Exception {
-        JSONObject o = new JSONObject(Gemini.question("nực \"quá\" trời"));
+        JSONObject o = new JSONObject(Gemini.question("nực \"quá\" trời", null, new Date(0)));
         assertEquals("nực \"quá\" trời", input(o));
         assertTrue(o.getJSONArray("messages").getJSONObject(0).getString("content").contains("Mở cửa sổ trời"));
         StringBuilder far = new StringBuilder();
         for (int i = 0; i < 200; i++) far.append("a ");
-        assertEquals("câu dài thì cắt", 40, input(new JSONObject(Gemini.question(far.toString()))).split(" ").length);
+        assertEquals("câu dài thì cắt", 40, input(new JSONObject(Gemini.question(far.toString(), null, new Date(0)))).split(" ").length);
     }
 
     private static String says(String text) throws Exception {
@@ -109,10 +116,30 @@ public class GeminiTest {
         return question.getJSONArray("messages").getJSONObject(1).getString("content");
     }
 
+    /** Lâu lâu Gemini viết tên lệnh không dấu, hay viết chữ "độ" bằng tiếng khác. */
+    @Test public void tenLenhVietLa() {
+        for (Phrases.Command c : Phrases.builtIn()) {
+            if (vn.cockpit.keyhook.Config.NONE.equals(c.action)) continue;
+            assertEquals(c.title, c.action, chosen("gì đó", String.join(" ", Phrases.words(c.title))));
+        }
+        assertEquals("Tắt điều hòa", Phrases.chosen("x", Collections.singletonList("Tat dieu hoa"), ALL).title);
+        for (String s : new String[]{"Giảm 2 độ", "Giảm 2度", "Giảm 2 度", "Giam 2 do", "Giảm 2°", "Giảm 2 degrees"}) {
+            assertEquals(s, Vehicle.warmer(-2), chosen("x", s));
+            assertEquals(s, "Giảm 2 độ", Phrases.chosen("x", Collections.singletonList(s), ALL).title);
+        }
+        for (String s : new String[]{"Tăng độ", "Tăng nhiệt độ", "tang do"}) assertEquals(s, "Tăng 1 độ", Phrases.chosen("x", Collections.singletonList(s), ALL).title);
+        for (String s : new String[]{"Giảm âm", "Tăng ga", "Tăng tốc độ", "Tăng 10 độ", "Tăng 10°", "Tăng 1.5°", "Tăng 0 độ", "Tăng 2", "Tăng 2 độ nữa"}) assertNull(s, chosen("x", s));
+        for (String s : new String[]{"Nhiệt độ 24", "Nhiệt độ 24 độ", "Nhiet do 24°"}) assertEquals(s, "Nhiệt độ 24°", Phrases.chosen("x", Collections.singletonList(s), ALL).title);
+        assertEquals("Mở kính lái 30%", Phrases.chosen("x", Collections.singletonList("Mo kinh lai 30%"), ALL).title);
+        assertEquals("app:youtube", chosen("x", "Mo app YouTube"));
+        assertTrue(Gemini.unmarked("Minh khong dieu khien duoc den xe nha ban."));
+        for (String s : new String[]{"", "OK", "Hello bro", "Dạ, mình chịu.", "Chào anh nha"}) assertFalse(s, Gemini.unmarked(s));
+    }
+
     @Test public void cauTraLoi() throws Exception {
-        assertEquals(Collections.singletonList("Giảm 1 độ"), Gemini.answer(says("{\"lenh\":[\"Giảm 1 độ\"]}")));
-        assertEquals(Collections.singletonList("Giảm 1 độ"), Gemini.answer(says("{\"lenh\":[\"Giảm 1度.\"]}")));
-        assertEquals(Collections.<String>emptyList(), Gemini.answer(says("```json\n{\"lenh\":[]}\n```")));
+        assertEquals(Collections.singletonList("Giảm 1 độ"), Gemini.answer(says("{\"lenh\":[\"Giảm 1 độ\"]}")).titles);
+        assertEquals(Collections.singletonList("Tăng gió"), Gemini.answer(says("{\"lenh\":[\" Tăng  gió. \"]}")).titles);
+        assertEquals(Collections.<String>emptyList(), Gemini.answer(says("```json\n{\"lenh\":[]}\n```")).titles);
         for (String bad : new String[]{"", "[]", "{}", "{\"choices\":[]}", says("dạ có ngay"), says("{\"lenh\":\"Bật điều hòa\"}")}) {
             try {
                 Gemini.answer(bad);
@@ -137,5 +164,36 @@ public class GeminiTest {
         assertFalse(Gemini.refusal(429, "").busy);
         assertFalse(Gemini.refusal(400, "User location is not supported").badKey);
         assertEquals("Gemini hết lượt miễn phí, chờ chút", Gemini.refusal(429, "").getMessage());
+    }
+
+    @Test public void cauGuiLucTroChuyen() throws Exception {
+        List<Gemini.Turn> before = Arrays.asList(new Gemini.Turn("chào", new Gemini.Answer("chào", Collections.<String>emptyList(), "Chào bạn")),
+                new Gemini.Turn("nóng", new Gemini.Answer("muốn mát", Collections.singletonList("Giảm 1 độ"), "")));
+        JSONObject o = new JSONObject(Gemini.question("kể chuyện đi", before, new Date(0)));
+        org.json.JSONArray all = o.getJSONArray("messages");
+        assertEquals("luật, hai lượt cũ, câu mới", 6, all.length());
+        assertEquals("Chào bạn", new JSONObject(all.getJSONObject(2).getString("content")).getString("noi"));
+        assertEquals("Giảm 1 độ", new JSONObject(all.getJSONObject(4).getString("content")).getJSONArray("lenh").getString(0));
+        assertEquals("kể chuyện đi", all.getJSONObject(5).getString("content"));
+        assertTrue(all.getJSONObject(0).getString("content").contains("ngày"));
+        assertTrue(o.toString().contains("\"noi\""));
+        assertFalse("không trò chuyện thì không hỏi lời", Gemini.question("kể chuyện đi", null, new Date(0)).contains("noi\\\""));
+        Gemini.Answer a = Gemini.answer(says("{\"lenh\":[],\"noi\":\" Có ngay! \"}"));
+        assertEquals("Có ngay!", a.words);
+        assertTrue(a.titles.isEmpty());
+    }
+
+    @Test public void catCauDeDoc() {
+        assertEquals(Arrays.asList("Chào bạn nha! Hôm nay đi đâu vậy?", "Lái xe cẩn thận nhé."), Speaker.sentences("Chào bạn nha! Hôm nay đi đâu vậy? 😀 **Lái xe** cẩn thận nhé."));
+        assertEquals(Collections.<String>emptyList(), Speaker.sentences(" 😀 ... "));
+        assertEquals(Arrays.asList("Xem ở đây nha."), Speaker.sentences("Xem ở đây https://a.b/c?d=1 nha."));
+        StringBuilder far = new StringBuilder();
+        for (int i = 0; i < 400; i++) far.append("đi hoài, ");
+        int length = 0;
+        for (String one : Speaker.sentences(far.toString())) {
+            assertTrue(one, one.length() <= 120);
+            length += one.length();
+        }
+        assertTrue("dài quá thì thôi đọc", length <= 1_250);
     }
 }

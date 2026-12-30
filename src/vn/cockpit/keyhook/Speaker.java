@@ -1,0 +1,174 @@
+package vn.cockpit.keyhook;
+
+import android.media.AudioAttributes;
+import android.media.AudioFormat;
+import android.media.AudioTrack;
+import android.os.SystemClock;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
+import java.util.concurrent.LinkedBlockingQueue;
+
+/** Đọc câu trả lời của Gemini ra loa. Vừa đọc câu này vừa chuẩn bị câu sau, khỏi chờ xong cả đoạn. */
+final class Speaker {
+    /** Giọng đọc. */
+    interface Reader {
+        /** Số mẫu mỗi giây. */
+        int rate();
+
+        /** @return các mẫu tiếng từ -1 tới 1 */
+        float[] read(String sentence);
+    }
+
+    interface Listener {
+        boolean stopped();
+
+        /** App khác đang nói chen vào, như chỉ đường: ngưng, chờ nó nói xong. */
+        boolean cutIn();
+
+        /** Bắt đầu đọc câu này. */
+        void reading(String sentence);
+
+        /** Tiếng đang to chừng nào, từ 0 tới 1, để vẽ. */
+        void level(float level);
+    }
+
+    /** Câu ngắn hơn chừng này thì đọc chung với câu sau, dài hơn chừng này thì ngắt ở dấu phẩy. */
+    private static final int SHORT = 14, LONG = 110;
+    /** Dài tới đâu cũng chỉ đọc chừng này chữ. */
+    private static final int MOST = 1_200;
+    /** Đọc xong mà loa còn vang thì khoan mở micro. */
+    private static final int TAIL_MS = 150;
+    /** Loa đứng im chừng này là hỏng: thôi, đừng chờ mãi. */
+    private static final int STUCK_MS = 3_000;
+
+    private static final class Piece {
+        final String words;
+        final float[] samples;
+
+        Piece(String words, float[] samples) {
+            this.words = words;
+            this.samples = samples;
+        }
+    }
+
+    private static final Piece END = new Piece("", null);
+
+    private Speaker() {
+    }
+
+    /** Chữ để đọc: bỏ biểu tượng mặt cười, dấu trang trí và đường dẫn. */
+    static String clean(String text) {
+        String s = text.replaceAll("https?://\\S+", " ").replaceAll("[\\p{So}\\p{Sk}\\p{Cn}\\p{Co}\\p{Cs}\\x{FE0F}\\x{200D}*_#`~|<>\\[\\]{}]", " ")
+                .replaceAll("[^\\u0000-\\uFFFF]", " ").replaceAll("\\s+([,.!?…:;])", "$1").replaceAll("\\s+", " ").trim();
+        return s.length() <= MOST ? s : s.substring(0, s.lastIndexOf(' ', MOST));
+    }
+
+    static List<String> sentences(String text) {
+        List<String> all = new ArrayList<>();
+        StringBuilder now = new StringBuilder();
+        for (String part : clean(text).split("(?<=[.!?…;:])\\s+")) {
+            for (String bit : part.length() > LONG ? part.split("(?<=,)\\s+") : new String[]{part}) {
+                if (now.length() > 0 && now.length() + bit.length() > LONG) flush(now, all);
+                if (now.length() > 0) now.append(' ');
+                now.append(bit);
+            }
+            if (now.length() >= SHORT) flush(now, all);
+        }
+        flush(now, all);
+        return all;
+    }
+
+    private static void flush(StringBuilder now, List<String> all) {
+        String s = now.toString().trim();
+        now.setLength(0);
+        if (s.matches(".*[\\p{L}\\p{N}].*")) all.add(s);
+    }
+
+    /** Đọc xong hoặc bị bấm thôi mới trở về. @param other luồng để phát tiếng, khác luồng đang gọi */
+    static void say(final Reader voice, List<String> sentences, ExecutorService other, final Listener listener) throws IOException, InterruptedException {
+        final BlockingQueue<Piece> ready = new LinkedBlockingQueue<>();
+        final int rate = voice.rate();
+        Future<?> playing = other.submit(new java.util.concurrent.Callable<Void>() {
+            @Override public Void call() throws Exception {
+                play(rate, ready, listener);
+                return null;
+            }
+        });
+        try {
+            for (String one : sentences) {
+                if (listener.stopped() || playing.isDone()) break;
+                ready.add(new Piece(one, voice.read(one)));
+            }
+        } finally {
+            ready.add(END);
+        }
+        try {
+            playing.get();
+        } catch (ExecutionException e) {
+            throw new IOException("không phát được tiếng: " + e.getCause().getMessage(), e);
+        }
+    }
+
+    /** Ghi từng ít một chứ không đứng chờ loa: loa treo thì vẫn thôi được. @return false là người lái bấm thôi */
+    private static boolean write(AudioTrack track, short[] samples, int n, Listener listener) throws IOException, InterruptedException {
+        long moved = SystemClock.uptimeMillis();
+        for (int at = 0; at < n; ) {
+            if (listener.stopped()) return false;
+            int put = track.write(samples, at, n - at, AudioTrack.WRITE_NON_BLOCKING);
+            if (put < 0) throw new IOException("loa báo lỗi " + put);
+            at += put;
+            if (put > 0) moved = SystemClock.uptimeMillis();
+            else if (SystemClock.uptimeMillis() - moved > STUCK_MS) throw new IOException("loa không chạy");
+            else Thread.sleep(10);
+        }
+        return true;
+    }
+
+    private static void play(int rate, BlockingQueue<Piece> ready, Listener listener) throws IOException, InterruptedException {
+        int step = rate / 20, min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
+        // Kênh nhạc của xe: người lái đang nghe nhạc cỡ nào thì nghe Gemini cỡ đó, vặn tiếng cũng ăn.
+        AudioTrack track = new AudioTrack.Builder()
+                .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                .setAudioFormat(new AudioFormat.Builder().setSampleRate(rate).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                .setBufferSizeInBytes(Math.max(min, rate / 5 * 2)).setTransferMode(AudioTrack.MODE_STREAM).build();
+        try {
+            track.play();
+            long written = 0;
+            short[] out = new short[step], quiet = new short[step];
+            for (Piece p = ready.take(); p.samples != null; p = ready.take()) {
+                if (listener.stopped()) return;
+                listener.reading(p.words);
+                for (int at = 0; at < p.samples.length; at += step) {
+                    if (listener.cutIn()) {
+                        track.pause();
+                        while (listener.cutIn() && !listener.stopped()) Thread.sleep(50);
+                        track.play();
+                    }
+                    if (listener.stopped()) return;
+                    int n = Math.min(step, p.samples.length - at);
+                    double power = 0;
+                    for (int i = 0; i < n; i++) {
+                        float v = Math.max(-1, Math.min(1, p.samples[at + i]));
+                        out[i] = (short) (v * 32767);
+                        power += v * v;
+                    }
+                    if (!write(track, out, n, listener)) return;
+                    written += n;
+                    listener.level((float) Math.min(1, Math.sqrt(power / n) * 4));
+                }
+            }
+            // Độn thêm im lặng cho loa đẩy hết câu cuối ra. Gọi stop() thì Android quên luôn là đã phát tới đâu.
+            for (int ms = 0; ms < TAIL_MS + 400; ms += 50) if (!write(track, quiet, step, listener)) return;
+            long until = SystemClock.uptimeMillis() + STUCK_MS;
+            while (!listener.stopped() && track.getPlaybackHeadPosition() < written + rate * TAIL_MS / 1000 && SystemClock.uptimeMillis() < until) Thread.sleep(20);
+        } finally {
+            track.release();
+        }
+    }
+}

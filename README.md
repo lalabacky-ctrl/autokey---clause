@@ -47,22 +47,13 @@ hoặc `Nút bài kế → để xe xử lý (lý do)`.
 
 ## Nút trò chuyện
 
-Chạm ô **Nút trò chuyện** dưới hình vô lăng để gán, ví dụ bấm 1 lần thì mở app Claude. Gán được như hai nút kia: bấm 1, 2,
+Chạm ô **Nút trò chuyện** dưới hình vô lăng để gán, ví dụ bấm 1 lần là **Ra lệnh giọng nói**. Gán được như hai nút kia: bấm 1, 2,
 3 lần hoặc giữ.
 
 - Chưa gán ô nào thì bấm vẫn gọi trợ lý của xe, giữ lâu vẫn gọi trợ lý của CarPlay / Android Auto như cũ.
 - Muốn giữ lại trợ lý xe thì để trống ô **Bấm 1 lần** rồi gán app cho ô khác, hoặc gán ô **Giữ** là **Gọi trợ lý xe**.
 - Đang gọi điện thì nút này để xe xử lý, không mở app.
 - **Chưa thử trên xe thật.** Máy ảo chỉ biết xe có nhận lệnh gọi trợ lý, không có trợ lý để nghe trả lời.
-
-### Nói chuyện luôn với Claude
-
-Từ bản `2026122903`, bấm nút mở app Claude thì AutoKey chạm giùm nút nói chuyện (sóng âm) của nó, vào là nói được ngay.
-Có hay không là tùy chọn ở **Cài đặt** → **Tâm sự với Claude**. Chọn **Không**, hay xe không có app Claude, thì ra lệnh cho xe vẫn chạy như thường.
-
-- Tìm theo tên nút, không chắc là nút nào thì không chạm. Chỉ đọc cửa sổ của Claude, không đọc nội dung trò chuyện.
-- Không ăn thì xem **Nhật ký**, dòng `Claude: …`. Dòng đó ghi tên các nút nó thấy, chụp gửi để sửa cho khớp.
-- **Chưa thử với app Claude thật**, mới thử với một app giả có hàng nút tương tự. Claude đổi giao diện thì có thể phải sửa lại.
 
 ## Ra lệnh giọng nói
 
@@ -80,32 +71,36 @@ Từ bản `2026122905`. Nói tiếng Việt, máy nghe và làm ngay trên xe, 
 | "tăng gió", "giảm gió", "gió mức ba", "lấy gió trong", "lấy gió ngoài" | Quạt và đường gió |
 | "mở cửa sổ trời", "đóng cửa sổ trời", "hé cửa sổ trời", "hạ kính", "hạ kính bên phụ", "đóng kính sau bên trái", "đóng hết kính" | Hiện câu hỏi lại, **bấm nút lần nữa trong 6 giây mới làm**. "Hạ kính" không nói rõ bên nào là kính lái |
 | "mở kính một nửa", "hé kính một chút", "mở cửa sổ trời ba mươi phần trăm" | Mở chừng đó, cũng hỏi lại như trên |
-| "bật ghế mát", "tắt sưởi ghế", "bật ghế mát bên phụ" | Ghế mát, sưởi ghế. Xe nào không có thì nó báo |
+| "bật ghế mát", "tắt sưởi ghế", "bật ghế mát bên phụ", "ghế lạnh quá", "nóng mông quá" | Ghế mát, sưởi ghế. Xe nào không có thì nó báo |
 | "đóng cửa sổ rồi bật điều hòa" | Tối đa ba việc của xe trong một câu. Nghe ra thiếu một việc thì không làm việc nào |
 | "mở rèm", "đóng rèm" | Rèm che nắng. Cửa sổ trời còn mở thì không đóng rèm |
-| "nói chuyện với Claude", "tâm sự" | Mở app Claude và vào nói chuyện luôn. Xe phải cài app Claude, có mạng, và chọn **Có** ở **Tâm sự với Claude**. Trong lúc đó Claude chỉ nói chuyện, không điều khiển xe được |
 | "về app trước", "về màn hình chính" | Như tên gọi |
 | "bài kế", "bài trước", "dừng nhạc", "phát nhạc" | Như nút nhạc trên vô lăng |
 | "tăng âm lượng", "giảm âm lượng" | Mỗi lần nói đổi 3 nấc |
 
-### Hiểu thêm câu lạ bằng Gemini (tùy chọn, mặc định tắt)
+### Nói tự nhiên và trò chuyện với Gemini (tùy chọn, mặc định tắt)
 
-Từ bản `2026122907`, trong **Cài đặt** → **Ra lệnh giọng nói** → **Hiểu thêm câu lạ bằng Gemini**. Câu quen vẫn làm ngay trên máy; câu nào
-máy không hiểu mới hỏi Gemini, cần có mạng.
+Từ bản `2026122908`, trong **Cài đặt** → **Ra lệnh giọng nói** → **Gemini**. Câu quen vẫn làm ngay trên máy; câu nào máy không hiểu
+mới hỏi Gemini, cần có mạng. Là lệnh thì xe làm. Là chuyện phiếm thì Gemini trả lời **thành tiếng** ngay trên thẻ nhỏ, không mở app nào.
 
+- Muốn nó trả lời thành tiếng thì tải thêm giọng đọc ở cùng chỗ đó (64 MB, một lần). Không tải thì Gemini chỉ giúp hiểu lệnh.
+- Trả lời xong nó tự nghe tiếp, khỏi bấm nút. Im chừng 7 giây, nói "thôi", hoặc bấm nút là xong. Nhạc ngưng trong lúc trò chuyện.
+- Đang trò chuyện vẫn ra lệnh cho xe được. Mở app, bật nhạc, có điện thoại, hay đang lùi xem camera thì thôi trò chuyện.
+- Gemini không lên mạng tra cứu, không biết xe đang ở đâu: hỏi thời tiết, giá xăng, kẹt xe thì nó nói không biết. Chuyện nó kể có thể sai.
 - Mỗi người tự lấy mã khóa của mình ở [aistudio.google.com/apikey](https://aistudio.google.com/apikey) rồi dán vào. Google yêu cầu từ 18 tuổi,
   và điều khoản của họ ghi API này cho người làm phần mềm, không phải cho người tiêu dùng.
-- Chỉ gửi **chữ** của câu đó, không gửi tiếng nói, không gửi gì về xe. Dùng gói miễn phí thì người của Google có thể đọc câu đã gửi.
+- Chỉ gửi **chữ** của câu đó, giờ hiện tại và mấy câu ngay trước (tối đa 10 lượt, rảnh 5 phút là quên), không gửi tiếng nói, không gửi gì về xe.
+  Dùng gói miễn phí thì người của Google có thể đọc câu đã gửi.
 - Gemini chỉ được chọn trong danh sách lệnh có sẵn, AutoKey soát lại, lạ là bỏ. Kính và cửa sổ trời vẫn phải bấm nút đồng ý.
 - Mã khóa nằm trong thư mục riêng của AutoKey, app khác không đọc được. **Tắt** là xóa luôn.
 
 ### Nên biết
 
 - Không rõ lệnh thì hiện câu nó nghe được rồi thôi, không đoán bừa. Đang gọi điện thì không nghe. Đang lùi thì không mở app, không tắt camera.
+- App chỉ đường nói chen vào lúc đang nghe thì khúc đó bỏ, không tưởng là lời người lái. Gemini đang đọc thì ngưng, chờ nó nói xong rồi đọc tiếp.
+  Chỉ được với app có xin nhường tiếng theo cách của Android, như Google Maps.
 - Kính và điều hòa đi qua dịch vụ xe chuẩn của Android ô tô (`CarPropertyManager`), đúng dịch vụ AutoKeyServer đang dùng. Mỗi lần
   làm xong nó hỏi lại xe rồi ghi vào Nhật ký, ví dụ "Xe: cửa sổ trời 100%". **Chưa thử trên xe thật**: lần đầu thử lúc đậu xe.
-- Đang nói chuyện với Claude mà bấm nút ra lệnh: AutoKey bấm giùm nút kết thúc của Claude để mượn micro (Android chỉ cho một app
-  thu tiếng), làm xong lệnh thì vào nói chuyện tiếp. Mới thử với app Claude giả.
 - "Đừng mở cửa sổ", "ai mở cửa sổ vậy": có chữ cấm hay chữ hỏi thì không làm. Xe nhận lệnh mà không làm thì báo "Xe chưa làm".
 - Không có lệnh mở khóa cửa, và không đụng tới phanh, lái, số.
 - **Dò chức năng xe**: hỏi xe có những chức năng nào. Chỉ hỏi và đọc.
@@ -116,6 +111,7 @@ máy không hiểu mới hỏi Gemini, cần có mạng.
 - Dùng thư viện [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0) và mô hình
   [Zipformer-30M-RNNT-6000h](https://huggingface.co/hynt/Zipformer-30M-RNNT-6000h) của hynt. Mô hình này theo giấy phép
   CC BY-NC-ND 4.0: dùng miễn phí thì được, **không được bán kèm**.
+- Giọng đọc là [vais1000 của Piper](https://huggingface.co/csukuangfj/vits-piper-vi_VN-vais1000-medium) (CC BY 4.0), qua espeak-ng (GPL 3.0) nằm sẵn trong sherpa-onnx. Đọc ngay trên máy.
 
 ## Về app trước
 
@@ -251,7 +247,7 @@ Giả lập phải dùng khóa platform của AOSP thì mới cài được. M�
 đẩy mã lên.
 
 Chấm tự động trên máy ảo: cài thêm hai app nhạc giả, một cái đóng vai YouTube (có hai icon để thử đổi icon), một cái đóng vai
-app theo xe, thêm một app nói chuyện giả đóng vai Claude, rồi chạy kịch bản. `kich-ban.sh` thử MODE / GELLY / trò chuyện, cả lúc đang lùi xe. `kich-ban-nhac.sh` thử nút nhạc.
+app theo xe, rồi chạy kịch bản. `kich-ban.sh` thử MODE / GELLY / trò chuyện, cả lúc đang lùi xe. `kich-ban-nhac.sh` thử nút nhạc.
 `kich-ban-man-hinh.sh` chạm từng ô, từng mục trên màn hình AutoKey như người dùng. `kich-ban-may-len.sh` khởi động lại máy ảo
 để thử ô "Lúc máy lên":
 
@@ -261,8 +257,6 @@ adb shell am startservice -n com.flyme.auto.keyserver/.service.AutoKeyService
 bash test/may-ao/app-nhac/build.sh app-nhac-gia keys/platform.p12
 adb install -r app-nhac-gia/test.youtube.apk
 adb install -r app-nhac-gia/com.flyme.auto.testmusic.apk
-bash test/may-ao/app-noi/build.sh app-noi-gia.apk keys/platform.p12
-adb install -r app-noi-gia.apk
 bash test/may-ao/kich-ban.sh
 bash test/may-ao/kich-ban-nhac.sh
 bash test/may-ao/kich-ban-man-hinh.sh
@@ -274,6 +268,9 @@ bash test/may-ao/kich-ban-may-len.sh
 
 ```bash
 bash test/may-ao/kich-ban-giong-noi.sh mo-hinh tieng-noi
+bash test/may-ao/kich-ban-xe-loi.sh mo-hinh tieng-noi
+bash test/may-ao/kich-ban-gemini.sh mo-hinh tieng-noi
+bash test/may-ao/kich-ban-tro-chuyen.sh mo-hinh tieng-noi giong-doc
 ```
 
 `kich-ban-cap-nhat.sh` thử tự cập nhật, với hai bản cũ / mới và một GitHub giả chạy trên máy tính: lúc suôn sẻ, và lúc mất mạng,

@@ -73,6 +73,18 @@ public class Car {
                         xegia.NhacXe.dat(i.getIntExtra("state", 0));
                     }
                 }, new IntentFilter("test.fakecar.NHAC"));
+                app.registerReceiver(new BroadcastReceiver() {
+                    @Override public void onReceive(Context c, Intent i) { // app chỉ đường giả, nói "ms" mili giây
+                        final android.media.AudioManager sound = app.getSystemService(android.media.AudioManager.class);
+                        final android.media.AudioManager.OnAudioFocusChangeListener mine = new android.media.AudioManager.OnAudioFocusChangeListener() {
+                            @Override public void onAudioFocusChange(int change) { }
+                        };
+                        sound.requestAudioFocus(mine, android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK);
+                        new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
+                            @Override public void run() { sound.abandonAudioFocus(mine); }
+                        }, i.getIntExtra("ms", 3_000));
+                    }
+                }, new IntentFilter("test.fakecar.CHEN"));
                 // Chờ app khởi động xong mới hiện, kẻo phần khởi động gắn đè camera thật lên.
                 // Màn hình cài đặt cũng nối vào xe để dò chức năng: ở đó không cần bảng nút và camera thứ hai.
                 if (!android.app.Application.getProcessName().contains(":autokey")) new Handler(Looper.getMainLooper()).post(new Runnable() {

@@ -66,8 +66,9 @@ final class Config {
     private static final String WINDOW = "autokey_thoi_gian_cho";
     private static final String START_APP = "autokey_khoi_dong";
     private static final String AUTO_UPDATE = "autokey_tu_cap_nhat";
-    private static final String TALK = "autokey_claude_noi_luon";
+    private static final String TALK = "autokey_tro_chuyen";
     private static final String VOICE_STATE = "autokey_giong_noi";
+    private static final String READER_STATE = "autokey_giong_doc";
     private static final String LOG = "autokey_nhat_ky";
     private static final int LOG_LINES = 40;
     private static final String STARTED = "Bắt đầu chạy";
@@ -148,7 +149,7 @@ final class Config {
         Settings.Global.putInt(c.getContentResolver(), AUTO_UPDATE, on ? 1 : 0);
     }
 
-    /** Có tâm sự với Claude: mở Claude là vào nói chuyện luôn, và nghe các câu như “tâm sự”. Mặc định là có. */
+    /** Gemini có trả lời thành tiếng khi câu nói không phải là lệnh không. Mặc định là có, miễn là đã tải giọng đọc. */
     static boolean talks(Context c) {
         return Settings.Global.getInt(c.getContentResolver(), TALK, 1) != 0;
     }
@@ -188,6 +189,20 @@ final class Config {
 
     static void setVoiceState(Context c, String state) {
         Settings.Global.putString(c.getContentResolver(), VOICE_STATE, state);
+    }
+
+    /** Giọng đọc của Gemini, cùng kiểu trạng thái với bộ nghe. */
+    static String readerState(Context c) {
+        String v = Settings.Global.getString(c.getContentResolver(), READER_STATE);
+        return v == null ? "" : v;
+    }
+
+    static void setReaderState(Context c, String state) {
+        Settings.Global.putString(c.getContentResolver(), READER_STATE, state);
+    }
+
+    static Uri readerUri() {
+        return Settings.Global.getUriFor(READER_STATE);
     }
 
     static Uri voiceUri() {

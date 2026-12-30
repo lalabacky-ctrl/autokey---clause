@@ -170,7 +170,7 @@ public class SettingsActivity extends Activity {
     /** Chữ và nút trong hộp ra lệnh giọng nói, null khi chưa mở lần nào. */
     private TextView voiceHead, voiceBody, voiceGo;
     /** Dòng trạng thái và nút tắt trong hộp Gemini, null khi chưa mở lần nào. */
-    private TextView geminiHead, geminiOff;
+    private TextView geminiHead, geminiOff, talkMark, talkHint;
 
     private final Runnable refresh = new Runnable() {
         @Override public void run() {
@@ -195,6 +195,10 @@ public class SettingsActivity extends Activity {
 
     private final ContentObserver geminiWatch = new ContentObserver(h) {
         @Override public void onChange(boolean self) { showGeminiState(); }
+    };
+
+    private final ContentObserver readerWatch = new ContentObserver(h) {
+        @Override public void onChange(boolean self) { showTalkState(); }
     };
 
     private Intent command(String cmd) {
@@ -395,6 +399,7 @@ public class SettingsActivity extends Activity {
         getContentResolver().registerContentObserver(Config.logUri(), false, logWatch);
         getContentResolver().registerContentObserver(Config.voiceUri(), false, voiceWatch);
         getContentResolver().registerContentObserver(Config.geminiUri(), false, geminiWatch);
+        getContentResolver().registerContentObserver(Config.readerUri(), false, readerWatch);
         h.post(refresh);
         Update.watcher = updateWatch;
         Update.look(getApplicationContext());
@@ -417,6 +422,7 @@ public class SettingsActivity extends Activity {
         getContentResolver().unregisterContentObserver(logWatch);
         getContentResolver().unregisterContentObserver(voiceWatch);
         getContentResolver().unregisterContentObserver(geminiWatch);
+        getContentResolver().unregisterContentObserver(readerWatch);
         Update.watcher = null;
     }
 
@@ -604,21 +610,6 @@ public class SettingsActivity extends Activity {
                 + slot.name().toLowerCase(Locale.ROOT), panes, 1080, null);
     }
 
-    /** Dòng chọn có tâm sự với Claude hay không. Không chọn, hay xe không có Claude, thì ra lệnh cho xe vẫn chạy như thường. */
-    private void chatChoice(LinearLayout list, final Runnable again) {
-        final boolean has = hasClaude(), on = has && Config.talks(this);
-        choice(list, "Tâm sự với Claude", on ? "Có" : has ? "Không" : "Xe chưa có app Claude", false, on ? OK : GHOST, new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                if (!has) {
-                    KeyHook.say(getApplicationContext(), "Cài app Claude rồi mới chọn được. Ra lệnh cho xe thì không cần Claude");
-                    return;
-                }
-                Config.setTalks(SettingsActivity.this, !on);
-                again.run();
-            }
-        });
-    }
-
     /** Hộp các mục ít khi đụng tới, để thanh trên chỉ còn một nút. */
     private void showSettings(final Dialog dialog) {
         LinearLayout list = column();
@@ -628,9 +619,6 @@ public class SettingsActivity extends Activity {
         choice(list, "Cập nhật", (Update.release == null ? "Bản " + Config.version(this) : "Có bản mới") + "  ›", false,
                 Update.release == null ? GHOST : OK, new View.OnClickListener() {
             @Override public void onClick(View v) { openUpdate(dialog); }
-        });
-        chatChoice(list, new Runnable() {
-            @Override public void run() { showSettings(dialog); }
         });
         choice(list, "Ra lệnh giọng nói", (Config.VOICE_READY.equals(Config.voiceState(this)) ? "Đã có" : "Chưa tải") + "  ›",
                 false, GHOST, new View.OnClickListener() {
@@ -651,15 +639,6 @@ public class SettingsActivity extends Activity {
         show(dialog, "Cài đặt", scrolling(list), 560, null);
     }
 
-    private boolean hasClaude() {
-        try {
-            getPackageManager().getApplicationInfo(Talk.CLAUDE, 0);
-            return true;
-        } catch (PackageManager.NameNotFoundException e) {
-            return false;
-        }
-    }
-
     /** Hộp ra lệnh giọng nói: tải về, nghe thử, và nói được những gì. */
     private void showVoice(final Dialog dialog) {
         LinearLayout box = column();
@@ -668,11 +647,8 @@ public class SettingsActivity extends Activity {
         voiceBody = text(box, 17, MUTED);
         voiceBody.setPadding(px(18), 0, px(18), px(8));
         voiceBody.setLineSpacing(px(3), 1);
-        chatChoice(box, new Runnable() {
-            @Override public void run() { showVoice(dialog); }
-        });
         String gemini = Config.geminiState(this);
-        choice(box, "Hiểu thêm câu lạ bằng Gemini", (gemini.isEmpty() ? "Không" : Config.geminiOn(this) ? "Có" : gemini.equals(Config.GEMINI_TRYING) ? "Đang thử" : "Bị lỗi") + "  ›",
+        choice(box, "Gemini: hiểu câu lạ, trò chuyện", (gemini.isEmpty() ? "Không" : Config.geminiOn(this) ? "Có" : gemini.equals(Config.GEMINI_TRYING) ? "Đang thử" : "Bị lỗi") + "  ›",
                 false, Config.geminiOn(this) ? OK : gemini.startsWith(Config.GEMINI_FAILED) ? BAD : GHOST, new View.OnClickListener() {
             @Override public void onClick(View v) { showGemini(dialog); }
         });
@@ -687,7 +663,7 @@ public class SettingsActivity extends Activity {
         sayings(left, "Nhạc", START_COLOR, "bài kế", "bài trước", "dừng nhạc", "phát nhạc", "tăng âm lượng");
         sayings(right, "Kính, cửa sổ trời  ·  hỏi lại rồi mới làm", BAD, "mở cửa sổ trời", "hạ kính một nửa", "đóng hết kính rồi bật điều hòa");
         sayings(right, "App và màn hình", WheelView.GELLY_COLOR, "mở YouTube", "mở bản đồ", "mở camera", "về app trước", "về màn hình chính");
-        if (hasClaude() && Config.talks(this)) sayings(right, "Tâm sự với Claude  ·  cần mạng", WheelView.VOICE_COLOR, "tâm sự", "nói chuyện với Claude");
+        if (Config.geminiOn(this)) sayings(right, "Nói tự nhiên với Gemini  ·  cần mạng", WheelView.VOICE_COLOR, "ngộp thở quá", "kể chuyện vui đi");
         choice(box, "Dò chức năng xe", "›", false, GHOST, new View.OnClickListener() {
             @Override public void onClick(View v) { showProbe(dialog); }
         });
@@ -720,7 +696,7 @@ public class SettingsActivity extends Activity {
         about.setLineSpacing(px(4), 1);
         about.setPadding(px(18), 0, px(18), px(16));
         about.setText("Câu quen vẫn làm ngay trên máy. Câu nào máy không hiểu mới hỏi Gemini, cần có mạng. Kính và cửa sổ trời vẫn phải bấm nút đồng ý.\n"
-                + "Chỉ gửi chữ của câu đó cho Google, không gửi tiếng nói. Dùng gói miễn phí thì người của Google có thể đọc, đừng nói chuyện riêng tư.\n"
+                + "Chỉ gửi chữ của câu đó và mấy câu ngay trước cho Google, không gửi tiếng nói. Dùng gói miễn phí thì người của Google có thể đọc, đừng nói chuyện riêng tư.\n"
                 + "Lấy mã khóa của riêng bạn ở aistudio.google.com/apikey. Google yêu cầu từ 18 tuổi, và ghi API này cho người làm phần mềm, không phải cho người tiêu dùng.");
         final EditText typed = new EditText(this);
         typed.setTextSize(TypedValue.COMPLEX_UNIT_PX, 19 * unit);
@@ -736,6 +712,13 @@ public class SettingsActivity extends Activity {
         lp.leftMargin = lp.rightMargin = px(18);
         lp.bottomMargin = px(8);
         box.addView(typed, lp);
+        talkMark = choice(box, "Trò chuyện, trả lời thành tiếng", "", false, OK, new View.OnClickListener() {
+            @Override public void onClick(View v) { talkTapped(); }
+        });
+        talkHint = text(box, 15, MUTED);
+        talkHint.setPadding(px(18), 0, px(18), px(10));
+        talkHint.setLineSpacing(px(3), 1);
+        showTalkState();
         LinearLayout actions = hint("Tắt là xóa luôn mã khóa khỏi máy.");
         geminiOff = ghost(actions, "Tắt", new View.OnClickListener() {
             @Override public void onClick(View v) { gemini(null); }
@@ -753,7 +736,7 @@ public class SettingsActivity extends Activity {
             }
         }).setTextColor(OK);
         showGeminiState();
-        show(dialog, "Hiểu thêm câu lạ bằng Gemini", scrolling(box), 760, actions);
+        show(dialog, "Gemini", scrolling(box), 760, actions);
     }
 
     private void gemini(String key) {
@@ -762,6 +745,39 @@ public class SettingsActivity extends Activity {
         } catch (ReflectiveOperationException e) {
             KeyHook.say(getApplicationContext(), "Không gọi được phần giọng nói");
         }
+    }
+
+    private void talkTapped() {
+        String state = Config.readerState(this);
+        if (Config.VOICE_READY.equals(state)) {
+            Config.setTalks(this, !Config.talks(this));
+            showTalkState();
+            return;
+        }
+        try {
+            Voice.ask(this, Voice.LOAD_READER);
+        } catch (ReflectiveOperationException e) {
+            KeyHook.say(getApplicationContext(), "Không gọi được phần giọng nói");
+        }
+    }
+
+    private void showTalkState() {
+        if (talkMark == null) return;
+        String state = Config.readerState(this), mark, hint;
+        boolean ready = Config.VOICE_READY.equals(state), failed = state.startsWith(Config.VOICE_FAILED);
+        if (ready) {
+            mark = Config.talks(this) ? "Có" : "Không";
+            hint = "Nói câu không phải là lệnh thì Gemini trả lời, rồi nghe tiếp. Im vài giây hoặc bấm nút là thôi.";
+        } else if (state.startsWith(Config.VOICE_LOADING)) {
+            mark = "Đang tải " + state.substring(Config.VOICE_LOADING.length()) + "%";
+            hint = "Cứ để đó. Đứng im lâu quá thì chạm vào đây để tải lại.";
+        } else {
+            mark = failed ? "Tải lại" : "Tải về";
+            hint = failed ? "Chưa tải được: " + state.substring(Config.VOICE_FAILED.length()) : "Cần tải thêm giọng đọc tiếng Việt, 64 MB, một lần.";
+        }
+        talkMark.setText(mark);
+        talkMark.setTextColor(ready && !Config.talks(this) ? GHOST : failed ? BAD : OK);
+        talkHint.setText(hint);
     }
 
     private void showGeminiState() {
@@ -908,6 +924,7 @@ public class SettingsActivity extends Activity {
         fact(box, "Nhóm Zalo", "Hội chủ xe Coolray Geely Culy hội");
         fact(box, "Phiên bản", String.valueOf(Config.version(this)));
         fact(box, "Phần nghe giọng nói", "sherpa-onnx (Apache 2.0)  ·  mô hình Zipformer-30M-RNNT-6000h của hynt (CC BY-NC-ND 4.0)");
+        fact(box, "Giọng đọc", "Piper vais1000 (CC BY 4.0)  ·  espeak-ng (GPL 3.0)");
         show(dialog, "Thông tin", scrolling(box), 560, null);
     }
 
@@ -937,7 +954,7 @@ public class SettingsActivity extends Activity {
     }
 
     /** Một dòng để chọn. Dòng đang dùng có nền màu. */
-    private void choice(LinearLayout list, String name, String mark, boolean selected, int accent, View.OnClickListener l) {
+    private TextView choice(LinearLayout list, String name, String mark, boolean selected, int accent, View.OnClickListener l) {
         LinearLayout item = new LinearLayout(this);
         item.setGravity(Gravity.CENTER_VERTICAL);
         item.setPadding(px(18), px(14), px(18), px(14));
@@ -947,7 +964,9 @@ public class SettingsActivity extends Activity {
         TextView label = text(item, 20, TEXT);
         label.setText(name);
         label.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        text(item, 20, accent).setText(mark);
+        TextView end = text(item, 20, accent);
+        end.setText(mark);
+        return end;
     }
 
     private ScrollView scrolling(View content) {

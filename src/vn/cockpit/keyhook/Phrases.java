@@ -80,7 +80,7 @@ final class Phrases {
         all.add(new Command(Config.SAY_QUIETER, "Giảm âm lượng", "giảm âm lượng", "giảm âm thanh", "vặn nhỏ lại", "nhỏ lại", "nhỏ xuống", "bớt tiếng lại",
                 "cho nhỏ lại", "mở nhỏ lại", "nhỏ tiếng lại"));
         addVehicle(all);
-        all.add(new Command(Config.NONE, "Thôi", "thôi", "hủy", "bỏ qua", "không có gì"));
+        all.add(new Command(Config.NONE, "Thôi", "thôi", "hủy", "bỏ qua", "không có gì", "tạm biệt", "thôi không nói nữa", "không nói chuyện nữa", "nghỉ nói chuyện"));
         return all;
     }
 
@@ -210,16 +210,7 @@ final class Phrases {
         if (p.contains("facebook.katana")) add(names, "facebook", "phây búc", "phây");
         if (p.contains("netflix")) add(names, "netflix", "nét phờ lích", "nét phích");
         if (p.contains("carplay") || l.contains("carplay")) add(names, "carplay", "ca lây", "car play");
-        if (p.contains("anthropic.claude")) add(names, "claude", "cloud", "cờ lốt", "clốt", "cờ lau", "lo");
         if (p.contains("settings") && l.contains("cai dat")) add(names, "cài đặt");
-        return names;
-    }
-
-    /** Các câu rủ Claude nói chuyện, chỉ nghe khi người lái chọn có tâm sự với Claude. */
-    static List<String> chat() {
-        List<String> names = new ArrayList<>();
-        add(names, "nói chuyện", "nói chuyện với claude", "nói chuyện với cờ lốt", "nói chuyện với ai", "trò chuyện", "theo truyện", "nói chuyện với nhau", "tâm sự",
-                "tâm sự với claude", "gọi claude", "claude ơi", "gọi cờ lốt", "buồn quá nói chuyện đi", "tâm sự với cờ lốt", "tâm sự với ai");
         return names;
     }
 
@@ -242,14 +233,15 @@ final class Phrases {
         Matcher turned = TURNED.matcher(String.join(" ", said)); // "điều hòa tắt đi"
         if (turned.matches()) said = words((turned.group(1).equals("tat") ? "tắt" : "bật") + " điều hòa");
         if (COLD.matcher(String.join(" ", said)).matches()) said = words("lạnh quá"); // "rét quá" nghe na ná "mệt quá"
+        String seat = seat(heard, String.join(" ", said));
+        if (seat != null) said = words(seat);
         Command number = numbered(said);
         String plain = String.join(" ", said);
         // "Bật máy lạnh hai mươi bốn độ" là hai việc: chỉ để độ thì máy lạnh đang tắt vẫn tắt.
         if (number != null && !number.action.contains(Vehicle.fan(1).split("=")[0]) && AC_ON.matcher(plain).find())
-            return new Command(Vehicle.together(Arrays.asList(Vehicle.power(true), number.action)), "Bật điều hòa, " + number.title);
+            return new Command(Vehicle.together(Arrays.asList(Vehicle.power(true), number.action)), join(Arrays.asList("Bật điều hòa", number.title)));
         if (number != null) return number;
         if (BROKEN.matcher(plain).find()) return null;
-        if (TO_CLAUDE.matcher(plain).find()) for (Command c : commands) if (c.action.contains("anthropic.claude")) return c;
         if (OTHER_PARTS.matcher(plain).find()) return null;
         Command several = several(THEN.split(plain), commands);
         if (several == null && (VERB.matcher(said[0]).matches() || plain.contains(" gio muc "))) several = several(NEXT_VERB.split(plain), commands);
@@ -277,18 +269,29 @@ final class Phrases {
     }
 
     private static final Pattern AC_ON = Pattern.compile("^(?:\\w+ ){0,2}(?:bat|mo) (?:cai )?(?:dieu hoa|may lanh)\\b"),
-            BROKEN = Pattern.compile("\\b(?:hu|hong|ket|rach) (?:roi|mat|qua)\\b|\\bkeu .*\\bkia$"),
-            TO_CLAUDE = Pattern.compile("^(?:hoi|keu|goi|nho|noi (?:chuyen )?voi|tam su voi) (?:claude|cloud|class|clot|clo|co lot|co lau|co lop)\\b|\\b(?:noi chuyen|tam su) voi lo$");
+            BROKEN = Pattern.compile("\\b(?:hu|hong|ket|rach) (?:roi|mat|qua)\\b|\\bkeu .*\\bkia$");
     private static final Pattern UP_GLASS = Pattern.compile("len (?:cua )?kinh(?: (?:di|lai|len|nha|nhe))?");
     private static final Pattern REASON_LAST = Pattern.compile("((?:bat|tat|mo|dong|ha|keo|giam|tang|lay) .*\\S)(?: di| nha| len| lai)? (?:nong|lanh|on|bui|nang|gio|mua|buon|chan|met) (?:qua|roi)(?: di)?");
     private static final Pattern CAM = Pattern.compile("(mo|bat|xem|tat|dong) cam(?: (?:di|len|lai|coi|nha|nhe))?");
     private static final Pattern TURNED = Pattern.compile("(?:cai )?(?:dieu hoa|may lanh) (bat|tat|mo)(?: (?:di|len|lai|coi|nha|nhe|giup|gium))*"),
             COLD = Pattern.compile("ret(?: (?:qua|the|ghe|roi|nhi|nha))*");
     private static final Pattern VERB = Pattern.compile("bat|tat|mo|dong|ha|keo|giam|tang|he|lay|de|chinh");
+    private static final String SEAT = "(?:^| )(?:ghế(?: (?!mát)\\S+){0,2} X (?:quá|ghê|rồi|thế|dữ|teo|cóng|buốt|ngắt|tanh|ran|rát|hổi)|(?:mông|đít)(?: \\S+){0,2} X|X (?:cả |hết )?(?:mông|đít))(?: |$)";
+    private static final Pattern SEAT_COLD = Pattern.compile(SEAT.replace("X", "lạnh")), SEAT_HOT = Pattern.compile(SEAT.replace("X", "nóng"));
+
+    /** "Ghế lạnh quá", "nóng mông quá": than cái ghế chứ không phải than cả xe. Phải có dấu: "mong trời lạnh" là chuyện khác. */
+    private static String seat(String heard, String plain) {
+        if (NOT_ORDER.matcher(plain).find()) return null;
+        for (String word : plain.split(" ")) if (VERB.matcher(word).matches()) return null; // nói rõ muốn gì rồi
+        String s = heard.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
+        String order = SEAT_COLD.matcher(s).find() ? "bật sưởi ghế" : SEAT_HOT.matcher(s).find() ? "bật ghế mát" : null;
+        return order == null ? null : order + (s.contains("phụ") ? " bên phụ" : "");
+    }
+
     private static final int MOST_REASON = 4;
 
     /** Những thứ của xe mà app không điều khiển: nghe ra mấy chữ này thì đừng đoán sang việc khác. */
-    private static final Pattern OTHER_PARTS = Pattern.compile("\\b(?:den|xi nhan|gat nuoc|gat mua|coi xe|cop|may xe|cua xe|cua sau|dong co|chuong|mo mat|giam can|lam gi|tai sao|the nao)\\b");
+    private static final Pattern OTHER_PARTS = Pattern.compile("\\b(?:den|xi nhan|gat nuoc|gat mua|coi xe|cop|may xe|cua xe|cua sau|dong co|chuong|mo mat|giam can|giam sat|lam gi|tai sao|the nao)\\b");
     private static final Pattern THEN = Pattern.compile(" (?:roi|va|xong|sau do|dong thoi)(?: (?:roi|thi))? ");
     /** Nói liền một mạch: "đóng hết kính bật điều hòa rồi để hai mươi bốn độ". */
     private static final Pattern NEXT_VERB = Pattern.compile(" (?:(?:roi|va|xong) )?(?=(?:bat|tat|mo|dong|de|ha|gio muc|quat muc) )");
@@ -308,7 +311,14 @@ final class Phrases {
             titles.add(c.title);
         }
         if (actions.size() == 1) return new Command(actions.get(0), titles.get(0));
-        return new Command(Vehicle.together(actions), String.join(", ", titles));
+        return new Command(Vehicle.together(actions), join(titles));
+    }
+
+    /** "Đóng hết kính, bật điều hòa": nhiều việc thì đọc như một câu. */
+    private static String join(List<String> titles) {
+        StringBuilder all = new StringBuilder(titles.get(0));
+        for (String t : titles.subList(1, titles.size())) all.append(", ").append(t.substring(0, 1).toLowerCase(Locale.ROOT)).append(t.substring(1));
+        return all.toString();
     }
 
     private static final Pattern LOUD = Pattern.compile("\\b(?:lon len|to|am|tieng|nhac)\\b");
@@ -319,7 +329,7 @@ final class Phrases {
         if (found != null && found.action.startsWith(Vehicle.PREFIX) && !forVehicle(plain, found.action)) return null;
         // "Tắt điện thoại đi" mà máy có app Điện thoại: không phải là mở.
         if (found != null && found.action.startsWith(Config.APP_PREFIX) && NOT_OPEN.matcher(plain).find()) return null;
-        // "Mở Claude lên" hay nghe thành "mở lo lên", suýt giống "mở to lên".
+        // "Mở lo lên" suýt giống "mở to lên".
         if (found != null && Config.SAY_LOUDER.equals(found.action) && !LOUD.matcher(plain).find()) return null;
         return found;
     }
@@ -419,8 +429,10 @@ final class Phrases {
 
     // ---------------- lệnh do Gemini chọn ----------------
 
-    private static final Pattern TITLE_DEGREES = Pattern.compile("Nhiệt độ (\\d{2})°"), TITLE_FAN = Pattern.compile("Gió mức (\\d{1,2})"),
-            TITLE_PART = Pattern.compile("(Mở .+) (\\d{1,2})%"), TITLE_APP = Pattern.compile("Mở app (.+)");
+    /** Soát trên tên đã bỏ dấu: lâu lâu Gemini viết "Tat dieu hoa", "Tăng 1 degree", "Tăng độ". */
+    private static final Pattern TITLE_DEGREES = Pattern.compile("nhiet do (\\d{2})(?:°| do)?"), TITLE_FAN = Pattern.compile("gio muc (\\d{1,2})"),
+            TITLE_BY = Pattern.compile("(tang|giam) (?:([1-9]) ?[^\\s\\d]{1,8}|(?:nhiet )?do)"),
+            TITLE_PART = Pattern.compile("(mo .+) (\\d{1,2})%"), TITLE_APP = Pattern.compile("mo app (.+)");
     /** Câu có ý cấm: "đừng mở cửa sổ trời". Gemini có hiểu ngược thì cũng không được động tới kính. */
     private static final Pattern FORBIDS = Pattern.compile("\\b(?:dung|khong|khoan|chua|cam|thoi)\\b");
 
@@ -429,6 +441,7 @@ final class Phrases {
         StringBuilder all = new StringBuilder();
         for (Command c : builtIn()) if (!Config.NONE.equals(c.action)) all.append(c.title).append('\n');
         return all + "Nhiệt độ N° (N từ " + Vehicle.COOLEST + " tới " + Vehicle.WARMEST + ", ví dụ: Nhiệt độ 24°)\n"
+                + "Tăng N độ, Giảm N độ (N từ 1 tới 9, ví dụ: Giảm 2 độ)\n"
                 + "Gió mức N (N từ 1 tới " + Vehicle.MAX_FAN + ", ví dụ: Gió mức 3)\n"
                 + "Thêm N% sau lệnh mở kính, cửa sổ trời, rèm để chỉ mở một phần (ví dụ: Mở kính lái 50%)\n"
                 + "Mở app T (T là tên app người nói nhắc tới, ví dụ: Mở app YouTube)\n";
@@ -457,37 +470,49 @@ final class Phrases {
             names.add(names.remove(at));
         }
         for (Command c : picked) if (!c.action.startsWith(Vehicle.PREFIX)) return null; // làm chung một lượt thì chỉ có việc của xe
-        return new Command(Vehicle.together(actions), String.join(", ", names));
+        return new Command(Vehicle.together(actions), join(names));
     }
 
     private static Command titled(String title, List<Command> commands) {
-        for (Command c : commands) if (c.title.equalsIgnoreCase(title) && !Config.NONE.equals(c.action)) return c;
-        Matcher m = TITLE_DEGREES.matcher(title);
+        String plain = bare(title);
+        for (Command c : commands) if (bare(c.title).equals(plain) && !Config.NONE.equals(c.action)) return c;
+        Matcher m = TITLE_DEGREES.matcher(plain);
         if (m.matches()) {
             int n = Integer.parseInt(m.group(1));
-            return n < Vehicle.COOLEST || n > Vehicle.WARMEST ? null : new Command(Vehicle.temperature(n), title);
+            return n < Vehicle.COOLEST || n > Vehicle.WARMEST ? null : new Command(Vehicle.temperature(n), "Nhiệt độ " + n + "°");
         }
-        m = TITLE_FAN.matcher(title);
+        m = TITLE_BY.matcher(plain);
+        if (m.matches()) {
+            int n = m.group(2) == null ? 1 : Integer.parseInt(m.group(2));
+            boolean up = m.group(1).equals("tang");
+            return new Command(Vehicle.warmer(up ? n : -n), (up ? "Tăng " : "Giảm ") + n + " độ");
+        }
+        m = TITLE_FAN.matcher(plain);
         if (m.matches()) {
             int n = Integer.parseInt(m.group(1));
-            return n < 1 || n > Vehicle.MAX_FAN ? null : new Command(Vehicle.fan(n), title);
+            return n < 1 || n > Vehicle.MAX_FAN ? null : new Command(Vehicle.fan(n), "Gió mức " + n);
         }
-        m = TITLE_PART.matcher(title);
+        m = TITLE_PART.matcher(plain);
         if (m.matches()) {
             Command whole = titled(m.group(1), commands);
-            return whole == null || !Vehicle.opensGlass(whole.action) || Integer.parseInt(m.group(2)) == 0 ? null
-                    : new Command(Vehicle.partly(whole.action, Integer.parseInt(m.group(2))), title);
+            int n = Integer.parseInt(m.group(2));
+            return whole == null || !Vehicle.opensGlass(whole.action) || n == 0 ? null
+                    : new Command(Vehicle.partly(whole.action, n), whole.title + " " + n + "%");
         }
-        m = TITLE_APP.matcher(title);
+        m = TITLE_APP.matcher(plain);
         if (!m.matches()) return null;
-        Command app = closest(words("mở " + m.group(1)), commands);
+        Command app = closest(words("mo " + m.group(1)), commands);
         return app != null && opensApp(app) ? app : null;
     }
 
-    /** Bỏ dấu, bỏ chữ hoa, tách từng tiếng. Dấu thanh là thứ bộ nhận giọng hay nghe lẫn nhất. */
+    /** Bỏ dấu, bỏ chữ hoa. */
+    private static String bare(String s) {
+        return MARKS.matcher(Normalizer.normalize(s.toLowerCase(Locale.ROOT), Normalizer.Form.NFD)).replaceAll("").replace('đ', 'd');
+    }
+
+    /** Tách từng tiếng, bỏ dấu: dấu thanh là thứ bộ nhận giọng hay nghe lẫn nhất. */
     static String[] words(String s) {
-        String plain = MARKS.matcher(Normalizer.normalize(s.toLowerCase(Locale.ROOT), Normalizer.Form.NFD)).replaceAll("")
-                .replace('đ', 'd');
+        String plain = bare(s);
         plain = NOT_WORDS.matcher(plain).replaceAll(" ").trim();
         plain = NUMBER_360.matcher(plain).replaceAll("360");
         plain = plain.replace("ca me ra", "camera").replace("cam ra", "camera").replace("google maps", "google map").replace("you tube", "youtube");

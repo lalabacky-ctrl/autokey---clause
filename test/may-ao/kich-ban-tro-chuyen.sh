@@ -1,0 +1,89 @@
+#!/bin/bash
+# Trò chuyện với Gemini giả (GeminiGia). Nhóm "that" đọc bằng giọng thật (chậm), các nhóm khác dùng giọng giả GiongGia: kich-ban-tro-chuyen.sh <thư mục mô hình> <thư mục tiếng nói> <thư mục giọng đọc>
+ADB=$ANDROID_HOME/platform-tools/adb; APP=com.flyme.auto.keyserver; NHA=/data/user_de/0/$APP/files; hong=0
+K='cmd activity broadcast -a test.fakecar.KEY --ei prop 1090651392 --ei clicks 1 --ei hold 80 --ei gap 100'
+LOI='noi:Chào bạn, hôm nay đi đâu vậy? Lái xe cẩn thận nha.'; CHUYEN=khong-phai-lenh; T=$NHA/tieng
+$ADB shell "setprop ctl.stop goldfish-logcat; rm -rf $NHA/giong-doc; mkdir -p $NHA/giong-noi $T $NHA/giong-doc"
+$ADB push -q "$1/." $NHA/giong-noi/ && $ADB push -q "$2/." $T/ && $ADB push -q "$3/tokens.txt" "$3/vi_VN-vais1000-medium.onnx" "$3/espeak-ng-data" $NHA/giong-doc/
+$ADB shell "echo -n gia-gia-gia-gia-gia-gia-gia > $NHA/gemini; chown -R system:system $NHA; chmod 600 $NHA/gemini; restorecon -R $NHA
+  settings put global autokey_voice_1 nghe_lenh; settings put global autokey_giong_noi xong; settings put global autokey_giong_doc xong; settings delete global autokey_tro_chuyen
+  settings put global autokey_gemini co; settings put global test_doc 1; settings delete global test_xe; input keyevent HOME" >/dev/null
+# "logcat -c" có khi xóa không hết (máy bận, có người đang đọc), nên mỗi bài ghi một mốc rồi chỉ xét từ mốc đó.
+MOI="logcat -c; log -t AutoKeyThu ==moi=="
+nk() { $ADB logcat -d -v ${1:-raw} | awk '/==moi==/{s="";next}{s=s $0 "\n"}END{printf "%s", s}'; }
+cho() { $ADB shell "for i in \$(seq 1 ${2:-900}); do logcat -d -v raw | tac | sed '/==moi==/q' | grep -qE '$1' && break; sleep 0.5; done"; }
+# noi <Gemini trả lời từng lượt, cách nhau bằng |> <file tiếng từng lượt>
+noi() { local t=""; for f in ${@:2}; do [ $f = - ] && t+="|-" || t+="|$T/$f.wav"; done; $ADB shell "$MOI; settings put global test_gemini '$1'; settings put global test_tieng '${t#|}'; $K >/dev/null"; }
+xet() { # tên, phải có (đúng thứ tự, cách nhau bằng @), không được có, app phải đang hiện
+  local log loi="" rest can n; log=$(nk | grep -vE "Fatal signal.*\(cmd\)") # cmd là công cụ giả bấm nút, Android 9 đôi khi sập lúc nó thoát
+  rest=$log; IFS=@ read -ra can <<<"$2"
+  for c in "${can[@]}"; do n=$(grep -nE -m1 "$c" <<<"$rest" | cut -d: -f1); [ -z "$n" ] && loi+=" thiếu: $c" || rest=$(tail -n +$((n + 1)) <<<"$rest"); done
+  [ -n "$3" ] && grep -qE "$3" <<<"$log" && loi+=" không được có: $(grep -m1 -E "$3" <<<"$log")"
+  grep -qE "FATAL EXCEPTION|Fatal signal|ANR in com.flyme" <<<"$log" && loi+=" sập: $(grep -m1 -A2 -E "FATAL EXCEPTION|Fatal signal|ANR in com.flyme" <<<"$log" | tr '\n' ' ')"
+  [ -n "$4" ] && ! $ADB shell dumpsys activity activities | grep -m1 mResumedActivity | grep -q "$4" && loi+=" app đang hiện không phải $4"
+  if [ -z "$loi" ]; then echo "ĐẠT   $1"; else echo "HỎNG  $1 | $loi"; hong=$((hong + 1)); grep -E "^(nghe:|đọc:|Gemini|thẻ giọng|hỏi lại|Xe:|báo:|không )" <<<"$log" | tail -12 | sed 's/^/        /'; fi
+}
+dem() { [ "$(nk | grep -cE "$2")" = "$3" ] && echo "ĐẠT   $1" || { echo "HỎNG  $1 | đếm được $(nk | grep -cE "$2")"; hong=$((hong + 1)); }; }
+XONG="thẻ giọng nói: Nói chuyện xong"
+goi() { $ADB emu gsm call 5550100 >/dev/null; cho "có điện thoại" 60; }
+thoi_goi() { $ADB emu gsm cancel 5550100 >/dev/null; sleep 4; }
+co_ban() {
+  noi "$LOI" $CHUYEN -; cho "$XONG"; sleep 2
+  xet "Nói chuyện phiếm: Gemini trả lời thành tiếng, nghe tiếp, im thì thôi" "nghe: @đọc: Chào bạn@đọc: Lái xe@$XONG" "gửi xe|Không rõ lệnh"
+  $ADB shell dumpsys audio | sed -n '/Audio Focus stack/,/^$/p' | grep -q "pack: $APP" && { echo "HỎNG  Nói xong thì trả tiếng lại cho nhạc"; hong=$((hong + 1)); } || echo "ĐẠT   Nói xong thì trả tiếng lại cho nhạc"
+  noi "$LOI|noi:Ừ, vậy cũng vui." $CHUYEN $CHUYEN -; cho "$XONG"; sleep 1
+  xet "Nói qua nói lại hai lượt" "đọc: Chào@nghe: @đọc: Ừ, vậy@$XONG" "gửi xe"
+  noi "$LOI" $CHUYEN nong-qua -; cho "$XONG"; sleep 1
+  xet "Đang trò chuyện mà ra lệnh cho xe: làm rồi nghe tiếp" "đọc: @Xe: nhiệt độ@$XONG" ""
+  noi "$LOI|Bật điều hòa" $CHUYEN $CHUYEN -; cho "$XONG"; sleep 1
+  xet "Đang trò chuyện, Gemini hiểu câu sau là lệnh: làm rồi nghe tiếp" "đọc: @Gemini: .Bật điều hòa@Xe: điều hòa bật@$XONG" ""
+  noi "$LOI" $CHUYEN mo-noc -; cho "$XONG"; sleep 1
+  xet "Đang trò chuyện đòi mở cửa sổ trời: vẫn hỏi lại, không bấm thì không mở" "đọc: @hỏi lại: Mở@$XONG" "gửi xe"
+}
+ngat() {
+  noi "$LOI" $CHUYEN $CHUYEN; cho "đọc: "; $ADB shell "sleep 1; $K >/dev/null"; sleep 9
+  xet "Đang nghe trả lời mà bấm nút: thôi liền" "đọc: @$XONG" "gửi xe"; dem "...và không tự nghe tiếp" "^nghe: " 1
+  noi "$LOI" $CHUYEN youtube; cho "START u0 .*test.youtube" 200; sleep 12
+  xet "Đang trò chuyện mà “mở YouTube”: mở rồi thôi nghe" "đọc: @START u0 .*test.youtube" "" test.youtube; dem "...không tự nghe tiếp" "^nghe: " 2
+  $ADB shell input keyevent HOME; noi "$LOI|429" $CHUYEN $CHUYEN -; cho "Gemini hết lượt"; sleep 8
+  xet "Đang trò chuyện thì Gemini hết lượt: báo rõ rồi thôi" "đọc: @Không rõ lệnh. Gemini hết lượt" "gửi xe"; dem "...không tự nghe tiếp" "^nghe: " 2
+  $ADB shell "kill \$(pidof $APP:autokey_noi); sleep 2"
+  $ADB shell "f=$T/$CHUYEN.wav; cat \$f > $T/dai.wav; for i in 1 2 3 4 5 6; do tail -c +45 \$f >> $T/dai.wav; done; chown system:system $T/dai.wav; restorecon $T/dai.wav" # nói liền 15 giây
+  noi "$LOI Đường còn xa, cứ thong thả mà đi. Khi nào mệt thì tấp vào nghỉ một chút, uống miếng nước rồi đi tiếp. Tới nơi trễ một chút cũng không sao đâu." $CHUYEN $CHUYEN; cho "đọc: "; goi; sleep 4
+  xet "Có điện thoại gọi tới lúc đang trả lời: im ngay, thôi nghe" "đọc: @có điện thoại" "$XONG"; dem "...không tự nghe tiếp" "^nghe: " 1; thoi_goi
+  noi "$LOI" $CHUYEN dai; cho "đọc: Lái"; sleep 5; goi; sleep 4
+  xet "Có điện thoại gọi tới lúc đang nghe: thôi nghe" "đọc: Lái@có điện thoại" "$XONG"; dem "...không gửi gì cho Gemini" "^Gemini: " 1; thoi_goi
+  noi "$LOI" dai; sleep 1; goi; sleep 4
+  xet "Vừa bấm nút thì có điện thoại: thôi nghe" "có điện thoại" "nghe: |gửi xe"; thoi_goi
+}
+chen() { # app chỉ đường nói chen vào
+  local CHEN='cmd activity broadcast -a test.fakecar.CHEN --ei ms 6000 >/dev/null'
+  noi "$LOI" $CHUYEN -; cho "đọc: Chào"; $ADB shell "$CHEN"; cho "$XONG"; sleep 1
+  xet "Đang trả lời mà app chỉ đường nói chen vào: nhường, rồi đọc tiếp cho hết" "đọc: Chào@app khác nói chen vào@app khác nói xong@$XONG" "gửi xe"
+  xet "...và có đọc hết" "đọc: Chào@đọc: Lái xe" ""
+  $ADB shell "(head -c 115244 $T/im-lang.wav; tail -c +45 $T/youtube.wav) > $T/tre.wav; chown system:system $T/tre.wav; restorecon $T/tre.wav; input keyevent HOME" # im 3,6 giây rồi mới nói
+  noi trong tre; cho "requestAudioFocus.*req=4" 120; $ADB shell "$CHEN"; cho "thẻ giọng nói: Không"; sleep 2
+  xet "App chỉ đường nói “mở YouTube” lúc đang nghe: không tưởng lầm là người lái" "app khác nói chen vào@thẻ giọng nói: Không" "START u0 .*test.youtube"
+  noi trong tre; cho "START u0 .*test.youtube|thẻ giọng nói: Không"; sleep 2
+  xet "...còn người lái nói đúng câu đó thì mở" "START u0 .*test.youtube" "app khác nói chen vào"; $ADB shell input keyevent HOME
+}
+that() { # giọng đọc thật, chờ lâu
+  $ADB shell "settings delete global test_doc; kill \$(pidof $APP:autokey_noi); sleep 2"
+  noi "$LOI" $CHUYEN -; cho "$XONG" 2400; sleep 2
+  xet "Giọng đọc thật: đọc hết câu trả lời rồi nghe tiếp" "nghe: @đọc: Chào bạn@đọc: Lái xe@$XONG" "gửi xe|Không rõ lệnh"
+  $ADB shell "settings put global test_doc 1; kill \$(pidof $APP:autokey_noi); sleep 2"
+}
+tat() {
+  $ADB shell "input keyevent HOME; settings put global autokey_tro_chuyen 0"; noi "$LOI" $CHUYEN; cho "Không rõ lệnh"; sleep 2
+  xet "Tắt trò chuyện: câu chuyện phiếm thì đứng yên" "Không rõ lệnh" "đọc: "
+  $ADB shell "settings delete global autokey_tro_chuyen; mv $NHA/giong-doc $NHA/cat"; noi "$LOI" $CHUYEN; cho "Không rõ lệnh"; sleep 2
+  xet "Mất giọng đọc: vẫn ra lệnh, không sập" "Không rõ lệnh" "đọc: "
+  $ADB shell "settings delete global test_doc; mv $NHA/cat $NHA/giong-doc; cp -rp $NHA/giong-doc $NHA/cat; f=$NHA/giong-doc/vi_VN-vais1000-medium.onnx; n=\$(stat -c %s \$f); head -c \$n /dev/zero > \$f; kill \$(pidof $APP:autokey_noi); sleep 3"
+  for i in 1 2 3; do noi "$LOI" $CHUYEN; sleep 35; done; noi "$LOI" nong-qua; cho "Xe: |Không "; sleep 1
+  xet "Giọng đọc hỏng ruột: ra lệnh vẫn được" "Xe: nhiệt độ" ""
+  [ "$($ADB shell settings get global autokey_giong_doc)" != xong ] && echo "ĐẠT   ...và Cài đặt bảo tải lại" || { echo "HỎNG  ...Cài đặt vẫn ghi là tốt"; hong=$((hong + 1)); }
+  $ADB shell "rm -rf $NHA/giong-doc; mv $NHA/cat $NHA/giong-doc; settings put global autokey_giong_doc xong"
+}
+for p in ${@:4}; do $p; done; [ $# -lt 4 ] && { co_ban; ngat; chen; that; tat; }
+$ADB shell "for k in autokey_gemini autokey_giong_doc autokey_tro_chuyen test_gemini test_tieng test_doc; do settings delete global \$k; done; rm -rf $NHA/gemini $NHA/giong-doc" >/dev/null
+[ $hong = 0 ] && echo "Tất cả đều đạt." || echo "$hong tình huống hỏng."; exit $((hong > 0))

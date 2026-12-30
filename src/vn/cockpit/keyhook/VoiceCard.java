@@ -20,18 +20,18 @@ import android.view.View;
  * đổi cỡ cửa sổ giữa chừng thì hình bị giật.
  */
 final class VoiceCard extends View {
-    /** Đang nghe; đang hiểu hoặc chờ xe làm; hỏi lại; xe làm rồi; không được; chỉ báo cho biết. */
-    static final int LISTEN = 0, BUSY = 1, ASK = 2, DONE = 3, FAIL = 4, INFO = 5;
+    /** Đang nghe; đang hiểu hoặc chờ xe làm; hỏi lại; xe làm rồi; không được; chỉ báo cho biết; đang đọc câu trả lời. */
+    static final int LISTEN = 0, BUSY = 1, ASK = 2, DONE = 3, FAIL = 4, INFO = 5, TALK = 6;
     /** Biến đi mất chừng này. */
     static final long LEAVE_MS = 200;
 
-    private static final int[] COLORS = {0xFFB58CFF, 0xFFB58CFF, 0xFFFFB454, 0xFF4CD08A, 0xFFFF7A6B, 0xFF8C96AB};
+    private static final int[] COLORS = {0xFFB58CFF, 0xFFB58CFF, 0xFFFFB454, 0xFF4CD08A, 0xFFFF7A6B, 0xFF8C96AB, 0xFF3CCFC0};
     private static final int BLUE = 0xFF5B8CFF, TEAL = 0xFF3CCFC0;
     private static final int TEXT = 0xFFF2F4F8, MUTED = 0xFFA3ACBE, TOP = 0xF71E2536, BOTTOM = 0xF7121724;
     private static final long ENTER_MS = 260, CHANGE_MS = 280, MARK_MS = 320;
 
     /** Cỡ của cửa sổ và của thẻ, tính theo màn hình cao 720. */
-    private static final float WIDTH = 760, HEIGHT = 170, EDGE = 16, PILL = 88, ORB = 54, PAD = 17, TEXT_MAX = 440, RIGHT = 32;
+    private static final float WIDTH = 760, HEIGHT = 170, EDGE = 16, PILL = 88, ORB = 54, PAD = 17, TEXT_MAX = 440, TALK_MAX = 570, RIGHT = 32;
     /** Dải sóng âm: mỗi vạch là một nhịp 50 ms của micro. */
     private static final int BARS = 30;
     private static final float BAR = 3.2f, GAP = 3f, WAVE = BARS * (BAR + GAP), WAVE_GAP = 26, WAVE_TALL = 44;
@@ -86,7 +86,7 @@ final class VoiceCard extends View {
         fromWidth = mix(fromWidth, width, at);
         fromHeight = mix(fromHeight, height, at);
         fromColor = blend(fromColor, color, at);
-        if (state == LISTEN && this.state != LISTEN) {
+        if ((state == LISTEN || state == TALK) && this.state != state) {
             java.util.Arrays.fill(levels, 0);
             loud = 0;
             levelAt = now;
@@ -95,8 +95,8 @@ final class VoiceCard extends View {
         askFor = lasts;
         askUntil = now + lasts;
         color = COLORS[state];
-        title = lay(titleText, big, TEXT_MAX);
-        more = moreText.isEmpty() ? null : lay(moreText, small, TEXT_MAX);
+        title = lay(titleText, state == TALK ? small : big, state == TALK ? TALK_MAX : TEXT_MAX);
+        more = moreText.isEmpty() ? null : lay(moreText, small, state == TALK ? TALK_MAX : TEXT_MAX);
         float words = Math.max(wide(title), more == null ? 0 : wide(more));
         float tall = title.getHeight() + (more == null ? 0 : more.getHeight() + 3 * unit);
         width = (PAD + ORB + PAD + RIGHT) * unit + words + (state == LISTEN ? (WAVE_GAP + WAVE) * unit : 0);
@@ -169,6 +169,7 @@ final class VoiceCard extends View {
         float x = left + (PAD + ORB + PAD) * unit, tall = title.getHeight() + (more == null ? 0 : more.getHeight() + 3 * unit);
         canvas.translate(x, orbY - tall / 2);
         big.setColor(alpha(TEXT, words));
+        if (state == TALK) small.setColor(alpha(TEXT, words));
         title.draw(canvas);
         if (more != null) {
             canvas.translate(0, title.getHeight() + 3 * unit);
@@ -180,7 +181,7 @@ final class VoiceCard extends View {
         canvas.restoreToCount(layer);
 
         if (state == BUSY && in == 1 && change == 1 && out == 0) postInvalidateDelayed(33); // chip đang bận hiểu câu nói, vẽ thưa thôi
-        else if (in < 1 || change < 1 || out > 0 || state == LISTEN || state == ASK || now - changedAt < CHANGE_MS + MARK_MS) postInvalidateOnAnimation();
+        else if (in < 1 || change < 1 || out > 0 || state == LISTEN || state == ASK || state == TALK || now - changedAt < CHANGE_MS + MARK_MS) postInvalidateOnAnimation();
     }
 
     /** Nền tối, viền mảnh, ánh màu nhẹ tỏa ra từ bên trái. Bóng là mấy viền mờ chồng nhau: rẻ hơn làm nhòe thật. */
@@ -206,7 +207,7 @@ final class VoiceCard extends View {
 
     private void orb(Canvas canvas, float x, float y, int tint, long now) {
         float r = ORB / 2 * unit;
-        if (state == LISTEN) { // quầng sáng thở theo giọng
+        if (state == LISTEN || state == TALK) { // quầng sáng thở theo giọng
             loud += (levels[BARS] - loud) * 0.18f;
             fill.setColor(alpha(tint, 0.14f));
             canvas.drawCircle(x, y, r + (1 + 9 * loud) * unit, fill);
@@ -238,6 +239,12 @@ final class VoiceCard extends View {
                 big.setTextAlign(Paint.Align.LEFT);
                 break;
             }
+            case TALK:
+                for (int i = 0; i < 4; i++) {
+                    float beat = 0.5f + 0.5f * (float) Math.sin(now / 95.0 + i * 1.7), half = (3 + 11 * loud * beat) * unit, at = x + (i - 1.5f) * 8 * unit;
+                    canvas.drawRoundRect(at - 2 * unit, y - half, at + 2 * unit, y + half, 2 * unit, 2 * unit, fill);
+                }
+                break;
             case DONE: tick(canvas, x, y, mark); break;
             case FAIL:
                 canvas.drawLine(x, y - 11 * unit, x, y - 11 * unit + 13 * unit * mark, stroke);

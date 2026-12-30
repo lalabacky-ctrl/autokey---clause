@@ -201,11 +201,11 @@ nho|nhỏ tiếng lại
 nha|về màn hình chính
 nha|về trang chủ
 truoc|quay lại app trước
-claude|nói chuyện với claude đi
-claude|mở claude lên
-claude|tâm sự với tôi đi
-claude|nói chuyện với tôi đi
-claude|tâm sự chút đi
+khong|nói chuyện với gemini đi
+khong|mở gemini lên
+khong|tâm sự với tôi đi
+khong|nói chuyện với tôi đi
+khong|tâm sự chút đi
 yt|mở youtube lên
 yt|mở youtube đi
 map|mở bản đồ lên
@@ -319,10 +319,10 @@ nho|nhỏ lại chút
 nho|giảm âm lượng đi
 nha|ra màn hình chính
 truoc|quay lại ứng dụng trước
-claude|gọi claude đi
-claude|tâm sự với claude
-claude|nói chuyện chút đi
-claude|trò chuyện với tôi
+khong|gọi gemini đi
+khong|tâm sự với gemini
+khong|nói chuyện chút đi
+khong|trò chuyện với tôi
 yt|vào youtube
 yt|bật youtube lên
 map|mở google map
@@ -356,16 +356,16 @@ khong|vừa mới đóng kính mà
 khong|con đừng có nghịch cửa sổ
 g3|trình quạt mức ba
 g3|gió mốc ba
-claude|hỏi claude đi
-claude|hỏi claude chút việc
-claude|cho gặp claude
-claude|kêu claude ra nói chuyện
-claude|mở claude lên
-claude|vào claude
-claude|tao muốn nói chuyện với claude
-claude|buồn quá nói chuyện đi
-claude|nói chuyện với tao đi
-claude|tâm sự chút đi
+khong|hỏi gemini đi
+khong|hỏi gemini chút việc
+khong|cho gặp gemini
+khong|kêu gemini ra nói chuyện
+khong|mở gemini lên
+khong|vào gemini
+khong|tao muốn nói chuyện với gemini
+khong|buồn quá nói chuyện đi
+khong|nói chuyện với tao đi
+khong|tâm sự chút đi
 bat|bật máy lạnh giùm tao
 bat|mày bật điều hòa lên đi
 tat|mày tắt máy lạnh đi
@@ -444,7 +444,7 @@ khong|bật đèn pha lên
 khong|kéo phanh tay lên
 khong|chuyển sang số lùi
 khong|cài số đi
-claude|hỏi claude thời tiết hôm nay
+khong|hỏi gemini thời tiết hôm nay
 khong|đừng bật máy lạnh hai mươi bốn độ
 t24|máy lạnh hai mươi bốn độ
 khong|dương quỳnh
@@ -487,8 +487,8 @@ ghesp1|bật sưởi ghế phụ
 tat+k16:100|tắt máy lạnh rồi hạ kính xuống
 k65536:0+bat|đóng cửa sổ trời bật máy lạnh
 map|chỉ đường đi
-claude|claude ơi
-claude|nói chuyện với claude một chút
+khong|gemini ơi
+khong|nói chuyện với gemini một chút
 cam1|xem camera
 cam0|tắt cam đi
 bai+|bài kế đi
@@ -556,7 +556,7 @@ bat+k1360:0|bật máy lạnh rồi đóng hết kính lại
 t20+g6|hai mươi độ gió mức sáu
 yt|bật youtube coi
 zalo|vô zalo
-claude|cho nói chuyện với claude
+khong|cho nói chuyện với gemini
 cam1|mở camera ba sáu mươi
 cam0|tắt camera ba trăm sáu mươi đi
 bai+|bài khác đi
@@ -589,3 +589,53 @@ khong|tại sao mở kính
 khong|mở được cửa sổ trời không
 khong|mở mắt ra coi
 khong|giảm cân đi
+# app chỉ đường nói chen vào lúc đang nghe
+khong|phía trước có camera phạt nguội
+khong|phía trước có camera giám sát
+khong|có camera đo tốc độ phía trước
+khong|chú ý phía trước có camera
+khong|giới hạn tốc độ sáu mươi ki lô mét trên giờ
+khong|tốc độ tối đa cho phép năm mươi ki lô mét trên giờ
+khong|bạn đang chạy quá tốc độ
+khong|hai trăm mét nữa rẽ phải
+khong|đi thẳng một ki lô mét
+khong|sau ba trăm mét rẽ trái vào đường nguyễn huệ
+khong|tới vòng xuyến đi theo lối ra thứ hai
+khong|phía trước có trạm thu phí
+khong|bắt đầu khu vực đông dân cư
+khong|hết khu vực đông dân cư
+khong|bạn đã đến nơi
+khong|đã tìm thấy đường nhanh hơn
+khong|đoạn đường phía trước đang ùn tắc
+khong|giảm tốc độ phía trước có trường học
+khong|đi vào làn đường bên trái
+khong|quay đầu xe khi có thể
+khong|phía trước có camera giám sát tốc độ
+khong|camera giám sát đèn đỏ phía trước
+khong|đường phía trước đang sửa chữa
+khong|phía trước có chốt kiểm soát
+khong|hãy giữ khoảng cách an toàn
+khong|hãy thắt dây an toàn
+khong|bạn đã lái xe liên tục bốn tiếng
+khong|hãy tập trung lái xe
+khong|đi chậm lại phía trước có tai nạn
+khong|rẽ phải rồi rẽ trái
+# than cái ghế
+ghes1|ghế lạnh quá
+ghes1|ghế lạnh quá mông tao lạnh
+ghes1|cái ghế này lạnh ghê
+ghes1|lạnh mông quá
+ghes1|lạnh đít quá trời
+ghes1|mông tao lạnh ngắt
+ghesp1|ghế phụ lạnh quá
+ghem1|ghế nóng quá
+ghem1|nóng mông quá
+ghem1|ngồi nóng đít quá
+ghem1|ghế da nóng quá
+ghem1|nóng mông quá bật ghế mát đi
+ghes0|nóng mông quá tắt sưởi ghế đi
+ghem0|ghế lạnh quá tắt ghế mát đi
+khong|hôm qua ghế lạnh quá
+khong|sao em lạnh lùng quá vậy
+khong|ghế ở rạp phim lạnh lắm
+khong|bàn ghế nhà tao cũ quá

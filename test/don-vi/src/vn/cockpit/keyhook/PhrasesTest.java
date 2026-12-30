@@ -13,9 +13,9 @@ import java.util.Objects;
 
 /** Đoán lệnh từ câu nghe được. Các câu chệch âm ở đây là bộ nhận giọng nghe ra thật từ giọng đọc máy. */
 public class PhrasesTest {
-    private static final List<Phrases.Command> ALL = commands(true);
+    private static final List<Phrases.Command> ALL = commands();
 
-    private static List<Phrases.Command> commands(boolean chat) {
+    private static List<Phrases.Command> commands() {
         List<Phrases.Command> all = Phrases.builtIn();
         app(all, "com.google.android.youtube", "YouTube");
         app(all, "com.google.android.apps.maps", "Maps");
@@ -24,9 +24,6 @@ public class PhrasesTest {
         app(all, "com.spotify.music", "Spotify");
         app(all, "com.ss.android.ugc.trill", "TikTok");
         app(all, "com.android.settings", "Cài đặt");
-        List<String> claude = Phrases.names("com.anthropic.claude", "Claude");
-        if (chat) claude.addAll(Phrases.chat());
-        all.add(Phrases.openApp("app:com.anthropic.claude", "Claude", claude));
         app(all, "ecarx.music", "Âm nhạc");
         return all;
     }
@@ -111,22 +108,14 @@ public class PhrasesTest {
         for (Phrases.Command c : ALL) assertEquals(c.title, c.title.contains("kính") || c.title.contains("cửa sổ trời"), Vehicle.needsConfirm(c.action));
     }
 
-    @Test public void khongTamSuThiVanRaLenhDuoc() {
-        List<Phrases.Command> plain = commands(false);
-        for (String s : new String[]{"tâm sự", "nói chuyện", "trò chuyện", "nói chuyện với nhau"}) assertNull(s, Phrases.match(s, plain));
-        assertEquals("app:com.anthropic.claude", Phrases.match("mở claude", plain).action);
-        assertEquals(Vehicle.power(true), Phrases.match("bật điều hòa", plain).action);
-    }
-
-    @Test public void noiChuyenVoiClaude() {
-        means("app:com.anthropic.claude", "nói chuyện với claude", "nói chuyện với cờ lốt", "nói chuyện", "tâm sự", "trò chuyện",
-                "tâm sự với cờ lốt", "mở claude", "nói chuyện với", "nói chuyện với nhau", "nói chuyện với clot", "theo truyện",
-                "tâm sự với cờ lốt cuộc");
+    /** Rủ trò chuyện không phải là lệnh: để Gemini trả lời, máy không có Gemini thì báo không rõ. */
+    @Test public void ruTroChuyenKhongPhaiLenh() {
+        means(null, "tâm sự", "nói chuyện", "trò chuyện", "nói chuyện với nhau", "tâm sự với tao đi", "kể chuyện vui đi", "buồn quá nói chuyện đi");
     }
 
     /** Máy có sẵn app tên Camera, Nhạc: nói "mở camera" vẫn là camera 360. */
     @Test public void lenhCoSanDuocUuTien() {
-        List<Phrases.Command> more = commands(true);
+        List<Phrases.Command> more = commands();
         app(more, "com.android.camera2", "Camera");
         app(more, "x", "Nhạc");
         assertEquals(Config.SAY_CAMERA_ON, Phrases.match("mở camera", more).action);
@@ -135,7 +124,7 @@ public class PhrasesTest {
     }
 
     @Test public void haiLenhNgangNhauThiThoi() {
-        List<Phrases.Command> two = commands(true);
+        List<Phrases.Command> two = commands();
         app(two, "a", "Nhạc Vàng");
         app(two, "b", "Nhạc Vàng");
         assertNull(Phrases.match("mở nhạc vàng", two));
@@ -182,7 +171,6 @@ public class PhrasesTest {
             case "nho": return Config.SAY_QUIETER;
             case "nha": return Config.GO_HOME;
             case "truoc": return Config.LAST_APP;
-            case "claude": return "app:com.anthropic.claude";
             case "yt": return "app:com.google.android.youtube";
             case "map": return "app:com.google.android.apps.maps";
             case "zalo": return "app:com.zing.zalo";

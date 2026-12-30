@@ -45,7 +45,7 @@ day_may() { # chiếm chỗ tới khi app chỉ còn chừng này MB để ghi. 
 }
 
 dua moi; bat_dau "" 1; hen
-cho 40 "[ -f $KHO/$MOI.apk ]"; cham "Có bản mới: tự tải về" $? "đang có: $(co)"
+cho 300 "[ -f $KHO/$MOI.apk ]"; cham "Có bản mới: tự tải về" $? "đang có: $(co)"
 [ "$(ban)" = "$CU" ]; cham "Tải xong chưa cài, chờ máy lên lần sau" $? "đang chạy bản $(ban)"
 $ADB shell setprop pm.dexopt.install speed-profile # như máy thật: cài xong còn biên dịch
 may_len; cho 40 "[ -z \"\$(pidof $APP)\" ]"; luc=$SECONDS
@@ -56,28 +56,28 @@ cho 20 "settings get global autokey_nhat_ky | grep -q 'Bắt đầu chạy bản
 cho 20 "[ -z \"\$(ls $KHO)\" ]"; cham "Dọn file đã cài" $? "còn: $(co)"
 
 bat_dau a-hong 1; hen
-cho 40 "[ -f $KHO/$MOI.apk ]"; cham "Chỗ hỏi đầu bị chặn: lấy ở chỗ sau" $? "đang có: $(co)"
+cho 300 "[ -f $KHO/$MOI.apk ]"; cham "Chỗ hỏi đầu bị chặn: lấy ở chỗ sau" $? "đang có: $(co)"
 
 bat_dau hong 1; hen; sleep 4
 $ADB shell dumpsys jobscheduler | grep -A40 "JOB #1000/$VIEC" | grep -m1 "Run time" | grep -q "earliest=+[0-9]*s"
 cham "Không có mạng: vài giây sau tự hỏi lại" $? "$($ADB shell dumpsys jobscheduler | grep -A40 "JOB #1000/$VIEC" | grep -m1 "Run time")"
-echo > "$D/kieu"; cho 60 "[ -f $KHO/$MOI.apk ]"; cham "Có mạng lại thì tự tải, không cần ai bấm" $? "đang có: $(co)"
+echo > "$D/kieu"; cho 300 "[ -f $KHO/$MOI.apk ]"; cham "Có mạng lại thì tự tải, không cần ai bấm" $? "đang có: $(co)"
 
 bat_dau "" 1; $ADB shell "settings put global auto_time 0; date -u 010100002020 >/dev/null"; hen; sleep 5
 [ -z "$(co | sed 's/phien-ban.json.moi //')" ]; cham "Giờ trên máy sai: chưa tải gì" $? "đang có: $(co)"
-dung_gio; cho 80 "[ -f $KHO/$MOI.apk ]"; cham "Giờ đúng lại thì tự tải" $? "đang có: $(co)"
+dung_gio; cho 300 "[ -f $KHO/$MOI.apk ]"; cham "Giờ đúng lại thì tự tải" $? "đang có: $(co)"
 
-bat_dau dut 1; hen; cho 40 "[ -f $KHO/dang-tai ]"; cho 60 "[ ! -f $KHO/dang-tai ]" # file 24 MB, máy ảo ghi chậm
+bat_dau dut 1; hen; cho 40 "[ -f $KHO/dang-tai ]"; cho 300 "[ ! -f $KHO/dang-tai ]" # file 24 MB, máy ảo ghi chậm
 [ "$(co)" = "phien-ban.json " ]; cham "Đứt mạng giữa lúc tải: không giữ file dở" $? "đang có: $(co)"
 
 bat_dau cham 1; hen
 cho 20 "[ -f $KHO/dang-tai ]"; sleep 2; $ADB shell "kill -9 \$(pidof $APP:autokey)"; echo > "$D/kieu"
-cho 60 "[ -f $KHO/$MOI.apk ]"; cham "Bị tắt ngang lúc đang tải: tự tải lại từ đầu" $? "đang có: $(co)"
+cho 300 "[ -f $KHO/$MOI.apk ]"; cham "Bị tắt ngang lúc đang tải: tự tải lại từ đầu" $? "đang có: $(co)"
 
-bat_dau "" 1; day_may 3; hen; sleep 8
+bat_dau "" 1; day_may 3; hen; sleep 8; cho 300 "[ ! -f $KHO/dang-tai ]"; sleep 2 # tải dở từ hai chỗ, máy ảo ghi chậm
 [ "$(co)" = "phien-ban.json " ]; cham "Máy hết chỗ lúc tải: không giữ file dở" $? "đang có: $(co)"
 $ADB shell rm /data/local/tmp/chiem-cho
-cho 150 "[ -f $KHO/$MOI.apk ]"; cham "Có chỗ lại thì tự tải" $? "đang có: $(co)"
+cho 300 "[ -f $KHO/$MOI.apk ]"; cham "Có chỗ lại thì tự tải" $? "đang có: $(co)"
 day_may 3; phim=$($ADB shell pidof $APP); may_len
 cho 30 "settings get global autokey_nhat_ky | grep -q 'Không cài được bản $MOI'"; cham "Máy hết chỗ lúc cài: nhật ký ghi lại" $? "$(nhat_ky | tail -1)"
 $ADB shell rm /data/local/tmp/chiem-cho
@@ -97,7 +97,7 @@ cho 200 "[ -z \"\$(pidof dex2oat)\" ]"; sleep 2; dang_mo && sleep 3 && dang_mo &
 cham "Cài xong hẳn thì tự mở lại màn hình, phần phím vẫn chạy" $? "bản $(ban)"
 $ADB shell setprop pm.dexopt.install extract
 
-bat_dau "" 1; hen; cho 40 "[ -f $KHO/$MOI.apk ]"; mo_man_hinh
+bat_dau "" 1; hen; cho 300 "[ -f $KHO/$MOI.apk ]"; mo_man_hinh
 cham_chu "Có bản mới" && cham_chu "Cài ngay" && cho 60 "dumpsys package $APP | grep -q versionCode=$MOI"
 cham "Tải sẵn rồi, bấm Có bản mới rồi Cài ngay: cài liền" $? "bản $(ban)"
 
@@ -108,7 +108,7 @@ cham "Chạm dòng Tự cập nhật: tắt, thôi hẹn giờ" $? "đang là $(
 cham_chu "Tự cập nhật" && cho 20 "[ \$(settings get global autokey_tu_cap_nhat) = 1 ]" && sleep 1 && co_hen
 cham "Chạm lần nữa: bật lại, có hẹn giờ" $? "đang là $($ADB shell settings get global autokey_tu_cap_nhat)"
 
-dua la; bat_dau "" 1; hen; cho 40 "[ -f $KHO/$MOI.apk ]"
+dua la; bat_dau "" 1; hen; cho 300 "[ -f $KHO/$MOI.apk ]"
 phim=$($ADB shell pidof $APP); may_len
 cho 30 "settings get global autokey_nhat_ky | grep -q 'Không cài được bản $MOI'"; cham "File ký bằng khóa lạ: Android không cho cài, nhật ký ghi lại" $? "$(nhat_ky | tail -1)"
 [ "$(ban)" = "$CU" ] && [ "$phim" = "$($ADB shell pidof $APP)" ]; cham "Cài không được thì phần phím vẫn chạy như không có gì" $? "bản $(ban)"

@@ -8,6 +8,10 @@ APP=com.flyme.auto.keyserver
 NHA=/data/user_de/0/$APP/files
 NOI=1090651392
 hong=0
+# "logcat -c" có khi xóa không hết (máy bận, có người đang đọc), nên mỗi bài ghi một mốc rồi chỉ xét từ mốc đó.
+MOI="logcat -c; log -t AutoKeyThu ==moi=="
+nk() { $ADB logcat -d -v ${1:-raw} | awk '/==moi==/{s="";next}{s=s $0 "\n"}END{printf "%s", s}'; }
+SAU="tac | sed '/==moi==/q'"
 dat() { if [ -z "$2" ]; then echo "ĐẠT   $1"; else echo "HỎNG  $1 | $2"; hong=$((hong + 1)); fi; }
 
 $ADB shell "mkdir -p $NHA/giong-noi $NHA/tieng" && $ADB push -q "$1/." $NHA/giong-noi/ && $ADB push -q "$2/." $NHA/tieng/
@@ -18,12 +22,12 @@ $ADB shell "chown -R system:system $NHA/giong-noi $NHA/tieng; restorecon -R $NHA
 noi() { # tên, file tiếng, app phải hiện (rỗng là không xét), chuỗi phải có trong nhật ký, chuỗi không được có
   # Máy ảo không có tăng tốc phần cứng thì hiểu một câu mất cả phút, nên chờ tới khi có kết quả.
   $ADB shell "settings put global test_tieng $NHA/tieng/$2.wav; $TRUOC
-    logcat -c; cmd activity broadcast -a test.fakecar.KEY --ei prop $NOI --ei clicks 1 --ei hold 80 --ei gap 100 >/dev/null
-    for i in \$(seq 1 ${CHO:-100}); do logcat -d -v brief | grep -q 'Giọng nói:' && break; sleep 1; done; sleep 4
-    for i in \$(seq 1 20); do logcat -d -v brief | grep -qE '$4' && break; sleep 1; done"
+    $MOI; cmd activity broadcast -a test.fakecar.KEY --ei prop $NOI --ei clicks 1 --ei hold 80 --ei gap 100 >/dev/null
+    for i in \$(seq 1 ${CHO:-100}); do logcat -d -v brief | $SAU | grep -q 'Giọng nói:' && break; sleep 1; done; sleep 4
+    for i in \$(seq 1 20); do logcat -d -v brief | $SAU | grep -qE '$4' && break; sleep 1; done"
   local o log loi=""
   o=$($ADB shell dumpsys activity activities | grep -m1 mResumedActivity)
-  log=$($ADB logcat -d -v brief | grep -vE "Fatal signal.*\(cmd\)") # cmd là công cụ giả bấm nút, Android 9 đôi khi sập lúc nó thoát
+  log=$(nk brief | grep -vE "Fatal signal.*\(cmd\)") # cmd là công cụ giả bấm nút, Android 9 đôi khi sập lúc nó thoát
   [[ $o == *"$3"* ]] || loi+=" đang ở: ${o##*u0 }"
   grep -qE "$4" <<<"$log" || loi+=" thiếu: $4, nghe: $(grep -m1 -oE 'nghe: .*' <<<"$log")"
   [ -n "$5" ] && grep -qE "$5" <<<"$log" && loi+=" không được có: $5"
@@ -50,12 +54,12 @@ noi "“đừng mở cửa sổ trời”: không hỏi, không mở" dung-mo ""
 
 # Kính và cửa sổ trời: phải bấm nút lần nữa mới chạy
 hoi() { # tên, bấm đồng ý không (co / khong), chuỗi phải có, chuỗi không được có
-  $ADB shell "settings put global test_tieng $NHA/tieng/mo-noc.wav; $CAI; logcat -c
+  $ADB shell "settings put global test_tieng $NHA/tieng/mo-noc.wav; $CAI; $MOI
     k='cmd activity broadcast -a test.fakecar.KEY --ei prop $NOI --ei clicks 1 --ei hold 80 --ei gap 100'; \$k >/dev/null
-    for i in \$(seq 1 200); do logcat -d -v brief | grep -q 'hỏi lại: Mở cửa sổ trời' && break; sleep 0.5; done; sleep 1
+    for i in \$(seq 1 200); do logcat -d -v brief | $SAU | grep -q 'hỏi lại: Mở cửa sổ trời' && break; sleep 0.5; done; sleep 1
     [ $2 = co ] && \$k >/dev/null; sleep 12"
   local log loi=""
-  log=$($ADB logcat -d -v brief)
+  log=$(nk brief)
   grep -qE "hỏi lại: Mở cửa sổ trời" <<<"$log" || loi+=" không hỏi lại"
   [ -n "$3" ] && ! grep -qE "$3" <<<"$log" && loi+=" thiếu: $3"
   grep -qE "$4" <<<"$log" && loi+=" không được có: $4"
@@ -64,22 +68,13 @@ hoi() { # tên, bấm đồng ý không (co / khong), chuỗi phải có, chuỗ
 hoi "“mở cửa sổ trời” rồi không bấm gì: cửa sổ trời đứng yên" khong "" "gửi xe|FATAL"
 hoi "“mở cửa sổ trời” rồi bấm nút: mở" co "Xe: cửa sổ trời 100%" "FATAL|nghe: .*nghe: "
 
-# Chọn có / không tâm sự với Claude (app nói chuyện giả của app-noi/build.sh)
-if $ADB shell pm path com.anthropic.claude | grep -q package:; then
-  $ADB shell "settings delete global autokey_claude_noi_luon; settings delete global test_noi; am force-stop com.anthropic.claude" >/dev/null
-  noi "Chọn có, “tâm sự”: mở Claude và vào nói chuyện" tam-su com.anthropic.claude "Claude: đã chạm nút"
-  $ADB shell "settings put global autokey_claude_noi_luon 0; am force-stop com.anthropic.claude"
-  noi "Chọn không, “tâm sự”: không mở Claude" tam-su com.android.settings "Không rõ lệnh" "Claude"
-  noi "Chọn không, “bật máy lạnh”: vẫn làm" bat-may-lanh "" "Xe: điều hòa bật"
-  $ADB shell "settings delete global autokey_claude_noi_luon" >/dev/null
-fi
 noi "Nói chuyện bình thường: không làm gì" khong-phai-lenh com.android.settings "Không rõ lệnh" "Giọng nói: Mở"
 noi "Không nói gì: báo không nghe thấy" im-lang com.android.settings "Không nghe thấy gì|Không rõ lệnh" "Giọng nói: Mở"
 
 # Bấm lần nữa lúc đang nghe là thôi
-$ADB shell "settings put global test_tieng $NHA/tieng/im-lang.wav; $CAI; logcat -c
+$ADB shell "settings put global test_tieng $NHA/tieng/im-lang.wav; $CAI; $MOI
   k='cmd activity broadcast -a test.fakecar.KEY --ei prop $NOI --ei clicks 1 --ei hold 80 --ei gap 100'; \$k >/dev/null; sleep 1.5; \$k >/dev/null; sleep 6"
-log=$($ADB logcat -d -v brief); dat "Bấm lần nữa lúc đang nghe: thôi" "$(grep -E "nghe: |Giọng nói:|FATAL" <<<"$log")"
+log=$(nk brief); dat "Bấm lần nữa lúc đang nghe: thôi" "$(grep -E "nghe: |Giọng nói:|FATAL" <<<"$log")"
 
 # Phần giọng nói có sập thì nút vô lăng vẫn chạy
 key=$($ADB shell pidof $APP)

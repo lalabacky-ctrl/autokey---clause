@@ -9,7 +9,7 @@ import java.nio.file.Paths;
 
 /**
  * Micro GIẢ, chỉ có ở bản giả lập: đọc file tiếng (WAV 16 kHz, một kênh, 16 bit) ghi ở test_tieng, theo đúng nhịp thật.
- * Không ghi gì ở đó thì dùng micro của máy.
+ * Nhiều file cách nhau bằng dấu | là mỗi lần nghe một file, "-" là im lặng. Không ghi gì ở đó thì dùng micro của máy.
  */
 final class TiengGia extends Sound {
     private static final int HEADER = 44;
@@ -21,7 +21,7 @@ final class TiengGia extends Sound {
         String path = path();
         super.open(); // vẫn mở micro của máy, để thấy đúng cảnh app khác đang giữ micro
         if (path == null || path.isEmpty()) return;
-        file = Files.readAllBytes(Paths.get(path));
+        file = path.equals("-") ? new byte[0] : Files.readAllBytes(Paths.get(path));
         begun = SystemClock.elapsedRealtime();
     }
 
@@ -29,10 +29,19 @@ final class TiengGia extends Sound {
     private static String path() throws IOException {
         try {
             Object app = Class.forName("android.app.ActivityThread").getMethod("currentApplication").invoke(null);
-            return Settings.Global.getString(((android.content.Context) app).getContentResolver(), "test_tieng");
+            return next((android.content.Context) app, "test_tieng");
         } catch (ReflectiveOperationException e) {
             throw new IOException(e);
         }
+    }
+
+    /** Lấy phần đầu, để dành phần còn lại cho lần sau. Còn đúng một phần thì dùng hoài. */
+    static String next(android.content.Context app, String name) {
+        String all = Settings.Global.getString(app.getContentResolver(), name);
+        int cut = all == null ? -1 : all.indexOf('|');
+        if (cut < 0) return all;
+        Settings.Global.putString(app.getContentResolver(), name, all.substring(cut + 1));
+        return all.substring(0, cut);
     }
 
     @Override int read(short[] buffer) {
