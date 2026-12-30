@@ -53,6 +53,7 @@ import android.widget.AdapterView;
 import android.widget.BaseAdapter;
 import android.widget.FrameLayout;
 import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.GridView;
 import android.widget.ImageView;
@@ -878,6 +879,9 @@ public class SettingsActivity extends Activity {
                 }
                 gemini(key);
                 typed.setText("");
+                // Cất bàn phím, kéo lên đầu trang: phải thấy ngay dòng "Đang thử mã khóa…".
+                ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(typed.getWindowToken(), 0);
+                geminiHead.requestRectangleOnScreen(new Rect(0, 0, geminiHead.getWidth(), geminiHead.getHeight()));
             }
         });
         save.setTextColor(OK);

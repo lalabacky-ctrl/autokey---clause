@@ -44,7 +44,8 @@ $ADB shell "am start -W -n $MAN_HINH" >/dev/null; thay "Trò chuyện, trả l�
 [ "$($ADB shell "cat $NHA/gemini; stat -c ' %a %U' $NHA/gemini" | tr -d '\r\n')" = "$KHOA 600 system" ] && ! $ADB shell "settings list global; logcat -d" | grep -qE "$KHOA|$TRON"
 cham "Mã khóa chỉ nằm trong file riêng, không lọt vào cài đặt chung hay nhật ký" $? "$($ADB shell "ls -l $NHA/gemini")"
 
-an "Tắt" && an "Dán hoặc gõ mã khóa vào đây" && phim && go "$KHOA" && an "Lưu và thử" && thay "Trò chuyện, trả lời thành tiếng" && cho 15 "dumpsys input_method | grep -q mInputShown=false"; cham "Không có điện thoại thì gõ thẳng: bật được, bàn phím tự cất" $? "$(gia_tri gemini)"
+google "401|401|trong"; an "Tắt" && an "Dán hoặc gõ mã khóa vào đây" && phim && go "$KHOA" && an "Lưu và thử" && thay "Đang thử mã khóa…" && cho 15 "dumpsys input_method | grep -q mInputShown=false"; cham "Không có điện thoại thì gõ thẳng: bàn phím tự cất, thấy ngay là đang thử" $? "$(gia_tri gemini)"
+cho 100 "[ \"\$(settings get global autokey_gemini)\" = co ]"; thay "Trò chuyện, trả lời thành tiếng"; cham "...Google nhận là bật" $? "$(gia_tri gemini)"
 
 an "Tắt"; thay "Lưu và thử"; $ADB shell svc wifi disable; thay "Xe chưa vào wifi nào" && thay "Cho xe vào wifi.*"; cham "Xe không có wifi: nói rõ phải làm gì" $?
 an "Mở cài đặt wifi.*" && sleep 2 && [[ $(dang_o) == *Wifi* ]]; cham "Có nút mở thẳng cài đặt wifi" $? "$(dang_o)"

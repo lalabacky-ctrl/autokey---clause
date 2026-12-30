@@ -58,5 +58,9 @@ xet "Mã khóa hỏng: báo rõ" "Mã khóa Gemini không dùng được" "gửi
 [[ $($ADB shell settings get global autokey_gemini) == loi:* ]] && echo "ĐẠT   ...và Cài đặt ghi là bị lỗi" || { echo "HỎNG  ...Cài đặt không ghi lỗi"; hong=$((hong + 1)); }
 noi khong-phai-lenh "Giảm 1 độ"; cho "Không rõ"; sleep 1
 xet "Mã khóa đã hỏng thì thôi hỏi, khỏi phải chờ" "Không rõ lệnh" "Gemini: |gửi xe"
+$ADB shell "$MOI; settings put global test_gemini 401; am startservice -n $APP/vn.cockpit.keyhook.VoiceService -a gemini --es ma ma-khoa-gia-vua-tao-xong >/dev/null"; cho "Google chưa nhận mã khóa mới"
+$ADB shell "settings put global test_tieng $NHA/tieng/bat-may-lanh.wav; $K >/dev/null"; cho "Xe: |Không rõ" 120; tt=$($ADB shell settings get global autokey_gemini)
+xet "Đang chờ Google nhận mã mới mà ra lệnh: làm liền, không phải chờ" "Google chưa nhận mã khóa mới@Xe: điều hòa bật" ""
+[ "$tt" = thu ] && echo "ĐẠT   ...lúc đó mã vẫn đang được thử" || { echo "HỎNG  ...lúc đó mã vẫn đang được thử | $tt"; hong=$((hong + 1)); }
 $ADB shell "settings delete global autokey_gemini; settings delete global test_gemini; settings delete global test_tieng; rm -f $NHA/gemini" >/dev/null
 [ $hong = 0 ] && echo "Tất cả đều đạt." || echo "$hong tình huống hỏng."; exit $((hong > 0))

@@ -1054,14 +1054,18 @@ public class FlowTest {
     @Test public void typedKeyIsCheckedBeforeItIsSent() {
         tap(open("Cài đặt").getWindow().getDecorView(), "Cài đặt"); tap(dialog(), "Ra lệnh giọng nói"); tap(dialog(), "Gemini: hiểu câu lạ, trò chuyện");
         android.widget.EditText field = fields(dialog()).get(0);
+        android.view.inputmethod.InputMethodManager keyboard = (android.view.inputmethod.InputMethodManager) app.getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
+        keyboard.showSoftInput(field, 0);
         SCREEN_STARTED.clear();
         for (String wrong : new String[]{"", "ngắn quá", "có dấu tiếng Việt trong này nữa nè"}) {
             field.setText(wrong); tap(dialog(), "Lưu và thử");
+            assertTrue("còn phải gõ tiếp", org.robolectric.Shadows.shadowOf(keyboard).isSoftInputVisible());
         }
         assertEquals("mã thiếu hay sai dạng thì đừng gửi", new ArrayList<String>(), SCREEN_STARTED);
         field.setText(" ma-khoa-gia_0123456789 ABCDEFGHIJKLMNOP "); tap(dialog(), "Lưu và thử");
         assertEquals(Arrays.asList("gemini vn.cockpit.keyhook.VoiceService u0"), SCREEN_STARTED);
         assertEquals("gửi rồi thì đừng để mã nằm trên màn hình", "", field.getText().toString());
+        assertFalse("bàn phím mà còn thì che mất dòng đang thử", org.robolectric.Shadows.shadowOf(keyboard).isSoftInputVisible());
     }
 
     @Test public void talkButtonIsOfferedOnceTheVoiceIsReady() {
