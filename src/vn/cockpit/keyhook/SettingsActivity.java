@@ -749,9 +749,9 @@ public class SettingsActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         usualRow.addView(row);
         for (int i = 0; i < Usual.MOST; i++) {
-            LinearLayout.LayoutParams place = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
             if (i >= usual.size()) {
-                row.addView(new View(this), place); // chừa chỗ, kẻo hai app giãn ra cả hàng
+                // Chừa chỗ, kẻo hai app giãn ra cả hàng. Phải ghi cao 0: để WRAP_CONTENT thì View trơn cao hết hộp, đẩy lưới app ra ngoài.
+                row.addView(new View(this), new LinearLayout.LayoutParams(0, 0, 1));
                 continue;
             }
             final App app = usual.get(i);
@@ -762,7 +762,7 @@ public class SettingsActivity extends Activity {
             cell.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { picked.at(app); }
             });
-            row.addView(cell, place);
+            row.addView(cell, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         }
         section("Tất cả");
     }

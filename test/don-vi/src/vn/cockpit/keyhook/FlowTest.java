@@ -2184,6 +2184,9 @@ public class FlowTest {
         List<String> seen = texts(dialog());
         assertEquals("YouTube", seen.get(seen.indexOf("Hay dùng") + 1));
         assertEquals("Tất cả", seen.get(seen.indexOf("Hay dùng") + 2));
+        waitFor(dialog(), "Bản đồ"); // mới dùng một app thì các app khác vẫn phải còn đó mà chọn
+        android.view.View usual = find(dialog(), "YouTube"), row = (android.view.View) usual.getParent();
+        assertEquals("hàng hay dùng cao đúng bằng một ô", usual.getHeight(), row.getHeight());
         tap(dialog(), "YouTube");
         assertEquals("app:com.google.android.youtube/com.google.android.youtube.Main", Config.get(app, "home", 2));
         assertFalse(latest().isShowing());

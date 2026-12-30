@@ -62,7 +62,10 @@ nhom() { # tên nhóm, có thể kèm phần muốn chạy: tro-chuyen:ngat:chen
     dien-thoai) bash $F/kich-ban-dien-thoai.sh "$THU/py/bin/python3";;
     ben) bash $F/chay-ben.sh "${phan:-15}" "$DO/giong-noi" "$DO/tieng";;
     cap-nhat) bash $F/cap-nhat/build.sh "$THU/cap-nhat" keys/platform.p12 >/dev/null && bash $F/kich-ban-cap-nhat.sh "$THU/cap-nhat" "$DO/giong-noi"; local ma=$?; cai >/dev/null; return $ma;;
-    nhac | man-hinh | soat | do-muot | may-len) bash $F/kich-ban-$1.sh;;
+    soat) # máy ảo không có app nào người ta hay dùng trên xe, nên cài thêm một cái cho hộp chọn có hàng "Hay dùng"
+      bash $F/app-nhac/build.sh "$THU/app-quen" keys/platform.p12 test.android.youtube && $ADB install -r "$THU/app-quen/test.android.youtube.apk" && bash $F/kich-ban-soat.sh
+      local ma=$?; $ADB uninstall test.android.youtube; return $ma;;
+    nhac | man-hinh | do-muot | may-len) bash $F/kich-ban-$1.sh;;
     *) echo "không có nhóm $1"; return 1;;
   esac
 }

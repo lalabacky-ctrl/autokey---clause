@@ -1,6 +1,7 @@
 #!/bin/bash
 # Đi hết mọi màn của AutoKey ở nhiều cỡ màn hình, soát từng màn: chữ bị cắt, chữ mờ, nút nhỏ quá, câu lỗi của máy lọt ra.
 # Dọc đường thử luôn nút quay lại và gán nút trò chuyện bằng một chạm. Dùng: kich-ban-soat.sh [cỡ@mật độ...]
+# Phải cài sẵn app giả tên gói có chữ "android.youtube" (xem nhóm "soat" trong chay.sh), thì hộp chọn mới có hàng "Hay dùng".
 source "$(dirname "$0")/tay.sh"
 [ $# -gt 0 ] || set -- 1920x1080@160 1280x720@120 1920x720@160 2560x1440@240
 
@@ -22,6 +23,7 @@ for co in "$@"; do
   [ $goc = 1 ] && $ADB shell "wm size reset; wm density reset" # đúng cỡ thật của máy thì đo được cả màu chữ
   soat "$ten: màn chính"
   an "Bấm 1 lần.*"; soat "$ten: chọn việc cho nút"
+  thay "Hay dùng" && thay "Tất cả" && thay "Calendar"; cham "$ten: mới có một app hay dùng thì các app khác vẫn nằm đó mà chọn" $?
   an "Thêm câu"; soat "$ten: Câu của tôi, chưa có câu nào"; an "Trời mưa"; soat "$ten: Thêm câu"
   an "App khác  ›" && thay "Mở app nào"; soat "$ten: chọn app cho câu"; an "‹"; an "Lưu" && thay "“Trời mưa”" && [ "$(gia_tri home_1)" = "cau:Trời mưa" ]
   cham "$ten: đang chọn việc cho nút mà thêm câu thì lưu xong là gán luôn" $? "$(gia_tri home_1)"
