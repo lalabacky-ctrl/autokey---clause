@@ -119,9 +119,14 @@ final class Config {
 
     /** Bấm gì để ra lệnh giọng nói, null là chưa nút nào gọi được. */
     static String howToTalk(Context c) {
+        return howTo(c, LISTEN);
+    }
+
+    /** Bấm gì thì ra việc này: "Bấm nút MODE 3 lần", "Giữ nút GEELY". Null là chưa gán cho nút nào. */
+    static String howTo(Context c, String action) {
         for (String key : new String[]{VOICE, MODE, HOME}) {
             for (int n : SLOTS) {
-                if (!LISTEN.equals(get(c, key, n))) continue;
+                if (!action.equals(get(c, key, n))) continue;
                 String button = "nút" + keyName(key).substring(3);
                 return n == HOLD ? "Giữ " + button : "Bấm " + button + (n == 1 ? "" : " " + n + " lần");
             }

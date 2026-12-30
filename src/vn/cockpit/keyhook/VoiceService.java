@@ -428,7 +428,7 @@ public class VoiceService extends Service {
         }
         final Sound mine = newSound();
         if (chatting) mine.chat();
-        byHand = false;
+        button = Config.howToTalk(this);
         sound = mine;
         prepareToListen();
         show(VoiceCard.LISTEN, "Đang nghe", chatting ? "Bấm nút để thôi" : "Thử nói “" + HINTS[hint++ % HINTS.length] + "”");
@@ -740,14 +740,14 @@ public class VoiceService extends Service {
         done();
     }
 
-    /** Việc này do chạm trên màn hình mà ra: hỏi lại thì chỉ cách chạm. */
-    private boolean byHand;
+    /** Việc này do bấm nút nào mà ra, như "Bấm nút MODE 3 lần". Null là do chạm trên màn hình: hỏi lại thì chỉ cách chạm. */
+    private String button;
 
     /** Chạm câu mẫu trong Cài đặt: làm y như vừa nói câu đó. */
     private void typed(final String words) {
         stopGreeting();
         if (words == null || sound != null || asking != null) return;
-        byHand = true;
+        button = null;
         final Sound mine = new Sound(); // không mở micro, chỉ để giữ lượt
         sound = mine;
         chatting = false;
@@ -774,7 +774,7 @@ public class VoiceService extends Service {
         }
         stopGreeting();
         if (sound != null) return; // đang nghe hay đang nói
-        this.byHand = byHand;
+        button = byHand ? null : Config.howTo(this, action);
         Routines.Routine routine = Routines.find(this, action);
         if (routine == null) finish(VoiceCard.FAIL, "Câu này đã xóa", "Mở AutoKey chọn việc khác cho nút.");
         else take(routine.command(), "");
@@ -878,9 +878,7 @@ public class VoiceService extends Service {
                 boolean silent = KeyHook.inCall(VoiceService.this), hears = !silent && Voice.possible(VoiceService.this) && Voice.EAR.ready(VoiceService.this) && !loading.contains(Voice.EAR);
                 final Question q = asking = new Question(command, aloud, lasts, hears, silent);
                 Log.i(TAG, "hỏi lại: " + command.title);
-                boolean button = !byHand && (Config.howToTalk(VoiceService.this) != null || command.action.startsWith(Routines.PREFIX));
-                String how = (button ? "Bấm nút" : "Chạm vào đây") + (then.isEmpty() ? hears ? ", hay nói “đồng ý”" : " để đồng ý" : (hears ? " hay nói “đồng ý”" : "") + then);
-                show(VoiceCard.ASK, title, before + how + "\nĐể yên là thôi");
+                show(VoiceCard.ASK, title, before + how(button, hears, then) + "\nĐể yên là thôi");
                 waitFor(ALOUD_MS);
                 rest();
                 ear.execute(new Runnable() {
@@ -888,6 +886,18 @@ public class VoiceService extends Service {
                 });
             }
         });
+    }
+
+    /**
+     * Chỉ cách gật.
+     *
+     * @param button nút đã gọi ra câu hỏi, bấm y vậy lần nữa là gật. Null thì chạm vào thẻ
+     * @param then   có ghi là máy tự nhắc: chưa ai bấm gì, nên lúc nào cũng phải nói rõ tên nút
+     */
+    static String how(String button, boolean hears, String then) {
+        boolean once = button != null && button.startsWith("Bấm") && !button.endsWith(" lần"); // vừa bấm một cái xong thì ai cũng biết nút nào
+        return (button == null ? "Chạm vào đây" : once && then.isEmpty() ? "Bấm nút" : button)
+                + (then.isEmpty() ? hears ? ", hay nói “đồng ý”" : " để đồng ý" : (hears ? " hay nói “đồng ý”" : "") + then);
     }
 
     /** Hết chừng này mà chưa ai trả lời thì thôi. */
@@ -1058,7 +1068,7 @@ public class VoiceService extends Service {
     /** Tắt máy mà mấy tấm này còn mở: nhắc, gật thì đóng giùm. */
     private void remind(int glass) {
         stopGreeting();
-        byHand = false;
+        button = Config.howToTalk(this);
         boolean roof = (glass & Vehicle.ROOF) != 0;
         String left = Vehicle.left(glass);
         if (sound != null || asking != null) KeyHook.say(this, left);

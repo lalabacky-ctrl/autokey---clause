@@ -88,10 +88,10 @@ tới đó, nghe đủ lệnh là làm liền, xong thì kêu một tiếng, kh�
 ### Một câu làm nhiều việc
 
 Từ bản `2026123001`. Dạy bằng miệng, một lần là nhớ: **"từ giờ tôi nói đi làm thì mở bản đồ, bật điều hòa rồi phát nhạc"**. Từ đó nói "đi làm"
-hay "đi làm thôi" là máy làm hết, theo đúng thứ tự.
+hay "đi làm thôi" là máy làm hết.
 
 - Muốn bỏ thì nói "quên câu đi làm". Xem, sửa, thêm bằng tay ở **Cài đặt** → **Ra lệnh giọng nói** → **Câu của tôi**.
-- **Gán vào nút vô lăng cũng được**: chạm ô của nút, câu của mình nằm trong đó.
+- **Gán vào nút vô lăng cũng được**: chạm ô của nút, câu của mình nằm trong đó. Chưa có thì bấm **Thêm câu** ngay chỗ đó, lưu xong là nút nhận luôn.
 - Dạy mà có việc nghe không ra thì máy nói rõ việc nào và chưa nhớ gì, không nhớ thiếu.
 - Trong câu có kính hay cửa sổ trời thì máy vẫn hỏi lại một lần rồi mới làm.
 - Giữ được 20 câu. Tên đừng trùng với lệnh có sẵn như "bật điều hòa".

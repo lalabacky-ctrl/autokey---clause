@@ -634,6 +634,24 @@ public class FlowTest {
         assertEquals("Giữ nút MODE", Config.howToTalk(app));
     }
 
+    /** Bấm y như lúc gọi ra câu hỏi thì mới là gật: gán "MODE 2 lần" mà thẻ chỉ ghi "Bấm nút" thì người ta bấm một cái, không ăn. */
+    @Test public void theCardSaysExactlyHowToAgree() {
+        assertNull(Config.howTo(app, "cau:Đi làm"));
+        assertEquals("Chạm vào đây, hay nói “đồng ý”", VoiceService.how(null, true, ""));
+        assertEquals("Chạm vào đây để đồng ý", VoiceService.how(null, false, ""));
+        Config.set(app, Config.VOICE, 1, Config.LISTEN);
+        assertEquals("vừa bấm một cái xong thì khỏi nói nút nào", "Bấm nút, hay nói “đồng ý”", VoiceService.how(Config.howToTalk(app), true, ""));
+        assertEquals("Bấm nút để đồng ý", VoiceService.how(Config.howToTalk(app), false, ""));
+        assertEquals("máy tự nhắc thì phải nói", "Bấm nút trò chuyện hay nói “đồng ý” là đóng", VoiceService.how(Config.howToTalk(app), true, " là đóng"));
+        assertEquals("Bấm nút trò chuyện là đóng", VoiceService.how(Config.howToTalk(app), false, " là đóng"));
+        assertEquals("Chạm vào đây hay nói “đồng ý” là đóng", VoiceService.how(null, true, " là đóng"));
+        Config.set(app, Config.MODE, 3, "cau:Đi làm");
+        assertEquals("Bấm nút MODE 3 lần, hay nói “đồng ý”", VoiceService.how(Config.howTo(app, "cau:Đi làm"), true, ""));
+        Config.set(app, Config.MODE, 3, null);
+        Config.set(app, Config.HOME, Config.HOLD, "cau:Đi làm");
+        assertEquals("Giữ nút GEELY, hay nói “đồng ý”", VoiceService.how(Config.howTo(app, "cau:Đi làm"), true, ""));
+    }
+
     @Test public void keyProcessAnswersPing() {
         idle(35_000);
         long now = android.os.SystemClock.elapsedRealtime();

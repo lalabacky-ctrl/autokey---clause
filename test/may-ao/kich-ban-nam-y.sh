@@ -71,14 +71,14 @@ mot_cau() { # dạy một câu, câu đó làm nhiều việc
   noi day-di-lam; cho "thẻ giọng nói: (Nhớ|Không|Chưa)"; sleep 1
   xet "Dạy bằng miệng “từ giờ tôi nói đi làm thì mở YouTube, bật điều hòa rồi phát nhạc”: nhớ, chưa làm gì" "nghe: từ giờ@thẻ giọng nói: Nhớ rồi: “Đi làm”. Mở .*, bật điều hòa, phát nhạc" "gửi xe|START u0 .*test.youtube"
   noi di-lam; cho "Xe: |Không "; sleep 5
-  xet "Nói “đi làm thôi”: mở app, bật điều hòa, phát nhạc" "nghe: đi làm thôi@START u0 .*test.youtube@gửi xe 0x15200510" "Không rõ lệnh" test.youtube
+  xet "Nói “đi làm thôi”: mở app, bật điều hòa, phát nhạc" "nghe: đi làm thôi@gửi xe 0x15200510@Nút dừng / phát" "Không rõ lệnh" test.youtube
   $ADB shell "input keyevent HOME; sleep 1; am start -W -n $MAN_HINH >/dev/null"; bam $MODE 3
   thay "Nút MODE  ·  bấm 3 lần" && an "“Đi làm”" && [ "$(gia_tri mode_3)" = "cau:Đi làm" ]; cham "Gán câu đó cho MODE 3 lần" $? "giá trị: $(gia_tri mode_3)"
   $ADB shell "input keyevent HOME; sleep 2; cmd activity force-stop test.youtube; $MOI"; bam $MODE 3; cho "Xe: " 60; sleep 4
-  xet "...bấm nút là làm hết, khỏi nói" "START u0 .*test.youtube@gửi xe 0x15200510" "" test.youtube
+  xet "...bấm nút là làm hết, khỏi nói" "bấm 3 lần → cau:Đi làm@gửi xe 0x15200510@Nút dừng / phát" "" test.youtube
   $ADB shell input keyevent HOME; noi quen-di-lam; cho "thẻ giọng nói: (Đã quên|Không)"; sleep 1
   xet "“Quên câu đi làm đi”: quên" "thẻ giọng nói: Đã quên “Đi làm”" "gửi xe|START u0 .*test.youtube"
-  $ADB shell "$MOI"; bam $MODE 3; sleep 4; xet "Nút còn gán câu đã xóa: báo rõ, không làm bậy" "báo: " "gửi xe|START u0 .*test.youtube"
+  $ADB shell "$MOI"; bam $MODE 3; sleep 4; xet "Nút còn gán câu đã xóa: báo rõ, không làm bậy" "thẻ giọng nói: Câu này đã xóa" "gửi xe|START u0 .*test.youtube"
   $ADB shell "settings delete global autokey_mode_3" >/dev/null
 }
 
