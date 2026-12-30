@@ -149,7 +149,7 @@ final class Gemini {
     static Answer ask(Context c, String heard, List<Turn> before) throws Refused, IOException, JSONException {
         dropped = false;
         int model = resting(0) ? 1 : 0;
-        if (resting(model)) throw refused[refused[0].until < refused[1].until ? 0 : 1]; // cả hai cùng nghỉ: báo cái nào có lại trước
+        if (resting(model)) throw sooner();
         for (int left = before == null ? 1 : 2; ; left--) {
             try {
                 Answer answer = askOnce(c, model, heard, before);
@@ -158,12 +158,17 @@ final class Gemini {
             } catch (Refused e) {
                 refused[model] = e;
                 boolean other = !resting(1 - model);
-                if (left == 0 || dropped || !e.busy && (e.until == 0 || !other)) throw e;
+                if (left == 0 || dropped || !e.busy && (e.until == 0 || !other)) throw other || !resting(model) ? e : sooner();
                 if (other) model = 1 - model;
                 else SystemClock.sleep(AGAIN_MS); // gói miễn phí hay bị quá tải chốc lát
                 Log.w(TAG, "Gemini từ chối, hỏi lại " + MODELS[model]);
             }
         }
+    }
+
+    /** Cả hai mẫu cùng nghỉ thì báo cái nào có lại trước. */
+    private static Refused sooner() {
+        return refused[refused[0].until < refused[1].until ? 0 : 1];
     }
 
     private static boolean resting(int model) {

@@ -16,6 +16,8 @@ import com.k2fsa.sherpa.onnx.OfflineTts;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.RandomAccessFile;
+import java.nio.charset.StandardCharsets;
 
 /**
  * Bộ nhận giọng tiếng Việt, chạy ngay trên máy: tiếng nói không gửi đi đâu.
@@ -34,13 +36,37 @@ final class Voice {
     static final String LISTEN = "nghe", LOAD = "tai", LOAD_READER = "tai_doc", REPORT = "bao", GEMINI = "gemini", MORE = "nghe_tiep", ENOUGH = "thoi_chuyen";
 
     private static final class Part {
-        final String name, sha256;
+        final String name, source, sha256;
         final long size;
 
         Part(String name, long size, String sha256) {
+            this(name, null, size, sha256);
+        }
+
+        /** @param source chỗ tải riêng, null là cùng chỗ với cả bộ */
+        Part(String name, String source, long size, String sha256) {
             this.name = name;
+            this.source = source;
             this.size = size;
             this.sha256 = sha256;
+        }
+
+        /** Cỡ file trên máy, sau khi {@link #fit}. */
+        long kept() {
+            return name.equals(VOICE) ? size + ABOUT.length : size;
+        }
+
+        /**
+         * Giọng đọc lấy thẳng của tác giả nên phải sửa hai chỗ thì sherpa-onnx mới đọc đúng:
+         * mô hình chưa ghi mình là loại gì, nối thêm mấy dòng đó vào đuôi file;
+         * thư viện quên chừa một nhịp ở đầu câu nên cụt mất phụ âm đầu, "bật" nghe ra "vật": cho dấu đầu câu (^) mang số của khoảng trắng (3) thì hết.
+         */
+        void fit(File file) throws IOException {
+            if (!name.equals(VOICE) && !name.equals(SOUNDS)) return;
+            try (RandomAccessFile out = new RandomAccessFile(file, "rw")) {
+                out.seek(name.equals(VOICE) ? size : "_ 0\n^ ".length());
+                out.write(name.equals(VOICE) ? ABOUT : new byte[]{'3'});
+            }
         }
     }
 
@@ -65,7 +91,7 @@ final class Voice {
 
         /** Đã tải đủ chưa. File chỉ mang tên này khi đã đúng mã. */
         boolean ready(Context c) {
-            for (Part p : parts) if (in(c, p.name).length() != p.size) return false;
+            for (Part p : parts) if (in(c, p.name).length() != p.kept()) return false;
             return true;
         }
 
@@ -73,7 +99,7 @@ final class Voice {
             long all = 0, before = 0;
             for (Part p : parts) all += p.size;
             for (Part p : parts) {
-                if (in(c, p.name).length() != p.size) load(c, p, before, all, progress);
+                if (in(c, p.name).length() != p.kept()) load(c, p, before, all, progress);
                 before += p.size;
             }
         }
@@ -82,10 +108,11 @@ final class Voice {
             File part = in(c, "dang-tai");
             for (int n = 1; ; n++) {
                 try {
-                    String sha256 = Download.get(source + p.name, null, part, p.size, new Download.Progress() {
+                    String sha256 = Download.get((p.source == null ? source : p.source) + p.name, null, part, p.size, new Download.Progress() {
                         @Override public void at(long bytes) { progress.at((int) ((before + bytes) * 100 / all)); }
                     });
                     if (!sha256.equals(p.sha256)) throw new IOException("file tải về không đúng");
+                    p.fit(part);
                     if (!part.renameTo(in(c, p.name))) throw new IOException("không ghi được file");
                     return;
                 } catch (IOException e) {
@@ -133,7 +160,20 @@ final class Voice {
 
     private static final String VOICE = "vi_VN-vais1000-medium.onnx", SOUNDS = "tokens.txt", DATA = "espeak-ng-data";
 
-    /** Giọng đọc vais1000 của Piper, bản đổi cho sherpa-onnx, dữ liệu giọng theo CC BY 4.0. Chỉ lấy phần tiếng Việt của espeak-ng. */
+    /** Loại mô hình, kiểu siêu dữ liệu của ONNX (protobuf): mỗi dòng là mục 14, trong đó mục 1 là tên, mục 2 là giá trị. */
+    private static final byte[] ABOUT = about("model_type=vits,comment=piper,language=Vietnamese,voice=vi,has_espeak=1,n_speakers=1,sample_rate=22050");
+
+    static byte[] about(String lines) {
+        StringBuilder all = new StringBuilder();
+        for (String line : lines.split(",")) {
+            String[] f = line.split("=");
+            String one = "\n" + (char) f[0].length() + f[0] + (char) 18 + (char) f[1].length() + f[1];
+            all.append('r').append((char) one.length()).append(one);
+        }
+        return all.toString().getBytes(StandardCharsets.US_ASCII);
+    }
+
+    /** Giọng đọc vais1000 của Piper, lấy thẳng của tác giả, dữ liệu giọng theo CC BY 4.0. Bảng ký hiệu và phần tiếng Việt của espeak-ng thì lấy ở bộ của sherpa-onnx. */
     static final Kit READER = new Kit("giong-doc", "https://huggingface.co/csukuangfj/vits-piper-vi_VN-vais1000-medium/resolve/3d92898cf942406c23330da466a831d3d923c2a2/",
             new Part(SOUNDS, 921, "87c8ef66eae5473ed0cc0366b3964c736ca6c5f676c979522ea31234e47430b9"),
             new Part(DATA + "/phonindex", 39_074, "3ca7b8fa3b42624e4b0f152707e7a39245fce569aa99ea47c055d9e622fcf0c4"),
@@ -142,7 +182,8 @@ final class Voice {
             new Part(DATA + "/lang/aav/vi", 111, "3199c980f9e23a88a2aa693cd631bf4fcb0f3408c4272bc01b7ac0ff8e79d778"),
             new Part(DATA + "/intonations", 2_040, "3f8af65fd3eda9759a10f021d61361c120871f463515229c925995c7f90918cc"),
             new Part(DATA + "/vi_dict", 52_608, "bbf7cab4ba733b2f5d9d3b61eb1194ef745232fa3adebb4bc92456e948cb3722"),
-            new Part(VOICE, 63_201_425, "7264e130a2f2e62c2dd586e3790ba054b669f9f72a2bdb2c0d60207136611576"));
+            new Part(VOICE, "https://huggingface.co/rhasspy/piper-voices/resolve/b35e8d70c72a6e090b48d2886a80bce91d8a9593/vi/vi_VN/vais1000/medium/",
+                    63_221_984, "0567643f67b8329a46b3f0b549befc58e1e7e21ef558677768068d23a41d8471"));
 
     interface Progress {
         void at(int percent);

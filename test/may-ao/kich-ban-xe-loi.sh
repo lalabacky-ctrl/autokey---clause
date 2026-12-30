@@ -62,7 +62,7 @@ oai() { # những chuyện oái oăm
   # máy ảo chậm nên cú bấm có khi tới sau cả giây: lúc đó là đồng ý thật, không chấm. Mốc là 1 giây, trừ hao đoạn đường tới phần giọng nói
   local tre=$(nk epoch | awk '/hỏi lại: Mở/{a=$1} /bấm 1 lần/{b=$1} END{printf "%d", (b-a)*1000}')
   if [ "$tre" -lt 750 ]; then xet "Vừa hiện câu hỏi ${tre} ms đã lỡ bấm: chưa mở cửa sổ trời" "hỏi lại: Mở@bấm sớm quá" "gửi xe"; else echo "BỎ QUA vừa hỏi đã lỡ bấm: máy ảo bấm trễ $tre ms"; fi
-  $ADB shell "$MOI"; noi mo-noc; cho "hỏi lại: Mở"; $ADB shell "sleep 1; $K >/dev/null; $K >/dev/null; $K >/dev/null"; sleep 9
+  $ADB shell "$MOI"; noi mo-noc; cho "hỏi lại: Mở"; $ADB shell "settings put global test_tieng $NHA/tieng/im-lang.wav; sleep 1; $K >/dev/null; $K >/dev/null; $K >/dev/null"; sleep 9 # cú bấm dư là nghe lệnh mới: cho nó nghe im lặng
   xet "Đồng ý rồi còn bấm dồn thêm: vẫn mở" "hỏi lại: Mở@gửi xe 0x13400bc0" ""
   [ "$(nk | grep -c 'gửi xe 0x13400bc0')" = 1 ] && dat "...mà chỉ gửi xe một lần" || dat "...mà chỉ gửi xe một lần" "gửi nhiều lần"
   $ADB shell "$MOI"; noi nua-kinh; cho "hỏi lại: "; $ADB shell "sleep 1; $K >/dev/null"; cho "Xe: " 60; sleep 1

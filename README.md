@@ -118,7 +118,7 @@ mới hỏi Gemini, cần có mạng. Là lệnh thì xe làm. Là chuyện phi�
 - Dùng thư viện [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0) và mô hình
   [Zipformer-30M-RNNT-6000h](https://huggingface.co/hynt/Zipformer-30M-RNNT-6000h) của hynt. Mô hình này theo giấy phép
   CC BY-NC-ND 4.0: dùng miễn phí thì được, **không được bán kèm**.
-- Giọng đọc là [vais1000 của Piper](https://huggingface.co/csukuangfj/vits-piper-vi_VN-vais1000-medium) (CC BY 4.0), qua espeak-ng (GPL 3.0) nằm sẵn trong sherpa-onnx. Đọc ngay trên máy.
+- Giọng đọc là [vais1000 của Piper](https://huggingface.co/rhasspy/piper-voices/tree/main/vi/vi_VN/vais1000/medium) (CC BY 4.0), qua espeak-ng (GPL 3.0) nằm sẵn trong sherpa-onnx. Đọc ngay trên máy.
 
 ## Về app trước
 

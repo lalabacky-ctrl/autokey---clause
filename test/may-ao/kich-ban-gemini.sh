@@ -46,7 +46,9 @@ xet "...câu sau hỏi thẳng mẫu dự phòng, khỏi chờ" "Gemini: .Giảm
 moi; noi khong-phai-lenh 429; cho "Không rõ"; sleep 1
 xet "Cả hai mẫu hết lượt: báo rõ" "hỏi lại gemini-3.1@Không rõ lệnh. Gemini hết lượt" "gửi xe"
 noi khong-phai-lenh "Giảm 1 độ"; cho "Không rõ"; sleep 1
-xet "...câu sau báo liền, không hỏi nữa" "Không rõ lệnh. Gemini hết lượt" "Gemini: |gửi xe"; moi
+xet "...câu sau báo liền, không hỏi nữa" "Không rõ lệnh. Gemini hết lượt" "Gemini: |gửi xe"
+moi; noi khong-phai-lenh "429|404"; cho "Không rõ"; sleep 1
+xet "Mẫu chính hết lượt, mẫu dự phòng Google đã bỏ: vẫn báo hết lượt" "hỏi lại gemini-3.1@Không rõ lệnh. Gemini hết lượt" "gửi xe|cập nhật"; moi
 noi khong-phai-lenh 403; cho "Không rõ"; sleep 1
 xet "Mã khóa hỏng: báo rõ" "Mã khóa Gemini không dùng được" "gửi xe"
 [[ $($ADB shell settings get global autokey_gemini) == loi:* ]] && echo "ĐẠT   ...và Cài đặt ghi là bị lỗi" || { echo "HỎNG  ...Cài đặt không ghi lỗi"; hong=$((hong + 1)); }

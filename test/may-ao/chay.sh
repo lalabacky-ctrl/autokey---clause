@@ -67,9 +67,11 @@ hong=0
 for n in "$@"; do
   echo "== $n"; $ADB shell "touch /data/local/tmp/moc; sleep 1"; ra=$THU/ket-qua-${n//:/-}.txt
   nhom "$n" 2>&1 | tee "$ra"; [ "${PIPESTATUS[0]}" = 0 ] || hong=1
-  # AutoKey sập hay treo thì Android để lại vết, kể cả lúc không bài nào đang nhìn.
-  $ADB shell "for f in \$(find /data/tombstones /data/system/dropbox -type f -newer /data/local/tmp/moc 2>/dev/null); do
-      (zcat \$f 2>/dev/null || cat \$f) | grep -qE '>>> $APP|^Process: $APP' && echo \"HỎNG  AutoKey để lại vết sập: \$f\"; done; true" | tee -a "$ra" | grep . && hong=1
+  # AutoKey sập hay treo thì Android để lại vết, kể cả lúc không bài nào đang nhìn. Bài thử có hai chỗ cố tình làm sập: "kill -SEGV", và mô hình bị hỏng ruột.
+  $ADB shell "cd /data/local/tmp; for f in \$(find /data/tombstones /data/system/dropbox -type f -newer moc 2>/dev/null); do
+      (zcat \$f 2>/dev/null || cat \$f) > vet; grep -qE '>>> $APP|^Process: $APP' vet || continue
+      grep -qE 'SIGSEGV.*SI_USER|protobuf parsing failed' vet && continue
+      echo \"HỎNG  AutoKey để lại vết sập: \$f\"; grep -m25 -E '^(signal|Abort|Process|Subject)|Exception|Error|^ +(#[0-9]+|at) ' vet; done; true" | tee -a "$ra" | grep . && hong=1
   [ -z "$GITHUB_STEP_SUMMARY" ] || { echo "**$n**: $(grep -c '^ĐẠT' "$ra") đạt, $(grep -c '^HỎNG' "$ra") hỏng"; echo; grep '^HỎNG' "$ra" | sed 's/^/- /'; } >> "$GITHUB_STEP_SUMMARY"
 done
 exit $hong

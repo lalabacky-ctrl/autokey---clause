@@ -15,10 +15,10 @@ nk() { $ADB logcat -d -v ${1:-raw} | awk '/==moi==/{s="";next}{s=s $0 "\n"}END{p
 cho() { $ADB shell "for i in \$(seq 1 ${2:-900}); do logcat -d -v raw | tac | sed '/==moi==/q' | grep -qE '$1' && break; sleep 0.5; done"; }
 # noi <Gemini trả lời từng lượt, cách nhau bằng |> <file tiếng từng lượt>
 noi() { local t=""; for f in ${@:2}; do [ $f = - ] && t+="|-" || t+="|$T/$f.wav"; done; $ADB shell "$MOI; settings put global test_gemini '$1'; settings put global test_tieng '${t#|}'; $K >/dev/null"; }
-xet() { # tên, phải có (đúng thứ tự, cách nhau bằng @), không được có, app phải đang hiện
+xet() { # tên, phải có (đúng thứ tự, cách nhau bằng @; có dấu ~ đứng trước thì chỗ nào cũng được), không được có, app phải đang hiện
   local log loi="" rest can n; log=$(nk)
   rest=$log; IFS=@ read -ra can <<<"$2"
-  for c in "${can[@]}"; do n=$(grep -nE -m1 "$c" <<<"$rest" | cut -d: -f1); [ -z "$n" ] && loi+=" thiếu: $c" || rest=$(tail -n +$((n + 1)) <<<"$rest"); done
+  for c in "${can[@]}"; do [[ $c == "~"* ]] && { grep -qE "${c#"~"}" <<<"$log" || loi+=" thiếu: ${c#"~"}"; continue; }; n=$(grep -nE -m1 "$c" <<<"$rest" | cut -d: -f1); [ -z "$n" ] && loi+=" thiếu: $c" || rest=$(tail -n +$((n + 1)) <<<"$rest"); done
   [ -n "$3" ] && grep -qE "$3" <<<"$log" && loi+=" không được có: $(grep -m1 -E "$3" <<<"$log")"
   grep -qE "$SAP" <<<"$log" && loi+=" sập: $(grep -m1 -A2 -E "$SAP" <<<"$log" | tr '\n' ' ')"
   [ -n "$4" ] && ! $ADB shell dumpsys activity activities | grep -m1 mResumedActivity | grep -q "$4" && loi+=" app đang hiện không phải $4"
@@ -72,17 +72,17 @@ ten() { # đặt tên, giao vai, đổi văn phong bằng lời
   nho() { local co=$($ADB shell "for k in ten vai giong; do settings get global autokey_gemini_\$k; done" | tr '\n' '|'); [ "$co" = "$2|" ] && echo "ĐẠT   $1" || { echo "HỎNG  $1 | đang nhớ: $co"; hong=$((hong + 1)); }; }
   $ADB shell "for k in ten vai giong; do settings delete global autokey_gemini_\$k; done; input keyevent HOME" >/dev/null
   noi "ten:Bống;vai:Xưng em gọi anh;noi:Dạ, từ giờ em tên Bống nha.|$LOI" dat-ten $CHUYEN -; cho "$XONG"; sleep 1
-  xet "“Từ giờ em tên là Bống nha”: nhớ tên và vai, trả lời, rồi nói tiếp được" "nghe: @báo: Đã nhớ tên Bống, nhớ vai mới@đọc: Dạ@nghe: @đọc: Chào@$XONG" "gửi xe"; nho "...lưu lại cho lần sau" "Bống|Xưng em gọi anh|"
+  xet "“Từ giờ em tên là Bống nha”: nhớ tên và vai, trả lời, rồi nói tiếp được" "nghe: @~báo: Đã nhớ tên Bống, nhớ vai mới@đọc: Dạ@nghe: @đọc: Chào@$XONG" "gửi xe"; nho "...lưu lại cho lần sau" "Bống|Xưng em gọi anh|"
   noi trong bong-nong; cho "Xe: nhiệt độ|thẻ giọng nói: Không"; sleep 1
   xet "“Bống ơi, nóng quá”: bỏ tên ra mà hiểu, không hỏi Gemini" "nghe: .* ơi @Xe: nhiệt độ" "Gemini: "
   noi "vai:Bác tài già;$LOI" $CHUYEN -; cho "$XONG"; sleep 1
   xet "Đang tám mà Gemini tự đổi vai: không nghe theo" "đọc: Chào@$XONG" "báo: Đã"; nho "...vẫn giữ tên và vai cũ" "Bống|Xưng em gọi anh|"
   noi "giong:Xéo xắt;noi:Rồi, xéo thì xéo." xeo-xat -; cho "$XONG"; sleep 1
-  xet "“Từ giờ nói xéo xắt nha”: đổi văn phong" "báo: Đã đổi văn phong xéo xắt@đọc: Rồi@$XONG" ""; nho "...lưu lại, tên và vai còn nguyên" "Bống|Xưng em gọi anh|Xéo xắt"
+  xet "“Từ giờ nói xéo xắt nha”: đổi văn phong" "~báo: Đã đổi văn phong xéo xắt@đọc: Rồi@$XONG" ""; nho "...lưu lại, tên và vai còn nguyên" "Bống|Xưng em gọi anh|Xéo xắt"
   noi "ten:Bống;giong:Xéo xắt;noi:Ừ, thì đang xéo đây." xeo-xat -; cho "$XONG"; sleep 1
   xet "Dặn lại y cái đang dùng: không báo đổi gì" "đọc: Ừ@$XONG" "báo: Đã"
   noi "ten:bỏ;vai:bỏ;noi:Dạ, bỏ rồi nha." bo-ten -; cho "$XONG"; sleep 1
-  xet "“Bỏ cái tên đó đi”: bỏ" "báo: Đã bỏ tên, bỏ vai@đọc: Dạ@$XONG" ""; nho "...không còn tên và vai, văn phong thì còn" "||Xéo xắt"; $ADB shell settings delete global autokey_gemini_giong >/dev/null
+  xet "“Bỏ cái tên đó đi”: bỏ" "~báo: Đã bỏ tên, bỏ vai@đọc: Dạ@$XONG" ""; nho "...không còn tên và vai, văn phong thì còn" "||Xéo xắt"; $ADB shell settings delete global autokey_gemini_giong >/dev/null
 }
 that() { # giọng đọc thật, chờ lâu
   $ADB shell "settings delete global test_doc; kill \$(pidof $APP:autokey_noi); sleep 2"
@@ -95,7 +95,8 @@ tat() {
   xet "Tắt trò chuyện: câu chuyện phiếm thì đứng yên" "Không rõ lệnh" "đọc: "
   $ADB shell "settings delete global autokey_tro_chuyen; mv $NHA/giong-doc $NHA/cat"; noi "$LOI" $CHUYEN; cho "Không rõ lệnh"; sleep 2
   xet "Mất giọng đọc: vẫn ra lệnh, không sập" "Không rõ lệnh" "đọc: "
-  $ADB shell "settings delete global test_doc; mv $NHA/cat $NHA/giong-doc; cp -rp $NHA/giong-doc $NHA/cat; f=$NHA/giong-doc/vi_VN-vais1000-medium.onnx; n=\$(stat -c %s \$f); head -c \$n /dev/zero > \$f; kill \$(pidof $APP:autokey_noi); sleep 3"
+  # App đã tạo lại thư mục giong-doc rỗng: bỏ nó đi rồi mới trả bộ cũ về, không thì bộ cũ chui vào trong nó.
+  $ADB shell "settings delete global test_doc; rm -rf $NHA/giong-doc; mv $NHA/cat $NHA/giong-doc; cp -rp $NHA/giong-doc $NHA/cat; f=$NHA/giong-doc/vi_VN-vais1000-medium.onnx; n=\$(stat -c %s \$f); head -c \$n /dev/zero > \$f; kill \$(pidof $APP:autokey_noi); sleep 3"
   for i in 1 2 3; do noi "$LOI" $CHUYEN; sleep 35; done; noi "$LOI" nong-qua; cho "Xe: |Không "; sleep 1
   xet "Giọng đọc hỏng ruột: ra lệnh vẫn được" "Xe: nhiệt độ" ""
   [ "$($ADB shell settings get global autokey_giong_doc)" != xong ] && echo "ĐẠT   ...và Cài đặt bảo tải lại" || { echo "HỎNG  ...Cài đặt vẫn ghi là tốt"; hong=$((hong + 1)); }

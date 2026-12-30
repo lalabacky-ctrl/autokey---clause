@@ -254,6 +254,11 @@ public class GeminiTest {
         assertEquals(Arrays.asList("Chào bạn nha! Hôm nay đi đâu vậy?", "Lái xe cẩn thận nhé."), Speaker.sentences("Chào bạn nha! Hôm nay đi đâu vậy? 😀 **Lái xe** cẩn thận nhé."));
         assertEquals(Collections.<String>emptyList(), Speaker.sentences(" 😀 ... "));
         assertEquals(Arrays.asList("Xem ở đây nha."), Speaker.sentences("Xem ở đây https://a.b/c?d=1 nha."));
+        assertEquals(Arrays.asList("Ngoài trời chừng 35 độ, nóng lắm."), Speaker.sentences("Ngoài trời chừng 35°C, nóng lắm."));
+        // Tên nước ngoài thì đọc theo kiểu người mình, chữ trên thẻ vẫn để nguyên.
+        assertEquals("Mở diu túp hay da lô? Ô, ai hỏi ây ai vậy.", Speaker.spoken("Mở YouTube hay ZALO? Ô, ai hỏi AI vậy."));
+        assertEquals("Còn 25 ki lô mét, chạy 80 ki lô mét trên giờ thì 14 giờ 30 tới thành phố Hồ Chí Minh.", Speaker.spoken("Còn 25km, chạy 80 km/h thì 14h30 tới TP.HCM."));
+        assertEquals("Mạng 5 G với quai phai, khoảng 9 giờ.", Speaker.spoken("Mạng 5G với Wi-Fi, khoảng 9h."));
         StringBuilder far = new StringBuilder();
         for (int i = 0; i < 400; i++) far.append("đi hoài, ");
         int length = 0;

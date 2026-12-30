@@ -15,6 +15,8 @@ public final class OfflineTts {
         config.model.vits.tokens = tokens;
         config.model.vits.dataDir = data;
         config.model.vits.lengthScale = speed;
+        config.model.vits.noiseScale = 0.5f; // hai số này là của tác giả giọng vais1000 dặn
+        config.model.vits.noiseScaleW = 0.333f;
         config.model.numThreads = threads;
         ptr = newFromFile(config);
         if (ptr == 0) throw new IllegalStateException("không mở được giọng đọc");

@@ -7,12 +7,17 @@ import android.os.SystemClock;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** Đọc câu trả lời của Gemini ra loa. Vừa đọc câu này vừa chuẩn bị câu sau, khỏi chờ xong cả đoạn. */
 final class Speaker {
@@ -64,9 +69,35 @@ final class Speaker {
 
     /** Chữ để đọc: bỏ biểu tượng mặt cười, dấu trang trí và đường dẫn. */
     static String clean(String text) {
-        String s = text.replaceAll("https?://\\S+", " ").replaceAll("[\\p{So}\\p{Sk}\\p{Cn}\\p{Co}\\p{Cs}\\x{FE0F}\\x{200D}*_#`~|<>\\[\\]{}]", " ")
+        String s = text.replaceAll("https?://\\S+", " ").replaceAll("°(?: ?C\\b)?", " độ ").replaceAll("[\\p{So}\\p{Sk}\\p{Cn}\\p{Co}\\p{Cs}\\x{FE0F}\\x{200D}*_#`~|<>\\[\\]{}]", " ")
                 .replaceAll("[^\\u0000-\\uFFFF]", " ").replaceAll("\\s+([,.!?…:;])", "$1").replaceAll("\\s+", " ").trim();
         return s.length() <= MOST ? s : s.substring(0, s.lastIndexOf(' ', MOST));
+    }
+
+    /** Tên nước ngoài thì giọng đọc đánh vần từng chữ, nghe không ra gì: đổi sang cách người mình hay đọc. Trên thẻ vẫn hiện chữ gốc. */
+    private static final Map<String, String> SPOKEN = new HashMap<>();
+
+    static {
+        for (String one : ("youtube=diu túp,google=gu gồ,maps=máp,map=máp,zalo=da lô,facebook=phây búc,gemini=giem mi nai,spotify=xì po ti phai,tiktok=tích tóc,netflix=nét phờ lích,"
+                + "wifi=quai phai,wi-fi=quai phai,bluetooth=blu tút,gps=di pi ét,AI=ây ai,ok=ô kê,okay=ô kê,oke=ô kê,okie=ô kê,camera=ca mê ra,video=vi đê ô,karaoke=ca ra ô kê,"
+                + "podcast=pót cát,playlist=lây lít,album=an bum,mv=em vi,dj=đi giây,remix=ri mích,rap=ráp,pop=póp,ballad=ba lát,bolero=bô lê rô,acoustic=ơ cút tích,radio=ra đi ô,"
+                + "tv=ti vi,show=sô,live=lai,game=ghêm,chill=chiu,hot=hót,top=tốp,trend=tren,stress=xì trét,cool=cun,coffee=cà phê,cafe=cà phê,pizza=pi da,hello=hê lô,bye=bai,"
+                + "sorry=xo ri,link=linh,web=goép,file=phai,app=áp,email=i meo,internet=in tơ nét,online=on lai,android=an đờ roi,iphone=ai phôn,siri=xi ri,chatgpt=chát gi pi ti,"
+                + "coolray=cun rây,geely=di li,autokey=ô tô ki,vinfast=vin phát,suv=ét u vê,taxi=tắc xi,km=ki lô mét,km/h=ki lô mét trên giờ,kg=ki lô gam,"
+                + "tphcm=thành phố Hồ Chí Minh,tp.hcm=thành phố Hồ Chí Minh").split(",")) SPOKEN.put(one.split("=")[0], one.split("=")[1]);
+    }
+
+    private static final Pattern WORD = Pattern.compile("(?i)km/h|wi-fi|tp\\.hcm|\\p{L}[\\p{L}\\p{N}]*");
+
+    static String spoken(String sentence) {
+        String s = sentence.replaceAll("(?<=\\d) ?h(?=\\d)", " giờ ").replaceAll("(?<=\\d) ?h\\b", " giờ").replaceAll("(?<=\\d)(?=\\p{L})", " "); // "14h30", "25km"
+        StringBuilder all = new StringBuilder();
+        int from = 0;
+        for (Matcher m = WORD.matcher(s); m.find(); from = m.end()) {
+            String word = m.group(), low = word.toLowerCase(Locale.ROOT);
+            all.append(s, from, m.start()).append(SPOKEN.containsKey(word) ? SPOKEN.get(word) : SPOKEN.containsKey(low) ? SPOKEN.get(low) : word);
+        }
+        return all.append(s.substring(from)).toString();
     }
 
     static List<String> sentences(String text) {
@@ -103,7 +134,7 @@ final class Speaker {
         try {
             for (String one : sentences) {
                 if (listener.stopped() || playing.isDone()) break;
-                ready.add(new Piece(one, voice.read(one)));
+                ready.add(new Piece(one, voice.read(spoken(one))));
             }
         } finally {
             ready.add(END);
