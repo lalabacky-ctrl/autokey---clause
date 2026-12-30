@@ -1068,6 +1068,21 @@ public class FlowTest {
         assertFalse("bàn phím mà còn thì che mất dòng đang thử", org.robolectric.Shadows.shadowOf(keyboard).isSoftInputVisible());
     }
 
+    /** Mở bộ nghe lần nào cũng sập: tiến trình chết lúc còn ghi "đang tải", phải có người khác ghi lại là không được. */
+    @Test public void aHeadUnitThatCannotRunTheVoiceIsNotLoadingForever() throws Exception {
+        java.io.File folder = new java.io.File(app.getFilesDir(), "giong-noi");
+        assertTrue(folder.isDirectory() || folder.mkdirs());
+        java.nio.file.Files.write(new java.io.File(folder, "dang-mo").toPath(), new byte[3]);
+        Config.setVoiceState(app, Config.VOICE_LOADING + 98); Voice.prepare(app);
+        assertEquals("còn một lần thử nữa", Config.VOICE_LOADING + 98, Config.voiceState(app));
+        java.nio.file.Files.write(new java.io.File(folder, "dang-mo").toPath(), new byte[4]);
+        Voice.prepare(app);
+        assertEquals("loi:đầu máy này không chạy được", Config.voiceState(app));
+        android.view.View root = open("Cài đặt").getWindow().getDecorView();
+        tap(root, "Cài đặt"); tap(dialog(), "Ra lệnh giọng nói");
+        assertTrue(texts(dialog()).toString(), texts(dialog()).containsAll(Arrays.asList("Chưa tải được", "Đầu máy này không chạy được.", "Tải lại")));
+    }
+
     @Test public void talkButtonIsOfferedOnceTheVoiceIsReady() {
         android.view.View root = open("Cài đặt").getWindow().getDecorView();
         tap(root, "Cài đặt"); tap(dialog(), "Ra lệnh giọng nói");

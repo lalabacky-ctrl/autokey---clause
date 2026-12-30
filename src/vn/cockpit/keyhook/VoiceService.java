@@ -496,6 +496,7 @@ public class VoiceService extends Service {
             reader(); // mở sẵn trong lúc còn đang hiểu câu nói
         } catch (Throwable t) {
             Log.w(TAG, "không mở được giọng đọc", t); // lát nữa mở lại, báo lỗi ở đó
+            if (t instanceof Voice.Broken) reload(((Voice.Broken) t).kit); // file hỏng vừa bị bỏ, từ đây không ai mở nó nữa: phải tải lại từ chỗ này
         }
     }
 

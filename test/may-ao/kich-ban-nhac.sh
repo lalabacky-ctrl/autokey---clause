@@ -10,26 +10,30 @@ KE=1090650624; TRUOC=1090651136; DUNG=1090652160
 APP=test.youtube; APPXE=com.flyme.auto.testmusic
 hong=0
 
+# "logcat -c" có khi chừa lại dòng cũ, nên mỗi lần làm gì thì ghi một dấu riêng rồi chỉ xét từ dấu đó.
+moi() { DAU="==moi $RANDOM$RANDOM=="; }
 app() { # gói, việc (xem Player.java), thêm gì cho lệnh am
-  $ADB shell "logcat -c; cmd activity start-service -n $1/test.nhac.Player -a $2 $3 >/dev/null
-    n=0; until logcat -d -s AppNhac | grep -q 'trang thai' || [ \$n = 20 ]; do n=\$((n+1)); sleep 0.1; done"
+  moi; $ADB shell "logcat -c; log -t AutoKeyThu '$DAU'; cmd activity start-service -n $1/test.nhac.Player -a $2 $3 >/dev/null
+    n=0; until logcat -d -s AutoKeyThu AppNhac | sed '1,/$DAU/d' | grep -q 'trang thai' || [ \$n = 20 ]; do n=\$((n+1)); sleep 0.1; done"
 }
 xe() { # trạng thái trung tâm nhạc của xe: 1 phát, 0 dừng
   $ADB shell "cmd activity broadcast -a test.fakecar.NHAC --ei state $1 >/dev/null; sleep 0.4"
 }
 bam() { # tên, nút, giữ (ms), các lệnh phải nhận được theo thứ tự (rỗng: không ai nhận gì)
-  local log nhan
+  local log nhan cu; moi
   # Có người nhận lệnh thì chờ thêm một chút xem có ai nhận lần nữa không.
-  log=$($ADB shell "logcat -c; cmd activity broadcast -a test.fakecar.KEY --ei prop $2 --ei clicks 1 --ei hold $3 >/dev/null
+  log=$($ADB shell "logcat -c; log -t AutoKeyThu '$DAU'; cmd activity broadcast -a test.fakecar.KEY --ei prop $2 --ei clicks 1 --ei hold $3 >/dev/null
     sleep $(awk "BEGIN{print $3 / 1000}"); n=0
-    until logcat -d -v raw -s AppNhac FakeCar | grep -q 'nhan.*[:h] ' || [ \$n = $((CHO * 5)) ]; do n=\$((n+1)); sleep 0.2; done
-    sleep 0.7; logcat -d -v raw -s AppNhac FakeCar AndroidRuntime:E")
-  nhan=$(sed -nE 's/^nhac xe nhan lenh ([0-9]+).*/xe \1/p; s/^[a-z.]+ nhan: (.*)/app \1/p' <<<"$log" | tr -d '\r')
+    until logcat -d -v raw -s AutoKeyThu AppNhac FakeCar | sed '1,/$DAU/d' | grep -q 'nhan.*[:h] ' || [ \$n = $((CHO * 5)) ]; do n=\$((n+1)); sleep 0.2; done
+    sleep 0.7; logcat -d -v time -s AutoKeyThu AppNhac FakeCar AndroidRuntime:E" | tr -d '\r')
+  cu=$(sed "/$DAU/,\$d" <<<"$log" | grep 'nhan.*[:h] '); log=$(sed "1,/$DAU/d" <<<"$log")
+  if [ -n "$cu" ]; then echo "      (nhật ký xóa không hết, bỏ qua dòng cũ: $cu)"; fi
+  nhan=$(sed -nE 's/.*: nhac xe nhan lenh ([0-9]+).*/xe \1/p; s/.*: [a-z.]+ nhan: (.*)/app \1/p' <<<"$log")
   # Giữ nút thì lệnh tua lặp lại mỗi nửa giây: gộp lại. Bấm thường thì không gộp, hai lần là hỏng.
   if [ "$3" -gt 1200 ]; then nhan=$(uniq <<<"$nhan"); fi
   nhan=$(paste -sd, <<<"$nhan")
   if grep -q "FATAL EXCEPTION" <<<"$log"; then nhan+=" + APP SẬP"; fi
-  if [ "$nhan" = "$4" ]; then echo "ĐẠT   $1"; else echo "HỎNG  $1 | cần: [$4] | nhận: [$nhan]"; hong=$((hong + 1)); fi
+  if [ "$nhan" = "$4" ]; then echo "ĐẠT   $1"; else echo "HỎNG  $1 | cần: [$4] | nhận: [$nhan]"; echo "$log"; hong=$((hong + 1)); fi
 }
 # Bắt đầu lại từ đầu: không app nào mở, xe vừa phát xong rồi dừng.
 lai() { $ADB shell "cmd activity force-stop $APP; cmd activity force-stop $APPXE"; xe 1; xe 0; }

@@ -22,11 +22,11 @@ gan() { # nút, số lần, việc (- là bỏ gán)
 # Bấm nút khi đang ở app Cài đặt. Muốn thử lúc đang ở app khác thì đặt lệnh mở nó vào DANG_O.
 # Muốn bấm chen thêm nút khác cùng lúc thì đặt lệnh bấm vào CHEN.
 thu() { # tên, nút, số lần bấm, giữ (ms), nghỉ giữa hai lần (ms), app phải hiện, chuỗi phải có trong log, chuỗi không được có
-  $ADB shell "cmd activity start-activity -W -a android.settings.SETTINGS >/dev/null 2>&1; $DANG_O sleep 1; logcat -c
+  $ADB shell "cmd activity start-activity -W -a android.settings.SETTINGS >/dev/null 2>&1; $DANG_O sleep 1; logcat -c; log -t AutoKeyThu ==moi==
     cmd activity broadcast -a test.fakecar.KEY --ei prop $2 --ei clicks $3 --ei hold $4 --ei gap $5 >/dev/null; $CHEN sleep $CHO"
   local dang_o log loi=""
   dang_o=$($ADB shell dumpsys activity activities | grep -m1 mResumedActivity)
-  log=$($ADB logcat -d -v brief)
+  log=$($ADB logcat -d -v brief | awk '/==moi==/{s="";next}{s=s $0 "\n"}END{printf "%s", s}') # xóa nhật ký có khi không hết, chỉ xét từ dấu này
   [[ $dang_o == *"$6"* ]] || loi+=" | đang ở: ${dang_o##*u0 }"
   grep -qE "$7" <<<"$log" || loi+=" | thiếu: $7"
   [ -n "$8" ] && grep -qE "$8" <<<"$log" && loi+=" | không được có: $8"
