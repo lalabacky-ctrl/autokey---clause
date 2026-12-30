@@ -421,14 +421,17 @@ public final class KeyHook {
                 || Config.SAY_PLAY.equals(action)) chatPaused = false; // sang việc khác rồi, không nói chuyện tiếp
         if (action.startsWith(Config.APP_PREFIX) || Config.LAST_APP.equals(action)) {
             if (!canStartApp()) {
-                say(app, "Đang lùi xe, không mở app");
+                Voice.report(app, "Đang lùi xe, không mở app");
                 return;
             }
             Startup.cancel();
         }
         if (action.startsWith(Config.APP_PREFIX)) {
             // Nói "mở" là mở: app đang hiện sẵn thì để yên, không quay về app trước như lúc bấm nút.
-            if (!open(app, action, currentUser())) return;
+            if (!open(app, action, currentUser())) {
+                Voice.report(app, "App này không còn trên máy");
+                return;
+            }
             uncover();
             if (Talk.CLAUDE.equals(Config.appOf(action)) && Config.talks(app)) Talk.start(app);
             return;
@@ -440,7 +443,7 @@ public final class KeyHook {
         switch (action) {
             case Config.LAST_APP: {
                 Tasks.Task back = Tasks.now().previous(currentUser());
-                if (back == null) say(app, "Chưa có app nào để về");
+                if (back == null) Voice.report(app, "Chưa có app nào để về");
                 else if (back.home) replayDefault(app, Config.HOME);
                 else moveToFront(app, back);
                 break;
@@ -448,7 +451,7 @@ public final class KeyHook {
             case Config.GO_HOME: replayDefault(app, Config.HOME); break;
             case Config.SAY_CAMERA_ON: if (!cameraShown()) AVMManager.INSTANCE.controlAVM(); break;
             case Config.SAY_CAMERA_OFF:
-                if (!canStartApp()) say(app, "Đang lùi xe, camera để nguyên");
+                if (!canStartApp()) Voice.report(app, "Đang lùi xe, camera để nguyên");
                 else if (cameraShown()) AVMManager.INSTANCE.controlAVM();
                 break;
             case Config.SAY_NEXT: press(app, new RightKeyHandler()); break;
@@ -501,6 +504,10 @@ public final class KeyHook {
     /** Báo một dòng lên màn hình, kẻo bấm nút mà im re thì người lái tưởng nút hư. */
     static void say(Context c, String message) {
         Log.i(TAG, "báo: " + message);
+        toast(c, message);
+    }
+
+    static void toast(Context c, String message) {
         try {
             Toast toast = Toast.makeText(c, message, Toast.LENGTH_LONG);
             try {

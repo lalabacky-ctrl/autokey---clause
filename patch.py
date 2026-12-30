@@ -29,7 +29,7 @@ BASE_URL = ("https://github.com/g-e-n-v/coon-hub/releases/download/hub-2026.11.1
             "com.flyme.auto.keyserver-2026111301.apk")
 BASE_SHA256 = "ee25be338fe0ded4b1a8981d42e44c0d14a17fcff7a72195215b4a6c20ce65aa"
 BASE_VERSION = 2026111301
-NEW_VERSION = 2026122905
+NEW_VERSION = 2026122906
 # Bản này có gì mới: hiện trong hộp "Cập nhật" trên xe.
 NEWS = ("Ra lệnh bằng giọng nói tiếng Việt, không cần mạng: gán cho một nút rồi nói “mở YouTube”, “bật điều hòa”, “hạ kính một nửa”... "
         "Có Claude thì đang tâm sự vẫn ra lệnh cho xe được. "

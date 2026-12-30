@@ -73,7 +73,7 @@ class Sound implements Closeable {
             double now = Math.sqrt(power / n);
             // Nền tụt xuống thì theo ngay, dâng lên thì theo từ từ, kẻo lấy tiếng nói làm nền.
             floor = now < floor ? now : floor * 1.01;
-            level.at((float) Math.min(1, now * 8));
+            level.at((float) Math.min(1, now * 5));
             if (now > Math.max(MIN_LEVEL, floor * LOUDER)) {
                 if (++loud >= 2) {
                     lastVoice = ms;

@@ -655,18 +655,23 @@ public class SettingsActivity extends Activity {
         voiceHead = text(box, 22, TEXT);
         voiceHead.setPadding(px(18), px(4), px(18), px(8));
         voiceBody = text(box, 17, MUTED);
-        voiceBody.setPadding(px(18), 0, px(18), px(14));
+        voiceBody.setPadding(px(18), 0, px(18), px(8));
         voiceBody.setLineSpacing(px(3), 1);
-        voiceBody.setMinLines(2);
         chatChoice(box, new Runnable() {
             @Override public void run() { showVoice(dialog); }
         });
-        fact(box, "Mở app", "“mở YouTube”, “mở bản đồ”, “vào Zalo”");
-        fact(box, "Điều hòa, ghế, rèm", "“bật điều hòa”, “hai mươi bốn độ”, “nóng quá”, “tăng gió”, “lấy gió trong”, “bật ghế mát”, “mở rèm”");
-        fact(box, "Kính, cửa sổ trời (hỏi lại, bấm nút lần nữa mới làm)", "“mở cửa sổ trời”, “hạ kính”, “hạ kính một nửa”, “đóng hết kính rồi bật điều hòa”");
-        if (hasClaude() && Config.talks(this)) fact(box, "Tâm sự với Claude (cần mạng)", "“tâm sự”, “nói chuyện với Claude”");
-        fact(box, "Camera và màn hình", "“mở camera”, “tắt camera”, “về app trước”, “về màn hình chính”");
-        fact(box, "Nhạc", "“bài kế”, “bài trước”, “dừng nhạc”, “phát nhạc”, “tăng âm lượng”, “giảm âm lượng”");
+        LinearLayout halves = new LinearLayout(this), left = column(), right = column();
+        halves.setPadding(px(18), px(10), px(18), px(6));
+        halves.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        LinearLayout.LayoutParams beside = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        beside.leftMargin = px(28);
+        halves.addView(right, beside);
+        box.addView(halves);
+        sayings(left, "Điều hòa, ghế, rèm", WheelView.MODE_COLOR, "bật điều hòa", "hai mươi bốn độ", "nóng quá", "tăng gió", "lấy gió trong", "bật ghế mát", "mở rèm");
+        sayings(left, "Nhạc", START_COLOR, "bài kế", "bài trước", "dừng nhạc", "phát nhạc", "tăng âm lượng");
+        sayings(right, "Kính, cửa sổ trời  ·  hỏi lại rồi mới làm", BAD, "mở cửa sổ trời", "hạ kính một nửa", "đóng hết kính rồi bật điều hòa");
+        sayings(right, "App và màn hình", WheelView.GELLY_COLOR, "mở YouTube", "mở bản đồ", "mở camera", "về app trước", "về màn hình chính");
+        if (hasClaude() && Config.talks(this)) sayings(right, "Tâm sự với Claude  ·  cần mạng", WheelView.VOICE_COLOR, "tâm sự", "nói chuyện với Claude");
         choice(box, "Dò chức năng xe", "›", false, GHOST, new View.OnClickListener() {
             @Override public void onClick(View v) { showProbe(dialog); }
         });
@@ -687,7 +692,28 @@ public class SettingsActivity extends Activity {
             }
         });
         showVoiceState();
-        show(dialog, "Ra lệnh giọng nói", scrolling(box), 760, actions);
+        show(dialog, "Ra lệnh giọng nói", scrolling(box), 1040, actions);
+    }
+
+    /** Một nhóm câu mẫu, mỗi câu một viên. */
+    private void sayings(LinearLayout box, String name, int color, String... sayings) {
+        TextView above = text(box, 15, color);
+        above.setText(name);
+        above.setTypeface(medium());
+        above.setPadding(0, px(4), 0, px(9));
+        Wrap chips = new Wrap(this, px(8));
+        for (String one : sayings) {
+            TextView chip = new TextView(this);
+            chip.setText(one);
+            chip.setTextSize(TypedValue.COMPLEX_UNIT_PX, 18 * unit);
+            chip.setTextColor(TEXT);
+            chip.setPadding(px(14), px(7), px(14), px(8));
+            chip.setBackground(rounded(color & 0x00FFFFFF | 0x1C000000, 19, color & 0x00FFFFFF | 0x38000000));
+            chips.addView(chip);
+        }
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = px(18);
+        box.addView(chips, lp);
     }
 
     private void showVoiceState() {
@@ -712,7 +738,8 @@ public class SettingsActivity extends Activity {
                     : "Cần tải bộ nghe tiếng Việt, 30 MB, một lần. Sau đó không cần mạng.";
             go = failed ? "Tải lại" : "Tải về";
         }
-        voiceHead.setText(head);
+        voiceHead.setText(Config.VOICE_READY.equals(state) ? "●  " + head : head);
+        voiceHead.setTextColor(Config.VOICE_READY.equals(state) ? OK : TEXT);
         voiceBody.setText(body);
         voiceGo.setText(go);
         voiceGo.setTextColor(OK);

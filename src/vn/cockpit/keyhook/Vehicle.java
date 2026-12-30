@@ -138,12 +138,13 @@ final class Vehicle {
                     List<String> all = new ArrayList<>();
                     for (String one : action.split("\\" + AND)) all.add(performSurely(c, one));
                     done = "Xe: " + String.join("; ", all);
+                    Voice.report(c, null);
                 } catch (Throwable t) {
                     manager = null; // lần sau nối lại
                     Throwable why = t instanceof InvocationTargetException && t.getCause() != null ? t.getCause() : t;
                     Log.w("AutoKey", "xe không làm " + action, why);
                     done = why instanceof Refused ? why.getMessage() : "Xe không làm: " + Probe.why(why);
-                    KeyHook.say(c, why instanceof Refused ? done : "Xe không cho làm việc này");
+                    Voice.report(c, why instanceof Refused ? done : "Xe không cho làm việc này");
                 }
                 KeyHook.note(c, done, null);
             }

@@ -7,7 +7,6 @@ import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.PixelFormat;
-import android.graphics.drawable.GradientDrawable;
 import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
@@ -18,11 +17,8 @@ import android.os.Looper;
 import android.os.Process;
 import android.os.SystemClock;
 import android.util.Log;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.WindowManager;
-import android.widget.LinearLayout;
-import android.widget.TextView;
 
 import com.k2fsa.sherpa.onnx.OfflineRecognizer;
 
@@ -47,7 +43,13 @@ public class VoiceService extends Service {
     private static final long ASK_MS = 6_000;
     /** Sớm hơn chừng này thì chưa ai kịp đọc câu hỏi. */
     private static final long READ_MS = 1_000;
-    private static final int TEXT = 0xFFF2F4F8, MUTED = 0xFF8C96AB, ACCENT = 0xFFB18CFF;
+    /** Lời báo không được thì để lâu hơn, còn kịp đọc. */
+    private static final long SHOW_FAIL_MS = 4_000;
+    /** Chờ xe trả lời lâu hơn chừng này thì cất thẻ. Xe báo sau thì hiện lại. */
+    private static final long WORK_MS = 9_000;
+    /** Gợi ý lúc đang nghe, mỗi lần một câu. */
+    private static final String[] HINTS = {"bật điều hòa", "hai mươi bốn độ", "hạ kính một nửa", "mở YouTube", "bài kế", "nóng quá", "mở camera"};
+    private static int hint;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService work = Executors.newSingleThreadExecutor();
@@ -68,8 +70,7 @@ public class VoiceService extends Service {
         }
     };
 
-    private LinearLayout card;
-    private TextView head, body;
+    private VoiceCard card;
 
     private final Runnable quit = new Runnable() {
         @Override public void run() {
@@ -79,6 +80,13 @@ public class VoiceService extends Service {
         }
     };
     private final Runnable hide = new Runnable() {
+        @Override public void run() {
+            if (card == null) return;
+            card.leave();
+            main.postDelayed(remove, VoiceCard.LEAVE_MS);
+        }
+    };
+    private final Runnable remove = new Runnable() {
         @Override public void run() {
             if (card == null) return;
             getSystemService(WindowManager.class).removeViewImmediate(card);
@@ -95,9 +103,10 @@ public class VoiceService extends Service {
         try {
             if (intent != null && Voice.LOAD.equals(intent.getAction())) load();
             else if (intent != null && Voice.LISTEN.equals(intent.getAction())) listen();
+            else if (intent != null && Voice.REPORT.equals(intent.getAction())) report(intent.getStringExtra("loi"));
         } catch (Throwable t) {
             Log.w(TAG, "lỗi phần giọng nói", t);
-            finish("Giọng nói bị lỗi", String.valueOf(t.getMessage()));
+            finish(VoiceCard.FAIL, "Giọng nói bị lỗi", String.valueOf(t.getMessage()));
         }
         rest();
         return START_NOT_STICKY;
@@ -170,21 +179,21 @@ public class VoiceService extends Service {
         if (sound != null && sound.stopped) return; // vừa bấm thôi, đang dọn
         if (sound != null) { // đang nghe mà bấm lần nữa: thôi
             sound.stopped = true;
-            finish("Đã thôi", "");
+            finish(VoiceCard.INFO, "Đã thôi", "");
             return;
         }
         if (loading) {
-            finish("Đang tải giọng nói", "Chờ tải xong rồi bấm lại.");
+            finish(VoiceCard.INFO, "Đang tải giọng nói", "Chờ tải xong rồi bấm lại.");
             return;
         }
         if (!Voice.ready(this)) { // file bị dọn mất
             Config.setVoiceState(this, "");
-            finish("Chưa tải giọng nói", "Vào AutoKey, Cài đặt, Ra lệnh giọng nói.");
+            finish(VoiceCard.FAIL, "Chưa tải giọng nói", "Vào AutoKey, Cài đặt, Ra lệnh giọng nói.");
             return;
         }
         final Sound mine = newSound();
         sound = mine;
-        show("Đang nghe…", "Ví dụ: mở YouTube, bài kế, bật điều hòa, mở cửa sổ trời");
+        show(VoiceCard.LISTEN, "Đang nghe", "Thử nói “" + HINTS[hint++ % HINTS.length] + "”");
         // Mở bộ nhận giọng cùng lúc với thu tiếng: lần đầu mất chừng một giây, người nói khỏi chờ.
         work.execute(new Runnable() {
             @Override public void run() {
@@ -246,7 +255,7 @@ public class VoiceService extends Service {
         }
         final float[] samples = said;
         main.post(new Runnable() {
-            @Override public void run() { if (sound == from && !from.stopped) show("Chờ chút…", ""); }
+            @Override public void run() { if (sound == from && !from.stopped) show(VoiceCard.BUSY, "Chờ chút", ""); }
         });
         work.execute(new Runnable() {
             @Override public void run() {
@@ -283,7 +292,7 @@ public class VoiceService extends Service {
                 asking = command;
                 askedAt = SystemClock.uptimeMillis();
                 Log.i(TAG, "hỏi lại: " + command.title);
-                show(command.title + "?", "Bấm nút lần nữa để làm. Không bấm là thôi.");
+                show(VoiceCard.ASK, command.title + "?", "Bấm nút lần nữa để đồng ý");
                 main.removeCallbacks(forget);
                 main.postDelayed(forget, ASK_MS);
                 main.postDelayed(hide, ASK_MS);
@@ -311,7 +320,9 @@ public class VoiceService extends Service {
     private void result(final Phrases.Command command, final String title, final String more) {
         main.post(new Runnable() {
             @Override public void run() {
-                finish(title, more);
+                // Lệnh cho xe: chưa biết xe có làm không, chờ phần xử lý phím báo lại rồi mới hiện dấu tích.
+                if (command != null && command.action.startsWith(Vehicle.PREFIX)) working(title, more);
+                else finish(command != null ? VoiceCard.DONE : "Đã thôi".equals(title) ? VoiceCard.INFO : VoiceCard.FAIL, title, more);
                 Intent i = KeyHook.command(VoiceService.this, "noi").putExtra("nghe", more.isEmpty() ? title : title + " " + more);
                 if (command != null) i.putExtra("viec", command.action);
                 sendBroadcast(i);
@@ -349,55 +360,54 @@ public class VoiceService extends Service {
     // ---------------- thẻ nổi ----------------
 
     /** Thẻ nhỏ ở giữa mép trên, không chặn chạm vào app bên dưới. */
-    private void show(String title, String more) {
+    private void show(int state, String title, String more) {
         main.removeCallbacks(hide);
+        main.removeCallbacks(remove);
         if (card == null) {
-            float unit = getResources().getDisplayMetrics().heightPixels / 720f;
-            card = new LinearLayout(this);
-            card.setOrientation(LinearLayout.VERTICAL);
-            card.setGravity(Gravity.CENTER_HORIZONTAL);
-            int side = Math.round(34 * unit), edge = Math.round(18 * unit);
-            card.setPadding(side, edge, side, edge);
-            GradientDrawable back = new GradientDrawable();
-            back.setColor(0xF2141A27);
-            back.setCornerRadius(26 * unit);
-            back.setStroke(Math.max(1, Math.round(2 * unit)), ACCENT);
-            card.setBackground(back);
-            head = line(26 * unit, TEXT);
-            body = line(17 * unit, MUTED);
-            WindowManager.LayoutParams place = new WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT,
-                    WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            card = new VoiceCard(this);
+            WindowManager.LayoutParams place = new WindowManager.LayoutParams(card.windowWidth(), card.windowHeight(),
+                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-                            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+                    PixelFormat.TRANSLUCENT);
             place.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-            place.y = Math.round(56 * unit);
+            place.y = Math.round(38 * getResources().getDisplayMetrics().heightPixels / 720f);
             place.setTitle("AutoKey nghe");
             getSystemService(WindowManager.class).addView(card, place);
         }
-        head.setText(title);
-        body.setText(more);
-        body.setVisibility(more.isEmpty() ? TextView.GONE : TextView.VISIBLE);
+        cardTitle = title;
+        card.show(state, title, more, ASK_MS);
     }
 
-    private TextView line(float size, int color) {
-        TextView t = new TextView(this);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_PX, size);
-        t.setTextColor(color);
-        t.setGravity(Gravity.CENTER);
-        card.addView(t);
-        return t;
-    }
+    private String cardTitle;
 
-    /** Viền dày lên theo tiếng nói: người nói biết là máy đang nghe. */
+    /** Sóng âm chạy theo tiếng nói: người nói biết là máy đang nghe. */
     private void pulse(float level) {
-        if (card == null || sound == null) return;
-        float unit = getResources().getDisplayMetrics().heightPixels / 720f;
-        ((GradientDrawable) card.getBackground()).setStroke(Math.max(1, Math.round((2 + 8 * level) * unit)), ACCENT);
+        if (card != null && sound != null) card.level(level);
     }
 
-    private void finish(String title, String more) {
+    private void log(String title, String more) {
         Log.i(TAG, "thẻ giọng nói: " + title + (more.isEmpty() ? "" : ". " + more));
-        show(title, more);
-        main.postDelayed(hide, SHOW_MS);
+    }
+
+    private void working(String title, String more) {
+        log(title, more);
+        show(VoiceCard.BUSY, title, more);
+        main.postDelayed(hide, WORK_MS);
+    }
+
+    private void finish(int state, String title, String more) {
+        log(title, more);
+        show(state, title, more);
+        main.postDelayed(hide, state == VoiceCard.FAIL ? SHOW_FAIL_MS : SHOW_MS);
+    }
+
+    /** Phần xử lý phím báo lệnh vừa rồi ra sao. @param problem null là xong */
+    private void report(String problem) {
+        boolean busy = sound != null || asking != null; // đã sang câu khác rồi thì đừng đè lên thẻ của câu đó
+        if (problem == null) {
+            if (!busy && card != null && card.state() == VoiceCard.BUSY) finish(VoiceCard.DONE, cardTitle, "");
+        } else if (busy) KeyHook.toast(this, problem);
+        else finish(VoiceCard.FAIL, problem, "");
     }
 }

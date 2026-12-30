@@ -41,7 +41,7 @@ final class Voice {
     private static final int TRIES = 3;
 
     /** Việc giao cho VoiceService. */
-    static final String LISTEN = "nghe", LOAD = "tai";
+    static final String LISTEN = "nghe", LOAD = "tai", REPORT = "bao";
 
     private static final class Part {
         final String name, sha256;
@@ -73,6 +73,18 @@ final class Voice {
     static void ask(Context c, String job) throws ReflectiveOperationException {
         Intent i = new Intent(job).setClass(c, VoiceService.class);
         Context.class.getMethod("startServiceAsUser", Intent.class, UserHandle.class).invoke(c, i, KeyHook.handle(0));
+    }
+
+    /** Báo lên thẻ giọng nói lệnh vừa rồi ra sao. @param problem null là xe làm xong */
+    static void report(Context c, String problem) {
+        if (problem != null) Log.i(TAG, "báo: " + problem);
+        try {
+            Intent i = new Intent(REPORT).setClass(c, VoiceService.class).putExtra("loi", problem);
+            Context.class.getMethod("startServiceAsUser", Intent.class, UserHandle.class).invoke(c, i, KeyHook.handle(0));
+        } catch (Throwable t) {
+            Log.w(TAG, "không báo lên thẻ được", t);
+            if (problem != null) KeyHook.toast(c, problem);
+        }
     }
 
     private static File folder(Context c) {
