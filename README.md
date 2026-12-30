@@ -66,8 +66,8 @@ Từ bản `2026122905`. Nói tiếng Việt, máy nghe và làm ngay trên xe, 
 | Nói | Máy làm |
 | --- | --- |
 | "mở YouTube", "mở bản đồ", "vào Zalo"… | Mở app đó. App nào có icon ngoài màn hình chính cũng gọi được |
-| "mở camera", "tắt camera" | Mở / tắt camera 360 |
-| "bật điều hòa", "tắt máy lạnh", "hai mươi bốn độ", "nóng quá", "lạnh quá", "điều hòa tự động" | Điều hòa. "Nóng quá" là giảm 1 độ, "lạnh quá" là tăng 1 độ |
+| "mở camera", "tắt camera", "đóng camera 360" | Mở / tắt camera 360 |
+| "bật điều hòa", "tắt máy lạnh", "đóng máy lạnh", "hai mươi bốn độ", "nóng quá", "lạnh quá", "lạnh thêm chút nữa", "điều hòa tự động" | Điều hòa. "Nóng quá" là giảm 1 độ, "lạnh quá" là tăng 1 độ |
 | "tăng gió", "giảm gió", "gió mức ba", "lấy gió trong", "lấy gió ngoài" | Quạt và đường gió |
 | "mở cửa sổ trời", "đóng cửa sổ trời", "hé cửa sổ trời", "hạ kính", "hạ kính bên phụ", "đóng kính sau bên trái", "đóng hết kính" | Hiện câu hỏi lại, **bấm nút lần nữa trong 6 giây mới làm**. "Hạ kính" không nói rõ bên nào là kính lái |
 | "mở kính một nửa", "hé kính một chút", "mở cửa sổ trời ba mươi phần trăm" | Mở chừng đó, cũng hỏi lại như trên |
@@ -103,7 +103,7 @@ mới hỏi Gemini, cần có mạng. Là lệnh thì xe làm. Là chuyện phi�
 
 ### Nên biết
 
-- Không rõ lệnh thì hiện câu nó nghe được rồi thôi, không đoán bừa. Đang gọi điện thì không nghe. Đang lùi thì không mở app, không tắt camera.
+- Không rõ lệnh thì hiện câu nó nghe được rồi thôi, không đoán bừa. Câu có "đóng", "tắt" thì không bao giờ ra lệnh mở, bật, và ngược lại. Đang gọi điện thì không nghe. Đang lùi thì không mở app, không tắt camera.
 - App chỉ đường nói chen vào lúc đang nghe thì khúc đó bỏ, không tưởng là lời người lái. Gemini đang đọc thì ngưng, chờ nó nói xong rồi đọc tiếp.
   Chỉ được với app có xin nhường tiếng theo cách của Android, như Google Maps.
 - Kính và điều hòa đi qua dịch vụ xe chuẩn của Android ô tô (`CarPropertyManager`), đúng dịch vụ AutoKeyServer đang dùng. Mỗi lần

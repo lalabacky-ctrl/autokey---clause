@@ -71,8 +71,8 @@ chen() { # app chỉ đường nói chen vào
 ten() { # đặt tên, giao vai, đổi văn phong bằng lời
   nho() { local co=$($ADB shell "for k in ten vai giong; do settings get global autokey_gemini_\$k; done" | tr '\n' '|'); [ "$co" = "$2|" ] && echo "ĐẠT   $1" || { echo "HỎNG  $1 | đang nhớ: $co"; hong=$((hong + 1)); }; }
   $ADB shell "for k in ten vai giong; do settings delete global autokey_gemini_\$k; done; input keyevent HOME" >/dev/null
-  noi "ten:Bống;vai:Xưng em gọi anh;noi:Dạ, từ giờ em tên Bống nha.|$LOI" dat-ten $CHUYEN -; cho "$XONG"; sleep 1
-  xet "“Từ giờ em tên là Bống nha”: nhớ tên và vai, trả lời, rồi nói tiếp được" "nghe: @~báo: Đã nhớ tên Bống, nhớ vai mới@đọc: Dạ@nghe: @đọc: Chào@$XONG" "gửi xe"; nho "...lưu lại cho lần sau" "Bống|Xưng em gọi anh|"
+  noi "ten:bống nhà;vai:Xưng em gọi anh;noi:Dạ, từ giờ em tên bống nhà nè.|$LOI" dat-ten $CHUYEN -; cho "$XONG"; sleep 1
+  xet "“Từ giờ em tên là Bống nha” mà nghe ra “bống nhà”: nhớ đúng tên và vai, trả lời, rồi nói tiếp được" "nghe: @~báo: Đã nhớ tên Bống, nhớ vai mới@đọc: Dạ, từ giờ em tên Bống nè@nghe: @đọc: Chào@$XONG" "gửi xe"; nho "...lưu lại cho lần sau" "Bống|Xưng em gọi anh|"
   noi trong bong-nong; cho "Xe: nhiệt độ|thẻ giọng nói: Không"; sleep 1
   xet "“Bống ơi, nóng quá”: bỏ tên ra mà hiểu, không hỏi Gemini" "nghe: .* ơi @Xe: nhiệt độ" "Gemini: "
   noi "vai:Bác tài già;$LOI" $CHUYEN -; cho "$XONG"; sleep 1

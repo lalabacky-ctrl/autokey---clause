@@ -63,7 +63,7 @@ final class Voice {
          */
         void fit(File file) throws IOException {
             if (!name.equals(VOICE) && !name.equals(SOUNDS)) return;
-            try (RandomAccessFile out = new RandomAccessFile(file, "rw")) {
+            try (RandomAccessFile out = new RandomAccessFile(file, "rws")) {
                 out.seek(name.equals(VOICE) ? size : "_ 0\n^ ".length());
                 out.write(name.equals(VOICE) ? ABOUT : new byte[]{'3'});
             }

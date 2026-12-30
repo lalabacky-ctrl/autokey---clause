@@ -25,6 +25,7 @@ import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -353,7 +354,20 @@ final class Gemini {
         JSONArray orders = all.getJSONArray("lenh");
         List<String> titles = new ArrayList<>();
         for (int i = 0; i < orders.length(); i++) titles.add(tidy(orders.getString(i)));
-        return new Answer(all.optString("y", "").trim(), titles, all.optString("noi", "").trim(), all.optString("ten", "").trim(), all.optString("vai", "").trim(), all.optString("giong", "").trim());
+        String called = all.optString("ten", "").trim(), name = name(called), words = all.optString("noi", "").trim();
+        if (!name.equalsIgnoreCase(called)) words = Pattern.compile("(?<!\\p{L})" + Pattern.quote(called) + "(?!\\p{L})", ANY_CASE).matcher(words).replaceAll(Matcher.quoteReplacement(name));
+        return new Answer(all.optString("y", "").trim(), titles, words, name, all.optString("vai", "").trim(), all.optString("giong", "").trim());
+    }
+
+    private static final int ANY_CASE = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
+    private static final Pattern NAME_TAIL = Pattern.compile("(?:\\s+(?:nh[aàáạ]|nhạt|nhé|nhe|nhen|nghe|nghen|hen|nè|này|đi|đó|luôn|à|ạ))+$", ANY_CASE);
+
+    /** "Từ giờ em tên là Bống nha" hay bị nghe ra "bống nhà": tiếng đệm ở cuối không phải là tên. Viết hoa cho ra cái tên. */
+    static String name(String said) {
+        StringBuilder name = new StringBuilder();
+        for (String word : NAME_TAIL.matcher(said.replaceAll("[\\s.,!?]+$", "").trim()).replaceAll("").split("\\s+"))
+            if (!word.isEmpty()) name.append(name.length() == 0 ? "" : " ").append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
+        return name.toString();
     }
 
     /** Có khi nó thêm dấu chấm ở cuối. Viết không dấu, viết "độ" bằng tiếng khác thì Phrases.chosen lo. */

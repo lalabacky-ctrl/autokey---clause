@@ -186,6 +186,18 @@ public class GeminiTest {
         assertFalse("chỉ hiểu lệnh thì không hỏi tên", Gemini.question(Gemini.MODELS[0], "chào", null, new Date(0), "", "", "").contains("\"vai\""));
     }
 
+    /** "Bống nha" hay bị nghe ra "bống nhà": không nhớ luôn cái tiếng đệm, câu nhận lời cũng đọc đúng tên. */
+    @Test public void tenKhongDinhTiengDem() throws Exception {
+        String[][] all = {{"bống nhà", "Bống"}, {"Bống nha", "Bống"}, {"bống nhé.", "Bống"}, {"bống đi nha", "Bống"}, {"cu tèo nghen", "Cu Tèo"}, {"Bống", "Bống"}, {" bống ", "Bống"}, {"", ""},
+                {"thanh nhã", "Thanh Nhã"}, {"bé na", "Bé Na"}, {"nghé", "Nghé"}, {"nhà", "Nhà"}, {"đi", "Đi"}, {"kitt", "Kitt"}, {"bé Bi luôn nha", "Bé Bi"}, {"ông ngoại", "Ông Ngoại"}};
+        for (String[] one : all) assertEquals(one[0], one[1], Gemini.name(one[0]));
+        Gemini.Answer a = Gemini.answer(says("{\"y\":\"đặt tên\",\"lenh\":[],\"ten\":\"bống nhà\",\"vai\":\"\",\"noi\":\"Dạ, từ nay em tên là Bống nhà rồi nhé.\"}"));
+        assertEquals("Bống", Gemini.told("từ giờ mt là bống nhà", a.name));
+        assertEquals("Dạ, từ nay em tên là Bống rồi nhé.", a.words);
+        assertEquals("Lái xe an toàn nha anh.", Gemini.answer(says("{\"y\":\"\",\"lenh\":[],\"ten\":\"an\",\"vai\":\"\",\"noi\":\"Lái xe an toàn nha anh.\"}")).words);
+        assertEquals("bỏ tên thì vẫn là bỏ", "", Gemini.told("bỏ cái tên đó đi", Gemini.answer(says("{\"y\":\"\",\"lenh\":[],\"ten\":\"bỏ\",\"vai\":\"\",\"noi\":\"Dạ.\"}")).name));
+    }
+
     @Test public void vanPhong() throws Exception {
         assertEquals(4, Gemini.STYLES.length);
         for (String[] one : Gemini.STYLES) {
