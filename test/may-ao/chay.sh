@@ -74,6 +74,7 @@ for n in "$@"; do
   $ADB shell "cd /data/local/tmp; for f in \$(find /data/tombstones /data/system/dropbox -type f -newer moc 2>/dev/null); do
       (zcat \$f 2>/dev/null || cat \$f) > vet; grep -qE '>>> $APP|^Process: $APP' vet || continue
       grep -qE 'SIGSEGV.*SI_USER|protobuf parsing failed' vet && continue
+      grep -q 'Unable to get package info for $APP; is package not installed' vet && continue # Android dựng tiến trình đúng lúc đang tráo file cũ lấy file mới, mã của app chưa chạy dòng nào; lát sau nó tự gọi lại
       echo \"HỎNG  AutoKey để lại vết sập: \$f\"; grep -m25 -E '^(signal|Abort|Process|Subject)|Exception|Error|^ +(#[0-9]+|at) ' vet; done; true" | tee -a "$ra" | grep . && hong=1
   [ -z "$GITHUB_STEP_SUMMARY" ] || { echo "**$n**: $(grep -c '^ĐẠT' "$ra") đạt, $(grep -c '^HỎNG' "$ra") hỏng"; echo; grep '^HỎNG' "$ra" | sed 's/^/- /'; } >> "$GITHUB_STEP_SUMMARY"
 done
