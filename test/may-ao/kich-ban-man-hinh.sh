@@ -110,7 +110,10 @@ for i in 1 2; do $ADB shell "input keyevent HOME; sleep 1; cmd statusbar expand-
 n=$($ADB shell dumpsys activity activities | grep -cE "Hist #.*SettingsActivity"); [ "$n" = 1 ]; cham "Mở từ thông báo hai lần: vẫn một màn hình, không chồng lên" $? "$n"
 $ADB shell 'settings delete global autokey_home_3 >/dev/null; l=; for i in $(seq 10 70); do l="$l
 10:00:$i Dòng cũ $i"; done; settings put global autokey_nhat_ky "$l"'
-an "Cài đặt" && an "Nhật ký" && thay "(?s).*Dòng cũ 70.*" && $ADB shell "input swipe 960 800 960 400 300" && sleep 1; bam $GEELY 3; sleep 3
+an "Cài đặt" && an "Nhật ký" && thay "(?s).*Dòng cũ 70.*" && sleep 1; cuon=1
+hinh() { $ADB shell "screencap /data/local/tmp/hinh; tail -c +768000 /data/local/tmp/hinh | md5sum"; } # bỏ dải trên cùng có đồng hồ
+truoc=$(hinh); for i in 1 2 3; do $ADB shell "input swipe 960 800 960 400 300"; sleep 1; [ "$(hinh)" != "$truoc" ] && cuon=0 && break; done
+cham "Vuốt thì Nhật ký cuộn" $cuon "vuốt $i lần vẫn đứng yên"; bam $GEELY 3; sleep 3
 ! hoi thay 1 "(?s).*GEELY bấm 3 lần.*"; cham "Đang cuộn xem Nhật ký mà bấm nút: chữ đứng yên" $?
 an "‹" && an "Nhật ký" && thay "(?s).*GEELY bấm 3 lần.*"; cham "...mở lại là thấy dòng mới" $?; an "Đóng"
 ! sap; cham "Hết bài vẫn không sập, không treo" $?

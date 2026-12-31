@@ -1243,6 +1243,21 @@ public class FlowTest {
         String text = "";
         for (String t : texts(dialog())) if (t.contains("Nút MODE")) text = t;
         assertTrue(text, text.indexOf("Nút GEELY nhấn") >= 0 && text.indexOf("Nút GEELY nhấn") < text.indexOf("Nút MODE"));
+        android.widget.TextView log = null;
+        java.util.ArrayDeque<android.view.View> all = new java.util.ArrayDeque<>(Arrays.asList(dialog()));
+        for (android.view.View v; (v = all.poll()) != null; ) {
+            if (v instanceof android.widget.TextView && ((android.widget.TextView) v).getText().toString().contains("Nút GEELY nhấn")) log = (android.widget.TextView) v;
+            if (v instanceof android.view.ViewGroup) for (int i = 0; i < ((android.view.ViewGroup) v).getChildCount(); i++) all.add(((android.view.ViewGroup) v).getChildAt(i));
+        }
+        android.view.View page = (android.view.View) log.getParent();
+        page.setScrollY(40);
+        assertEquals(40, page.getScrollY());
+        String reading = log.getText().toString();
+        click("home"); idle(1000); flushLog(); idle(6000);
+        assertEquals("đang cuộn xem dòng cũ thì chữ đứng yên", reading, log.getText().toString());
+        page.setScrollY(0);
+        click("home"); idle(1000); flushLog(); idle(6000);
+        assertNotEquals("cuộn về đầu thì lại chạy theo", reading, log.getText().toString());
         org.robolectric.shadows.ShadowDialog.getLatestDialog().dismiss(); idle(100);
         click("mode"); idle(1000); flushLog(); idle(6000); // hộp đã đóng: không được sập
         boolean found = false;
