@@ -1,6 +1,6 @@
 {
-  "versionCode": 2026123003,
+  "versionCode": 2026123101,
   "size": 24426569,
-  "sha256": "af3c274eba61889f1b6e70df09734a6d7057643b651e54826bb7ae730112bfb9",
-  "news": "Máy hỏi lại bằng tiếng, bấm nút hay nói “đồng ý” đều được, khỏi nhìn màn hình. Nói tới đâu chữ hiện tới đó, nghe đủ lệnh là chạy liền. Mở AutoKey rồi bấm một nút 2 lần, 3 lần là chọn việc cho đúng ô đó. Tắt máy mà quên đóng kính thì xe nhắc. Từ bản này, có bản mới thì chỉ tải sẵn, bấm mới cài."
+  "sha256": "54698d7533ad1e5c928326e1c3382365feb67615a691e872b8e0d6b72cee0c14",
+  "news": "Nói “mở bài Lạc Trôi” là YouTube phát luôn, nói “mở nhạc” cũng có nhạc. Gemini trả lời nhanh hơn. Không thích máy hỏi lại khi mở, đóng kính thì tắt được trong Cài đặt."
 }
