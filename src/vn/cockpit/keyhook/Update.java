@@ -11,7 +11,6 @@ import android.content.pm.PackageInstaller;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
-import android.os.SystemClock;
 import android.util.Log;
 
 import org.json.JSONException;
@@ -30,10 +29,10 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Tự cập nhật: hỏi GitHub có bản mới không, tải về, đối chiếu rồi cài đè.
+ * Cập nhật: tự hỏi GitHub có bản mới không, tự tải về, đối chiếu. Cài thì chỉ khi có người bấm.
  *
  * Chạy ở tiến trình của màn hình cài đặt, có lỗi gì cũng không đụng tới phần xử lý phím. Lúc cài đè thì nút vô lăng ngưng
- * chừng 20 giây, nên tải xong chỉ để đó, lần máy lên sau mới cài: lúc ấy ít ai cần tới nút.
+ * chừng 20 giây, nên lúc nào cài là do người lái chọn: tải xong chỉ để đó, lần máy lên sau nhắc một lần.
  */
 final class Update {
     private static final String TAG = "AutoKey";
@@ -47,10 +46,8 @@ final class Update {
     /** Số của việc hẹn giờ. Mọi app hệ thống dùng chung một dãy số, nên lấy số lạ kẻo đè mất việc của app khác. */
     private static final int JOB = 1_263_827_491;
     private static final long PERIOD_MS = 6 * 3600_000L, RETRY_MS = 10_000;
-    /** Máy lên quá chừng này thì xe đã chạy rồi, bản đang chờ để lần sau hãy cài. */
-    private static final long START_MS = 60_000;
-    /** Tự cài hỏng chừng này lần thì thôi, chờ người bấm hoặc chờ bản khác. */
-    private static final int MAX_TRIES = 3;
+    /** Máy vừa lên còn đang mở màn hình chính, chừng này sau mới nhắc thì người ta mới thấy. */
+    private static final long TELL_MS = 15_000;
     /** Tin Android báo cài được hay không. */
     static final String RESULT = "vn.cockpit.autokey.CAI_XONG";
 
@@ -116,7 +113,7 @@ final class Update {
         });
     }
 
-    /** Bản giả lập có kèm xe giả trong file: lấy bản của xe đè lên thì hết chạy, nên chỉ xem chứ không tự cài. */
+    /** Bản giả lập có kèm xe giả trong file: lấy bản của xe đè lên thì hết chạy, nên chỉ xem chứ không cài. */
     static boolean possible() {
         try {
             Class.forName("vn.cockpit.keyhook.NutGia", false, Update.class.getClassLoader());
@@ -159,26 +156,32 @@ final class Update {
     /**
      * Máy vừa lên, vừa thức dậy, hoặc vừa cài đè xong.
      *
-     * @param canInstall máy vừa lên hoặc vừa thức dậy: có bản đang chờ thì cài luôn
+     * @param started máy vừa lên hoặc vừa thức dậy: có bản đang chờ thì nhắc
      */
-    static void wake(final Context c, final boolean canInstall) {
-        final long since = SystemClock.elapsedRealtime();
+    static void wake(final Context c, final boolean started) {
         work(new Runnable() {
             @Override public void run() {
-                announce(c, !canInstall);
+                announce(c, !started);
                 recall(c);
-                boolean early = SystemClock.elapsedRealtime() - since < START_MS; // có khi phải chờ tải xong mới tới lượt
-                if (canInstall && early && step == Step.READY && auto(c) && tries(c) < MAX_TRIES) {
-                    install(c, watcher != null);
-                } else {
-                    schedule(c, auto(c));
-                }
+                if (started && step == Step.READY && auto(c)) MAIN.postDelayed(new Runnable() {
+                    @Override public void run() { remind(c); }
+                }, TELL_MS);
+                schedule(c, auto(c));
             }
         });
     }
 
+    /** Đã tải sẵn bản mới: nhắc một dòng, mỗi bản đúng một lần. */
+    private static void remind(Context c) {
+        Release r = release;
+        SharedPreferences told = c.getSharedPreferences("da_nhac", Context.MODE_PRIVATE);
+        if (r == null || step != Step.READY || told.getInt("ban", 0) == r.version) return;
+        told.edit().putInt("ban", r.version).apply();
+        KeyHook.say(c, "AutoKey có bản mới, đã tải sẵn. Lúc đỗ xe thì mở AutoKey, bấm “Có bản mới” để cài");
+    }
+
     /**
-     * Vừa tự cập nhật xong thì báo một tiếng. Không gọi từ UpdateJob: có khi chưa cài xong hẳn, chốc nữa Android còn tắt app
+     * Vừa lên bản mới xong thì báo một tiếng. Không gọi từ UpdateJob: có khi chưa cài xong hẳn, chốc nữa Android còn tắt app
      * thêm lần nữa, mở màn hình ra cũng mất.
      *
      * @param reopen lúc nãy có người đang xem màn hình này thì mở lại cho họ. Máy vừa lên thì thôi
@@ -187,7 +190,7 @@ final class Update {
         SharedPreferences memo = memo(c);
         final int version = Config.version(c), wanted = memo.getInt("ban", 0);
         final boolean watched = reopen && memo.getBoolean("dang_xem", false);
-        // Cài xong mà vẫn cũ hơn bản đã khai thì là khai sai: giữ sổ để đếm, kẻo lần nào máy lên cũng cài lại.
+        // Chưa lên tới bản đã thử cài thì giữ sổ, để còn nói được vì sao lần trước không cài được.
         if (wanted <= version) memo.edit().clear().commit();
         if (wanted == version) {
             MAIN.post(new Runnable() {
@@ -244,7 +247,7 @@ final class Update {
         }
     }
 
-    /** Hỏi GitHub, có bản mới mà đang bật tự cập nhật thì tải về luôn. */
+    /** Hỏi GitHub, có bản mới mà đang bật tự tải thì tải về luôn. */
     static void check(final Context c, final Done done) {
         work(new Runnable() {
             @Override public void run() {
@@ -264,7 +267,7 @@ final class Update {
         work(new Runnable() {
             @Override public void run() {
                 if (step == Step.INSTALLING || release == null || !possible()) return;
-                if (downloaded(c) || load(c)) install(c, true);
+                if (downloaded(c) || load(c)) install(c);
             }
         });
     }
@@ -335,14 +338,10 @@ final class Update {
      * Cài được thì nó tắt app này, thay file, biên dịch lại mã (máy yếu thì lâu), tắt app lần nữa rồi mới báo tin. Muốn phần
      * phím sống lại sớm thì trước khi cài hẹn UpdateJob chạy ngay mà không báo xong: thấy việc đang dở bị tắt, Android tự
      * gọi lại nó sau 10 giây, không chờ biên dịch.
-     *
-     * @param watched có người đang xem màn hình này
      */
-    private static void install(Context c, boolean watched) {
+    private static void install(Context c) {
         Release r = release;
-        // Ghi trước khi cài: đang cài mà mất điện cũng tính là một lần.
-        memo(c).edit().putInt("lan", tries(c) + 1).putInt("ban", r.version).putBoolean("dang_xem", watched)
-                .remove("loi").commit();
+        memo(c).edit().putInt("ban", r.version).putBoolean("dang_xem", true).remove("loi").commit(); // cài xong thì mở lại màn hình cho người vừa bấm
         set(Step.INSTALLING, null);
         PackageInstaller installer = c.getPackageManager().getPackageInstaller();
         int id = 0;
@@ -364,7 +363,7 @@ final class Update {
                     if (!apk(c).delete()) Log.w(TAG, "không xóa được file hỏng");
                     throw new Plain.Told("file đã tải bị hỏng");
                 }
-                // Tin gấp: lúc máy vừa lên, tin thường phải xếp hàng sau tin "máy đã lên" gửi cho mọi app.
+                // Tin gấp: tin thường phải xếp hàng sau tin gửi cho mọi app, lúc máy bận thì lâu.
                 Intent report = new Intent(RESULT).setClass(c, WakeReceiver.class).addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
                 session.commit(PendingIntent.getBroadcast(c, 0, report, PendingIntent.FLAG_UPDATE_CURRENT).getIntentSender());
             }
@@ -373,11 +372,6 @@ final class Update {
             if (id != 0) installer.abandonSession(id);
             failed(c, Plain.why(e), e instanceof Plain.Told ? null : e.toString());
         }
-    }
-
-    /** Bản đang chờ này đã thử cài mấy lần. */
-    private static int tries(Context c) {
-        return memo(c).getInt("ban", 0) == release.version ? memo(c).getInt("lan", 0) : 0;
     }
 
     /** Android báo là không cài được, hoặc đòi người dùng xác nhận. */
@@ -447,7 +441,7 @@ final class Update {
         return folder;
     }
 
-    /** Sổ ghi lần cài gần nhất: bản nào, lần thứ mấy, có ai đang xem không, hỏng vì gì. */
+    /** Sổ ghi lần cài gần nhất: bản nào, có ai đang xem không, hỏng vì gì. */
     private static SharedPreferences memo(Context c) {
         return c.getSharedPreferences("cap_nhat", Context.MODE_PRIVATE);
     }

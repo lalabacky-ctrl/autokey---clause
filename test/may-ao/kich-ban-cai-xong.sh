@@ -57,7 +57,7 @@ $ADB shell "settings delete global autokey_giong_noi; settings put global autoke
 $ADB shell "for n in 1 2 3 giu; do settings delete global autokey_voice_\$n; done" >/dev/null; may_len; cho 20 "[ \"\$(settings get global autokey_voice_1)\" = nghe_lenh ]"
 cham "Đã tải từ bản trước mà chưa gán nút nào: tự gán" $? "$(gia_tri voice_1)"
 trang; $ADB shell "settings put global autokey_tu_cap_nhat 0"; may_len; mo; sleep 8
-[ "$(gia_tri giong_noi)" = null ]; cham "Tắt “Tự cập nhật”: không tự tải gì" $? "$(gia_tri giong_noi)"
+[ "$(gia_tri giong_noi)" = null ]; cham "Tắt “Tự tải bản mới”: không tự tải gì" $? "$(gia_tri giong_noi)"
 an "Nút trò chuyện.*" && an "Bấm 1 lần.*" && an "Ra lệnh giọng nói" && thay "Đang tải  ·  [0-9]+%|.*Đã sẵn sàng"; cham "...nhưng chọn “Ra lệnh giọng nói” cho nút thì tải ngay, khỏi bấm thêm" $? "$(gia_tri giong_noi)"
 cho 400 "$XONG" && thay ".*Đã sẵn sàng"; cham "...và tải tới xong" $? "$(gia_tri giong_noi)"
 

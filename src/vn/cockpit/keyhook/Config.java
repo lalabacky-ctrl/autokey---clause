@@ -167,7 +167,7 @@ final class Config {
         Settings.Global.putString(c.getContentResolver(), START_APP, action);
     }
 
-    /** Có bản mới thì tự tải, tự cài; thiếu bộ nghe thì tự tải. Mặc định là có. */
+    /** Có bản mới thì tự tải sẵn, chờ bấm mới cài; thiếu bộ nghe thì tự tải. Mặc định là có. */
     static boolean autoUpdate(Context c) {
         return Settings.Global.getInt(c.getContentResolver(), AUTO_UPDATE, 1) != 0;
     }

@@ -160,6 +160,13 @@ public class UpdateTest {
 
     void wake(String action) throws Exception { new WakeReceiver().onReceive(app, new Intent(action)); settle(); }
     void boot() throws Exception { restarted(); wake(Intent.ACTION_BOOT_COMPLETED); }
+    /** Máy lên, chưa tự cài gì, rồi có người bấm cài. */
+    void bootAndPress() throws Exception {
+        int before = committed.size();
+        boot();
+        assertEquals("không ai bấm thì không được cài", before, committed.size());
+        Update.installNow(app); settle();
+    }
     /** Tiến trình chạy lại thì quên hết những gì chỉ nằm trong bộ nhớ. */
     void restarted() { Update.step = Update.Step.UNKNOWN; Update.release = null; Update.problem = null; }
     /** Cài đè xong: app bị tắt, chạy lại đã là bản mới. */
@@ -179,7 +186,7 @@ public class UpdateTest {
         assertNull(ShadowToast.getLatestToast());
     }
 
-    @Test public void newVersionIsDownloadedThenInstalledAtTheNextStart() throws Exception {
+    @Test public void newVersionIsDownloadedThenWaitsForAPress() throws Exception {
         byte[] apk = publish("1", 200, "Có cái này hay");
         assertTrue(check());
         assertEquals(Update.Step.READY, Update.step);
@@ -190,12 +197,11 @@ public class UpdateTest {
         assertEquals(Arrays.asList("1/phien-ban.json AutoKey application/vnd.github.raw+json", "1/AutoKey.apk AutoKey application/vnd.github.raw+json"), asked);
         assertTrue(check()); // hỏi lại không tải lại
         assertEquals(3, asked.size());
-        boot();
+        bootAndPress();
         assertEquals(Arrays.asList(sha(apk)), committed);
         assertEquals(Update.Step.INSTALLING, Update.step);
         replacedBy(200);
-        assertEquals("AutoKey vừa lên bản 200", ShadowToast.getTextOfLatestToast());
-        assertNull("tự cài thì không được giành màn hình", shadowOf(app).getNextStartedActivity());
+        screenComesBackSaying("AutoKey vừa lên bản 200");
         assertTrue(names().toString(), names().isEmpty());
         boot();
         assertEquals(1, committed.size());
@@ -301,7 +307,7 @@ public class UpdateTest {
         assertEquals(asked.toString(), 9, asked.size()); // tờ khai, rồi tám khúc
         assertTrue(asked.get(8), asked.get(8).endsWith(" từ 280000"));
         assertEquals(Arrays.asList("200.apk", "phien-ban.json"), names());
-        boot();
+        bootAndPress();
         assertEquals(Arrays.asList(sha(apk)), committed);
     }
 
@@ -321,7 +327,7 @@ public class UpdateTest {
         breaksAfter = 0;
         assertTrue(check());
         assertEquals(Arrays.asList("200.apk", "phien-ban.json"), names());
-        boot();
+        bootAndPress();
         assertEquals(Arrays.asList(sha(apk)), committed);
     }
 
@@ -332,7 +338,7 @@ public class UpdateTest {
         byte[] apk = publish("1", 200, ""); publish("2", 200, "");
         java.nio.file.Files.write(new File(app.getFilesDir(), "cap-nhat/200.dang-tai").toPath(), new byte[100_000]); // ruột hỏng
         assertTrue(check()); // tải tiếp xong mới biết là sai, bỏ đi tải lại
-        boot();
+        bootAndPress();
         assertEquals(Arrays.asList(sha(apk)), committed);
 
         java.nio.file.Files.write(new File(app.getFilesDir(), "cap-nhat/200.dang-tai").toPath(), new byte[100_000]);
@@ -340,7 +346,7 @@ public class UpdateTest {
         byte[] newer = publish("1", 201, "");
         assertTrue(check());
         assertEquals("có bản khác thì bỏ khúc của bản cũ", Arrays.asList("201.apk", "phien-ban.json"), names());
-        boot();
+        bootAndPress();
         assertEquals(Arrays.asList(sha(apk), sha(newer)), committed);
     }
 
@@ -361,7 +367,7 @@ public class UpdateTest {
         assertEquals(1, committed.size());
     }
 
-    @Test public void anotherVersionWaitsForTheNextStartEvenRightAfterAnUpdate() throws Exception {
+    @Test public void anotherVersionStillWaitsForAPressRightAfterAnUpdate() throws Exception {
         publish("1", 200, "");
         check();
         replacedBy(150); // cài tay từ USB một bản khác trong lúc bản 200 đang chờ
@@ -369,33 +375,29 @@ public class UpdateTest {
         new WakeReceiver().onReceive(app, new Intent(Update.RESULT).putExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_SUCCESS)); settle();
         assertTrue("vừa cài xong thì không cài tiếp giữa đường", committed.isEmpty());
         assertEquals(Update.Step.READY, Update.step);
-        boot();
+        bootAndPress();
         assertEquals(1, committed.size());
     }
 
-    @Test public void screenOpenWhileItUpdatesByItselfComesBack() throws Exception {
+    @Test public void waitingVersionIsMentionedOnce() throws Exception {
+        String told = "AutoKey có bản mới, đã tải sẵn. Lúc đỗ xe thì mở AutoKey, bấm “Có bản mới” để cài";
         publish("1", 200, "");
         check();
-        SettingsActivity a = org.robolectric.Robolectric.buildActivity(SettingsActivity.class).setup().get();
-        settle();
         boot();
-        assertEquals(1, committed.size());
-        replacedBy(200);
-        screenComesBackSaying("AutoKey vừa lên bản 200");
-    }
-
-    @Test public void downloadThatEndsLateWaitsForTheNextStart() throws Exception {
-        publish("1", 200, "");
-        check();
-        for (int seconds : new int[]{61, 59}) {
-            CountDownLatch loading = new CountDownLatch(1);
-            java.lang.reflect.Field f = Update.class.getDeclaredField("WORK"); f.setAccessible(true);
-            ((Executor) f.get(null)).execute(() -> { try { loading.await(); } catch (InterruptedException e) { throw new AssertionError(e); } });
-            new WakeReceiver().onReceive(app, new Intent()); // máy vừa thức dậy, mà đang tải dở
-            ShadowSystemClock.advanceBy(Duration.ofSeconds(seconds));
-            loading.countDown(); settle();
-            assertEquals(seconds < 60 ? 1 : 0, committed.size());
-        }
+        assertNull("màn hình chính còn đang mở", ShadowToast.getLatestToast());
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(16));
+        assertEquals(told, ShadowToast.getTextOfLatestToast());
+        ShadowToast.reset();
+        boot(); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(16));
+        assertNull("nhắc một lần là đủ", ShadowToast.getLatestToast());
+        publish("1", 201, "");
+        check(); boot(); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(16));
+        assertEquals("bản khác nữa thì nhắc lại", told, ShadowToast.getTextOfLatestToast());
+        ShadowToast.reset();
+        publish("1", 202, "");
+        check(); Update.setAuto(app, false); settle(); boot(); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(16));
+        assertNull("đã tắt thì đừng nhắc", ShadowToast.getLatestToast());
+        assertTrue(committed.isEmpty());
     }
 
     @Test public void tappingTwiceInstallsOnce() throws Exception {
@@ -423,7 +425,7 @@ public class UpdateTest {
         byte[] apk = publish("2", 200, "");
         assertTrue(check());
         assertEquals(Update.Step.READY, Update.step);
-        boot();
+        bootAndPress();
         assertEquals(Arrays.asList(sha(apk)), committed);
     }
 
@@ -431,7 +433,7 @@ public class UpdateTest {
         publish("1", 200, "", new byte[300_000]); // tờ khai mới mà file còn cũ
         byte[] apk = publish("2", 200, "");
         assertTrue(check());
-        boot();
+        bootAndPress();
         assertEquals(Arrays.asList(sha(apk)), committed);
     }
 
@@ -487,7 +489,7 @@ public class UpdateTest {
         assertFalse(check());
         assertEquals(Update.Step.READY, Update.step);
         assertNull(Update.problem); // cài được liền thì chuyện mất mạng không đáng nói
-        boot();
+        bootAndPress();
         assertEquals(Arrays.asList(sha(apk)), committed);
     }
 
@@ -497,7 +499,7 @@ public class UpdateTest {
         byte[] newer = publish("1", 201, "");
         assertTrue(check());
         assertEquals(Arrays.asList("201.apk", "phien-ban.json"), names());
-        boot();
+        bootAndPress();
         assertEquals(Arrays.asList(sha(newer)), committed);
     }
 
@@ -534,43 +536,40 @@ public class UpdateTest {
         assertNull(shadowOf(app).getNextStartedActivity());
     }
 
-    @Test public void failingToInstallIsLoggedAndGivenUpAfterThreeStarts() throws Exception {
+    @Test public void failingToInstallIsLoggedAndCanBePressedAgain() throws Exception {
         publish("1", 200, "");
         check();
-        for (int i = 0; i < 5; i++) {
-            boot();
-            if (committed.size() == i + 1) {
-                Update.refused(app, new Intent(Update.RESULT).putExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE)
-                        .putExtra(PackageInstaller.EXTRA_STATUS_MESSAGE, "INSTALL_FAILED_UPDATE_INCOMPATIBLE"));
-                settle();
-            }
-        }
-        assertEquals(3, committed.size());
+        bootAndPress();
+        Update.refused(app, new Intent(Update.RESULT).putExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE)
+                .putExtra(PackageInstaller.EXTRA_STATUS_MESSAGE, "INSTALL_FAILED_UPDATE_INCOMPATIBLE"));
+        settle();
+        boot();
+        assertEquals(1, committed.size());
         assertEquals(Update.Step.READY, Update.step);
         assertEquals("Không cài được bản 200: bản này không hợp với bản đang có trên máy", Update.problem);
         assertTrue(check()); // hỏi lại vẫn nhắc lý do cũ
         assertEquals("Không cài được bản 200: bản này không hợp với bản đang có trên máy", Update.problem);
         String log = Config.readLog(app);
         assertTrue(log, log.contains("Không cài được bản 200: bản này không hợp với bản đang có trên máy  ·  máy báo INSTALL_FAILED_UPDATE_INCOMPATIBLE"));
-        Update.installNow(app); settle(); // người bấm thì vẫn thử
-        assertEquals(4, committed.size());
+        Update.installNow(app); settle(); // bấm lại thì thử lại
+        assertEquals(2, committed.size());
         assertNull("đang cài thì không hỏi, việc hẹn giờ cứ để dở", check());
         assertEquals(Update.Step.INSTALLING, Update.step);
         Update.refused(app, new Intent(Update.RESULT).putExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE_STORAGE));
         settle();
         assertEquals("Không cài được bản 200: máy hết chỗ trống", Update.problem);
-        byte[] fixed = publish("1", 201, ""); // có bản khác thì đếm lại từ đầu
+        byte[] fixed = publish("1", 201, ""); // có bản khác thì quên lỗi cũ
         assertTrue(check());
         assertNull(Update.problem);
-        boot();
-        assertEquals(sha(fixed), committed.get(4));
+        bootAndPress();
+        assertEquals(sha(fixed), committed.get(2));
     }
 
     @Test public void wrongDeclarationDoesNotReinstallForever() throws Exception {
         publish("1", 200, "");
         check();
-        for (int i = 0; i < 6; i++) { boot(); replacedBy(NOW); } // cài xong vẫn là bản 100
-        assertTrue("cài " + committed.size() + " lần", committed.size() <= 3);
+        for (int i = 0; i < 6; i++) { if (i == 0) bootAndPress(); else boot(); replacedBy(NOW); } // cài xong vẫn là bản 100
+        assertEquals(1, committed.size());
         assertNull(ShadowToast.getLatestToast());
     }
 
@@ -579,12 +578,12 @@ public class UpdateTest {
         check();
         File f = new File(app.getFilesDir(), "cap-nhat/200.apk");
         try (RandomAccessFile r = new RandomAccessFile(f, "rw")) { r.seek(1000); r.write(~apk[1000]); }
-        boot();
+        bootAndPress();
         assertTrue(committed.isEmpty());
         assertEquals("Không cài được bản 200: file đã tải bị hỏng", Update.problem);
         assertFalse(f.exists());
         assertTrue(check()); // lần sau tải lại
-        boot();
+        bootAndPress();
         assertEquals(Arrays.asList(sha(apk)), committed);
     }
 
@@ -592,23 +591,18 @@ public class UpdateTest {
         publish("1", 200, "");
         check();
         commitThrows = true;
-        boot();
+        bootAndPress();
         assertEquals(Update.Step.READY, Update.step);
         assertEquals("Không cài được bản 200: lỗi lạ (IllegalStateException), thử lại sau", Update.problem);
         assertTrue(Config.readLog(app), Config.readLog(app).contains("Android không nhận")); // câu gốc để trong nhật ký
         assertTrue(app.getPackageManager().getPackageInstaller().getMySessions().isEmpty());
     }
 
-    @Test public void confirmationIsShownOnlyWhenAPersonPressed() throws Exception {
+    @Test public void confirmationAskedByAndroidIsShown() throws Exception {
         publish("1", 200, "");
-        check(); boot();
-        Intent ask = new Intent(Update.RESULT).putExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_PENDING_USER_ACTION)
-                .putExtra(Intent.EXTRA_INTENT, new Intent("xac.nhan"));
-        new WakeReceiver().onReceive(app, ask); settle();
-        assertNull(shadowOf(app).getNextStartedActivity());
-        assertTrue(Update.problem, Update.problem.endsWith("máy đòi bấm xác nhận"));
-        Update.installNow(app); settle();
-        new WakeReceiver().onReceive(app, ask); settle();
+        check(); bootAndPress();
+        new WakeReceiver().onReceive(app, new Intent(Update.RESULT).putExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_PENDING_USER_ACTION)
+                .putExtra(Intent.EXTRA_INTENT, new Intent("xac.nhan"))); settle();
         assertEquals("xac.nhan", shadowOf(app).getNextStartedActivity().getAction());
     }
 
@@ -634,12 +628,12 @@ public class UpdateTest {
         FlowTest.tap(root, "Cài đặt");
         FlowTest.tap(FlowTest.dialog(), "Cập nhật"); settle();
         String text = FlowTest.texts(FlowTest.dialog()).toString();
-        assertTrue(text, text.contains("Đang dùng bản mới nhất") && text.contains("Đang chạy bản 100, cài lúc ") && text.contains("Tự cập nhật, Đang bật")
-                && text.contains("Có mạng là tự tải về, lần máy lên sau tự cài.") && text.contains("Kiểm tra lại, Đóng"));
+        assertTrue(text, text.contains("Đang dùng bản mới nhất") && text.contains("Đang chạy bản 100, cài lúc ") && text.contains("Tự tải bản mới, Đang bật")
+                && text.contains("Có bản mới thì tự tải sẵn. Chỉ cài khi bấm nút.") && text.contains("Kiểm tra lại, Đóng"));
 
-        FlowTest.tap(FlowTest.dialog(), "Tự cập nhật"); settle();
+        FlowTest.tap(FlowTest.dialog(), "Tự tải bản mới"); settle();
         text = FlowTest.texts(FlowTest.dialog()).toString();
-        assertTrue(text, text.contains("Tự cập nhật, Đang tắt") && text.contains("Bật lên thì có bản mới là tự tải, tự cài."));
+        assertTrue(text, text.contains("Tự tải bản mới, Đang tắt") && text.contains("Bật lên thì có bản mới là tự tải sẵn, chờ bấm mới cài."));
         assertFalse(Config.autoUpdate(app));
 
         byte[] apk = publish("1", 200, "Có cái này hay");
@@ -675,7 +669,7 @@ public class UpdateTest {
     public void installsEvenWhenAndroidTakesNoMoreJobs() throws Exception {
         byte[] apk = publish("1", 200, "");
         assertTrue(check());
-        boot();
+        bootAndPress();
         assertEquals(Arrays.asList(sha(apk)), committed);
     }
 

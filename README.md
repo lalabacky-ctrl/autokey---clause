@@ -6,7 +6,7 @@ mở/tắt camera 360, về màn hình chính, hoặc không làm gì. Dùng đ�
 
 Nút **bài kế**, **bài trước**, **dừng / phát** điều khiển thẳng app đang phát như YouTube, Spotify.
 
-Chọn được một app tự mở lúc máy lên. Có bản mới thì AutoKey tự tải, tự cài.
+Chọn được một app tự mở lúc máy lên. Có bản mới thì AutoKey tự tải sẵn, bấm một cái là cài.
 
 **Mới chạy trên một xe thật** (bản `2026122502`). Mỗi bản đều chạy thử trên máy ảo Android 9 với "xe giả".
 
@@ -26,7 +26,7 @@ Trong app xem ở **Cài đặt** → **Thông tin**.
 - Tự chạy ngầm lúc máy vừa lên và lúc vừa cài đè xong, không phải mở app. Cài xong nó tự tải bộ nghe, nút trò chuyện tự thành nút ra lệnh giọng nói.
 - Mở app nhanh: bỏ hiệu ứng chuyển cảnh, và nạp sẵn các app đã gán ở phía sau (xem [Mở app nhanh](#mở-app-nhanh)).
 - Tự mở một app đã chọn mỗi lần máy lên (xem [Lúc máy lên](#lúc-máy-lên)).
-- Tự cập nhật từ kho này (xem [Tự cập nhật](#tự-cập-nhật)).
+- Tự tải bản mới từ kho này (xem [Tự cập nhật](#tự-cập-nhật)).
 
 Nút chưa gán gì thì xe xử lý y như cũ. Các nút khác (âm lượng, nghe gọi) không bị đụng tới,
 code giống hệt AutoKeyServer theo xe `26020313`.
@@ -65,7 +65,7 @@ Từ bản `2026122905`. Nói tiếng Việt, máy nghe và làm ngay trên xe, 
 tới đó, nghe đủ lệnh là làm liền, xong thì kêu một tiếng, không được thì kêu tiếng khác: khỏi nhìn màn hình cũng biết.
 
 - Cài app xong, có mạng là máy tự tải bộ nghe (30 MB, một lần), xong nó báo. Mất mạng hay tắt máy giữa chừng thì lần sau nó tải tiếp
-  khúc còn thiếu. Tắt **Tự cập nhật** thì nó không tự tải, vào **Cài đặt** → **Ra lệnh giọng nói** bấm **Tải về**.
+  khúc còn thiếu. Tắt **Tự tải bản mới** thì nó không tự tải, vào **Cài đặt** → **Ra lệnh giọng nói** bấm **Tải về**.
 - Muốn dùng nút khác thì chạm ô của nút đó ở màn chính rồi chọn **Ra lệnh giọng nói**.
 - Chạm ô **Nút trò chuyện** → **Nói được những gì** để xem các câu hay dùng. Chạm vào câu nào là máy làm câu đó.
 
@@ -183,11 +183,12 @@ chờ nhả tay ra mới làm, vì lúc vừa nhấn xuống chưa biết là b�
 ## Tự cập nhật
 
 Mỗi lần máy lên, rồi cứ 6 tiếng một lần, AutoKey hỏi thư mục `apk/` trên nhánh `main` của kho này xem có bản mới không.
-Có thì tải về để đó, **lần máy lên sau mới cài**, vì lúc cài nút vô lăng ngưng chừng 20 giây. Không phải bấm gì, các nút
-đã gán còn nguyên.
+Có thì tải về để đó, lần máy lên sau nhắc một lần. **Chỉ cài khi có người bấm**, vì lúc cài nút vô lăng ngưng chừng 20 giây.
+Các nút đã gán còn nguyên.
 
-- Muốn có liền thì đỗ xe, mở AutoKey, bấm **Có bản mới** ở góc trên bên phải → **Cài ngay**. Chưa thấy nút đó thì vào
-  **Cài đặt** → **Cập nhật** để hỏi lại. Tắt tự cập nhật cũng ở đó.
+- Muốn cài thì đỗ xe, mở AutoKey, bấm **Có bản mới** ở góc trên bên phải → **Cài ngay**. Chưa thấy nút đó thì vào
+  **Cài đặt** → **Cập nhật** để hỏi lại. Tắt tự tải cũng ở đó.
+- Bản `2026123002` trở về trước thì khác: tải xong, lần máy lên sau là tự cài.
 - Đầu máy phải có mạng. Không có mạng, hoặc tắt máy lúc đang tải, thì lần sau tự tải lại.
 - File phải đúng cỡ và đúng mã SHA-256 ghi trong `apk/phien-ban.json`, đúng khóa ký, thì mới được cài. Không cài được thì
   bản cũ vẫn chạy, lý do ghi trong **Nhật ký**.

@@ -965,10 +965,10 @@ public class FlowTest {
 
         touch(a, root, "Cài đặt"); idle(400);
         touch(box(), dialog(), "Cập nhật");
-        touch(box(), dialog(), "Tự cập nhật"); // hộp vừa đổi nội dung
+        touch(box(), dialog(), "Tự tải bản mới"); // hộp vừa đổi nội dung
         assertTrue(Config.autoUpdate(app));
         idle(400);
-        touch(box(), dialog(), "Tự cập nhật");
+        touch(box(), dialog(), "Tự tải bản mới");
         assertFalse(Config.autoUpdate(app));
     }
 
@@ -1125,7 +1125,7 @@ public class FlowTest {
         assertTrue(texts(dialog()).toString(), texts(dialog()).containsAll(Arrays.asList("Chưa tải được", "Đầu máy này không chạy được.", "Tải lại")));
     }
 
-    /** Tắt "Tự cập nhật" thì máy không tự tải. Nhưng vừa bật Gemini, hay vừa hỏi chuyện nó, là có người đang cần giọng đọc. */
+    /** Tắt "Tự tải bản mới" thì máy không tự tải. Nhưng vừa bật Gemini, hay vừa hỏi chuyện nó, là có người đang cần giọng đọc. */
     @Test public void aNeededVoiceIsMissingEvenWithAutoUpdateOff() {
         Config.setAutoUpdate(app, false);
         assertFalse("chưa bật Gemini thì chưa cần", Voice.missing(app, Voice.READER));

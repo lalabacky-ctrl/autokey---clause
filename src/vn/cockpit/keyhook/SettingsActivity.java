@@ -1553,15 +1553,15 @@ public class SettingsActivity extends Activity {
         updateBody.setMinLines(4); // tải xong thì thêm chữ, để sẵn chỗ
         final boolean auto = Config.autoUpdate(this);
         if (Update.possible()) {
-            choice(box, "Tự cập nhật", auto ? "Đang bật" : "Đang tắt", auto, auto ? OK : MUTED, new View.OnClickListener() {
+            choice(box, "Tự tải bản mới", auto ? "Đang bật" : "Đang tắt", auto, auto ? OK : MUTED, new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     Update.setAuto(getApplicationContext(), !auto);
                     showUpdate(dialog, back);
                 }
             });
         }
-        LinearLayout actions = hint(!Update.possible() ? "Bản giả lập phải cài tay. Bản trên xe thì tự cập nhật."
-                : auto ? "Có mạng là tự tải về, lần máy lên sau tự cài." : "Bật lên thì có bản mới là tự tải, tự cài.");
+        LinearLayout actions = hint(!Update.possible() ? "Bản giả lập phải cài tay. Bản trên xe thì bấm là cài."
+                : auto ? "Có bản mới thì tự tải sẵn. Chỉ cài khi bấm nút." : "Bật lên thì có bản mới là tự tải sẵn, chờ bấm mới cài.");
         updateGo = ghost(actions, "", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 if (Update.release != null && Update.possible()) Update.installNow(getApplicationContext());

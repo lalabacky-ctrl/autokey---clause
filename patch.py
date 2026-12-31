@@ -29,13 +29,13 @@ BASE_URL = ("https://github.com/g-e-n-v/coon-hub/releases/download/hub-2026.11.1
             "com.flyme.auto.keyserver-2026111301.apk")
 BASE_SHA256 = "ee25be338fe0ded4b1a8981d42e44c0d14a17fcff7a72195215b4a6c20ce65aa"
 BASE_VERSION = 2026111301
-NEW_VERSION = 2026123002
+NEW_VERSION = 2026123003
 # Bản này có gì mới: hiện trong hộp "Cập nhật" trên xe.
 NEWS = ("Máy hỏi lại bằng tiếng, bấm nút hay nói “đồng ý” đều được, khỏi nhìn màn hình. "
         "Nói tới đâu chữ hiện tới đó, nghe đủ lệnh là chạy liền. "
         "Mở AutoKey rồi bấm một nút 2 lần, 3 lần là chọn việc cho đúng ô đó. "
         "Tắt máy mà quên đóng kính thì xe nhắc. "
-        "Gõ tên, vai cho Gemini mà lỡ tay đóng thì chữ vẫn còn.")
+        "Từ bản này, có bản mới thì chỉ tải sẵn, bấm mới cài.")
 PLATFORM_SHA1 = "27196e386b875e76adf700e7ea84e4c6eee33dfa"
 
 HERE = pathlib.Path(__file__).resolve().parent

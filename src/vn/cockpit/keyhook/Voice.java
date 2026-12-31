@@ -244,7 +244,7 @@ final class Voice {
         return needed && !(Config.VOICE_READY.equals(state(c, kit)) && kit.ready(c)) && !kit.hopeless(c);
     }
 
-    /** Còn thiếu và máy nên tự tải, khỏi đợi ai. Tắt "Tự cập nhật" là thôi, trừ khi đang tải dở vì có người bấm. */
+    /** Còn thiếu và máy nên tự tải, khỏi đợi ai. Tắt "Tự tải bản mới" là thôi, trừ khi đang tải dở vì có người bấm. */
     static boolean wants(Context c, Kit kit) {
         return missing(c, kit) && (Config.autoUpdate(c) || state(c, kit).startsWith(Config.VOICE_LOADING));
     }
