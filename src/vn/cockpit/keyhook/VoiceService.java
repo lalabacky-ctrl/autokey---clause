@@ -516,6 +516,10 @@ public class VoiceService extends Service {
                 return Phrases.pause(text, match(text, known()), known());
             }
         };
+        early = null;
+        new Thread("noi-san") {
+            @Override public void run() { Gemini.warm(VoiceService.this); }
+        }.start();
         try {
             hold();
             beep();
@@ -530,7 +534,11 @@ public class VoiceService extends Service {
                     });
                 }
 
-                @Override public int soFar(float[] all, int length) { return live.soFar(all, length); }
+                @Override public int soFar(float[] all, int length) {
+                    int enough = live.soFar(all, length);
+                    askEarly(from, live.whole(from.lastVoiceMs));
+                    return enough;
+                }
             });
         } catch (Throwable t) {
             Log.w(TAG, "không thu được tiếng", t);
@@ -540,7 +548,7 @@ public class VoiceService extends Service {
             from.close();
             if (!talks) free(); // có thể Gemini sắp trả lời: khoan cho nhạc phát lại
         }
-        final String sofar = live.end();
+        final String sofar = live.end(), whole = live.whole(from.lastVoiceMs);
         if (from.stopped) {
             done();
             return;
@@ -561,7 +569,7 @@ public class VoiceService extends Service {
         work.execute(new Runnable() {
             @Override public void run() {
                 try {
-                    String heard = decode(samples);
+                    String heard = whole != null ? whole : decode(samples); // đã nghe trọn câu rồi thì khỏi giải lại
                     if (from.stopped) { // bấm thôi trong lúc đang hiểu
                         done();
                         return;
@@ -620,7 +628,7 @@ public class VoiceService extends Service {
             if (!role().equals(turnsRole)) turns.clear(); // vai mới mà còn mấy câu theo vai cũ thì nó nói theo kiểu cũ
             turnsRole = role();
             try {
-                Gemini.Answer answer = Gemini.ask(this, heard, talks ? new ArrayList<>(turns) : null);
+                Gemini.Answer answer = asked(heard, talks);
                 wish = answer.wish;
                 Log.i(TAG, "Gemini: " + answer.titles);
                 command = Phrases.chosen(heard, answer.titles, commands);
@@ -657,11 +665,51 @@ public class VoiceService extends Service {
         else take(command, heard);
     }
 
+    /** Câu hỏi Gemini gửi đi từ lúc người ta vừa ngừng, chưa chắc đã nói hết. */
+    private static final class Early {
+        final String heard;
+        final FutureTask<Gemini.Answer> answer;
+
+        Early(String heard, FutureTask<Gemini.Answer> answer) {
+            this.heard = heard;
+            this.answer = answer;
+        }
+    }
+
+    private volatile Early early;
+
+    /** Vừa ngừng nói là hỏi luôn, trong lúc máy còn chờ xem có nói tiếp không. Mỗi lần nghe chỉ hỏi trước một câu, kẻo tốn lượt miễn phí. */
+    private void askEarly(Sound from, final String heard) {
+        if (early != null || heard == null || from.stopped || !role().equals(turnsRole) && !turns.isEmpty() || !Gemini.ready(this)) return;
+        final boolean talks = Voice.talks(this);
+        if (!(chatting && talks && heard.split(" ").length > WORDY) && match(heard, known()) != null) return;
+        final List<Gemini.Turn> before = talks ? new ArrayList<>(turns) : null;
+        early = new Early(heard, new FutureTask<>(new Callable<Gemini.Answer>() {
+            @Override public Gemini.Answer call() throws Exception { return Gemini.ask(VoiceService.this, heard, before); }
+        }));
+        new Thread(early.answer, "hoi-truoc").start();
+    }
+
+    private Gemini.Answer asked(String heard, boolean talks) throws Gemini.Refused, IOException, org.json.JSONException, InterruptedException {
+        Early sent = early;
+        early = null;
+        if (sent == null || !sent.heard.equals(heard)) return Gemini.ask(this, heard, talks ? new ArrayList<>(turns) : null);
+        try {
+            return sent.answer.get();
+        } catch (ExecutionException e) {
+            Throwable why = e.getCause();
+            if (why instanceof Gemini.Refused) throw (Gemini.Refused) why;
+            if (why instanceof IOException) throw (IOException) why;
+            if (why instanceof org.json.JSONException) throw (org.json.JSONException) why;
+            throw new IOException(why);
+        }
+    }
+
     /** Hiểu rồi: việc nào phải hỏi lại thì hỏi, còn lại làm luôn. */
     private void take(Phrases.Command command, String heard) {
         List<String> actions = actions(command);
         if (Config.NONE.equals(command.action)) result(null, "Đã thôi", "");
-        else if (needsConfirm(actions)) ask(command, command.title + " nha?", "", Clips.question(actions), ASK_MS);
+        else if (needsConfirm(actions) && (Config.asksGlass(this) || !Phrases.namesGlass(heard))) ask(command, command.title + " nha?", "", Clips.question(actions), ASK_MS);
         else result(command, command.title, "“" + heard + "”");
     }
 

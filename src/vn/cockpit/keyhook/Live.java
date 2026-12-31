@@ -17,6 +17,9 @@ abstract class Live {
     /** Xe chạy ồn thì không bao giờ im hẳn: chừng này mà không nghe thêm chữ nào thì coi là nói xong. Câu chưa ra lệnh gì thì chờ lâu hơn. */
     private static final int SAME_MS = 1_200, SAME_UNSURE_MS = 2_500;
 
+    /** Phải nghe thêm chừng này sau tiếng cuối mới chắc là không cụt chữ. */
+    private static final int TAIL_MS = 300;
+
     private final Executor work;
     private volatile boolean busy, over;
     private volatile long next;
@@ -68,6 +71,12 @@ abstract class Live {
             pause = heard(now);
             text = now;
         } else if (now.equals(text)) upTo = length;
+    }
+
+    /** Câu nghe được tới lúc này, nếu lần giải gần nhất đã qua khỏi tiếng nói cuối cùng. @return null là chưa chắc đủ câu */
+    String whole(int lastVoiceMs) {
+        String now = text;
+        return !now.isEmpty() && upTo / (Sound.RATE / 1000) >= lastVoiceMs + TAIL_MS ? now : null;
     }
 
     /** Thu xong rồi: lần giải nào còn xếp hàng thì bỏ. @return câu nghe được tới lúc đó */

@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.ActivityInfo;
+import android.media.AudioManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
@@ -75,6 +76,8 @@ public final class KeyHook {
     private static final long VOLUME_GAP_MS = 200;
     /** Nghe xong thì chừng này sau nhạc mới phát lại hẳn. */
     private static final long MUSIC_BACK_MS = 1200;
+    /** Bấm phát mà chừng này vẫn im thì coi như không có gì để phát. */
+    private static final long STARTED_MS = 2500;
     /** App vừa được gọi lên thì chừng này sau mới coi là đã hiện. App chưa mở sẵn thì lâu hơn. */
     private static final long SETTLE_MS = 1000, SETTLE_COLD_MS = 3000;
 
@@ -399,7 +402,7 @@ public final class KeyHook {
         note(app, line, null);
         if (action == null) return;
         lastApp = null;
-        if (action.startsWith(Config.APP_PREFIX) || Config.LAST_APP.equals(action)) {
+        if (action.startsWith(Config.APP_PREFIX) || action.startsWith(Config.SONG) || Config.LAST_APP.equals(action)) {
             if (!canStartApp()) {
                 Voice.report(app, "Đang lùi xe, không mở app");
                 return;
@@ -413,6 +416,11 @@ public final class KeyHook {
                 return;
             }
             uncover();
+            return;
+        }
+        if (action.startsWith(Config.SONG)) {
+            uncover();
+            song(app, action.substring(Config.SONG.length()));
             return;
         }
         if (action.startsWith(Vehicle.PREFIX)) {
@@ -443,6 +451,22 @@ public final class KeyHook {
         }
     }
 
+    /** Tìm bài này trên YouTube rồi phát. */
+    private static void song(final Context app, final String words) {
+        new Thread("tim-bai") {
+            @Override public void run() {
+                String problem;
+                try {
+                    problem = Songs.play(app, words);
+                } catch (Throwable t) {
+                    Log.w(TAG, "không mở được bài hát", t);
+                    problem = "Không mở được bài hát";
+                }
+                if (problem != null) Voice.report(app, problem);
+            }
+        }.start();
+    }
+
     /** Bấm giùm một nút của vô lăng, bằng đúng mã của xe. */
     private static void press(Context app, IKeyHandler button) {
         button.onDispose(app, PRESS);
@@ -466,7 +490,13 @@ public final class KeyHook {
         MAIN.postDelayed(new Runnable() {
             @Override public void run() {
                 try {
-                    if (MediaKeys.anyPlaying(app) != play) press(app, new ConfirmKeyHandler(new VoiceKeyHandler()));
+                    if (MediaKeys.anyPlaying(app) == play) return;
+                    press(app, new ConfirmKeyHandler(new VoiceKeyHandler()));
+                    if (play) MAIN.postDelayed(new Runnable() { // chưa có gì phát dở thì bấm nút phát cũng như không
+                        @Override public void run() {
+                            if (!MediaKeys.anyPlaying(app) && !app.getSystemService(AudioManager.class).isMusicActive() && !inCall(app) && canStartApp()) song(app, Songs.ANYTHING);
+                        }
+                    }, STARTED_MS);
                 } catch (Throwable t) {
                     Log.w(TAG, "không dừng / phát được", t);
                 }
@@ -605,13 +635,17 @@ public final class KeyHook {
         // Không hiệu ứng: chuyển từ app này sang app khác, Android trượt mất hơn nửa giây mới hiện trọn.
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
                 | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+        start(context, i, user);
+        return true;
+    }
+
+    static void start(Context context, Intent i, int user) throws ReflectiveOperationException {
         try {
             Context.class.getMethod("startActivityAsUser", Intent.class, UserHandle.class)
                     .invoke(context, i, handle(user));
         } catch (NoSuchMethodException e) {
             context.startActivity(i);
         }
-        return true;
     }
 
     /** Số hiệu người dùng đang ngồi trước màn hình: đầu máy ô tô có thể khác người dùng 0. */

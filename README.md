@@ -75,13 +75,15 @@ tới đó, nghe đủ lệnh là làm liền, xong thì kêu một tiếng, kh�
 | "mở camera", "tắt camera", "đóng camera 360" | Mở / tắt camera 360 |
 | "bật điều hòa", "tắt máy lạnh", "đóng máy lạnh", "hai mươi bốn độ", "nóng quá", "lạnh quá", "lạnh thêm chút nữa", "điều hòa tự động" | Điều hòa. "Nóng quá" là giảm 1 độ, "lạnh quá" là tăng 1 độ |
 | "tăng gió", "giảm gió", "gió mức ba", "lấy gió trong", "lấy gió ngoài" | Quạt và đường gió |
-| "mở cửa sổ trời", "đóng cửa sổ trời", "hé cửa sổ trời", "hạ kính", "hạ kính bên phụ", "đóng kính sau bên trái", "đóng hết kính" | Máy **hỏi lại bằng tiếng**, bấm nút hay nói "đồng ý" là làm ngay. Để yên hay nói "thôi" thì không làm. "Hạ kính" không nói rõ bên nào là kính lái |
+| "mở cửa sổ trời", "đóng cửa sổ trời", "hé cửa sổ trời", "hạ kính", "hạ kính bên phụ", "đóng kính sau bên trái", "đóng hết kính" | Máy **hỏi lại bằng tiếng**, bấm nút hay nói "đồng ý" là làm ngay. Để yên hay nói "thôi" thì không làm. Không muốn hỏi thì tắt **Hỏi lại trước khi mở, đóng kính** trong **Cài đặt**: nói là chạy liền, coi chừng kẹt tay; việc do Gemini tự đoán ra thì vẫn hỏi. "Hạ kính" không nói rõ bên nào là kính lái |
 | "mở kính một nửa", "hé kính một chút", "mở cửa sổ trời ba mươi phần trăm" | Mở chừng đó, cũng hỏi lại như trên |
 | "bật ghế mát", "tắt sưởi ghế", "bật ghế mát bên phụ", "ghế lạnh quá", "nóng mông quá" | Ghế mát, sưởi ghế. Xe nào không có thì nó báo |
 | "đóng cửa sổ rồi bật điều hòa" | Tối đa ba việc của xe trong một câu. Nghe ra thiếu một việc thì không làm việc nào |
 | "mở rèm", "đóng rèm" | Rèm che nắng. Cửa sổ trời còn mở thì không đóng rèm |
 | "về app trước", "về màn hình chính" | Như tên gọi |
-| "bài kế", "bài trước", "dừng nhạc", "phát nhạc" | Như nút nhạc trên vô lăng |
+| "mở bài lạc trôi", "mở nhạc bolero", "mở YouTube tìm sơn tùng" | Tìm trên YouTube rồi phát luôn video đầu tiên, cần có mạng và app YouTube (bản ReVanced cũng được). Từ bản `2026123101` |
+| "mở nhạc", "phát nhạc" | Có gì đang dừng thì phát tiếp, không có thì mở nhạc trên YouTube |
+| "bài kế", "bài trước", "dừng nhạc" | Như nút nhạc trên vô lăng |
 | "tăng âm lượng", "giảm âm lượng" | Mỗi lần nói đổi 3 nấc |
 
 ### Nhắc đóng kính, chào lúc lên xe

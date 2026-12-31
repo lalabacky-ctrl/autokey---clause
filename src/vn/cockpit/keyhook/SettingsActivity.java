@@ -783,6 +783,14 @@ public class SettingsActivity extends Activity {
                 }
             }
         });
+        final boolean asks = Config.asksGlass(this);
+        choice(list, "Hỏi lại trước khi mở, đóng kính", asks ? "Đang bật" : "Đang tắt", false, asks ? OK : GHOST, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                Config.setAsksGlass(SettingsActivity.this, !asks);
+                if (asks) KeyHook.say(getApplicationContext(), "Nói mở, đóng kính là chạy liền. Coi chừng kẹt tay");
+                showSettings(dialog);
+            }
+        });
         choice(list, "Chào lúc lên xe", greets ? "Đang bật" : "Đang tắt", false, greets ? OK : GHOST, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 Config.setGreets(SettingsActivity.this, !greets);
@@ -832,8 +840,8 @@ public class SettingsActivity extends Activity {
         showGeminiState();
         LinearLayout left = column(), right = (LinearLayout) halves(box, left).getChildAt(1);
         sayings(left, "Điều hòa, ghế, rèm", WheelView.MODE_COLOR, "bật điều hòa", "hai mươi bốn độ", "nóng quá", "tăng gió", "lấy gió trong", "bật ghế mát", "mở rèm");
-        sayings(left, "Nhạc", START_COLOR, "bài kế", "bài trước", "dừng nhạc", "tăng âm lượng");
-        sayings(right, "Kính, cửa sổ trời  ·  hỏi lại rồi mới làm", BAD, "mở cửa sổ trời", "hạ kính một nửa", "đóng hết kính rồi bật điều hòa");
+        sayings(left, "Nhạc", START_COLOR, "mở bài lạc trôi", "mở nhạc", "bài kế", "dừng nhạc");
+        sayings(right, Config.asksGlass(this) ? "Kính, cửa sổ trời  ·  hỏi lại rồi mới làm" : "Kính, cửa sổ trời", BAD, "mở cửa sổ trời", "hạ kính một nửa", "đóng hết kính rồi bật điều hòa");
         sayings(right, "App và màn hình", WheelView.GEELY_COLOR, "mở YouTube", "mở bản đồ", "mở camera", "về app trước", "về màn hình chính");
         if (Config.geminiOn(this)) sayings(left, "Nói tự nhiên với Gemini  ·  cần mạng", WheelView.VOICE_COLOR, "ngộp thở quá", "kể chuyện vui đi");
         LinearLayout actions = hint("Chạm một câu là xe làm thử liền. Nghe ngay trên máy, không gửi tiếng nói đi đâu.");
@@ -1216,7 +1224,7 @@ public class SettingsActivity extends Activity {
         geminiHead.setText(on ? "●  Đang bật" : failed ? state.substring(Config.GEMINI_FAILED.length()) : !state.isEmpty() ? "Đang thử mã khóa…"
                 : visited ? "Điện thoại đã vào, làm tiếp trên đó" : "Nói sao xe cũng hiểu, và trò chuyện được");
         geminiHead.setTextColor(on ? OK : failed ? BAD : TEXT);
-        geminiAbout.setText(on ? "Câu nào máy không hiểu thì hỏi Gemini của Google, cần có mạng. Kính và cửa sổ trời thì máy vẫn hỏi lại rồi mới làm."
+        geminiAbout.setText(on ? "Câu nào máy không hiểu thì hỏi Gemini của Google, cần có mạng. Kính và cửa sổ trời mà Gemini tự đoán ra thì luôn hỏi lại rồi mới làm."
                 : untried ? "Mã khóa đã giữ lại rồi, có mạng là máy tự thử lại."
                 : !state.isEmpty() && !failed ? "Mã vừa tạo thì Google cần chừng một phút mới nhận, máy tự thử lại trong lúc đó."
                 : "Google bắt mỗi người dùng một mã khóa riêng, miễn phí. Quét hình này để lấy mã và gửi qua xe bằng điện thoại, làm một lần. Không bật thì vẫn ra lệnh giọng nói bình thường.");

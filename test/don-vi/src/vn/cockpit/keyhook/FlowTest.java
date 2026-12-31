@@ -986,13 +986,17 @@ public class FlowTest {
     @Test public void settingsBoxHoldsTheRareThings() throws Exception {
         android.view.View root = open("Cài đặt").getWindow().getDecorView();
         tap(root, "Cài đặt");
-        assertEquals(Arrays.asList("Cài đặt", "Ra lệnh giọng nói", "Chưa tải  ›", "Nhắc khi quên đóng kính", "Đang bật", "Chào lúc lên xe", "Đang tắt",
+        assertEquals(Arrays.asList("Cài đặt", "Ra lệnh giọng nói", "Chưa tải  ›", "Nhắc khi quên đóng kính", "Đang bật", "Hỏi lại trước khi mở, đóng kính", "Đang bật", "Chào lúc lên xe", "Đang tắt",
                 "Nhịp bấm", "Nhanh  ›", "Cập nhật", "Bản " + Config.version(app) + "  ›", "Nhật ký", "›", "Thông tin", "›", "Đóng"), texts(dialog()));
         tap(dialog(), "Nhắc khi quên đóng kính");
         assertFalse(Config.reminds(app));
         tap(dialog(), "Chào lúc lên xe");
         assertTrue(Config.greets(app));
-        assertEquals("chữ phải đổi theo ngay", Arrays.asList("Nhắc khi quên đóng kính", "Đang tắt", "Chào lúc lên xe", "Đang bật"), texts(dialog()).subList(3, 7));
+        tap(dialog(), "Hỏi lại trước khi mở, đóng kính");
+        assertEquals("chữ phải đổi theo ngay", Arrays.asList("Nhắc khi quên đóng kính", "Đang tắt", "Hỏi lại trước khi mở, đóng kính", "Đang tắt", "Chào lúc lên xe", "Đang bật"), texts(dialog()).subList(3, 9));
+        assertFalse(Config.asksGlass(app));
+        tap(dialog(), "Hỏi lại trước khi mở, đóng kính");
+        assertTrue(Config.asksGlass(app));
         tap(dialog(), "Nhắc khi quên đóng kính"); tap(dialog(), "Chào lúc lên xe");
         assertTrue(Config.reminds(app) && !Config.greets(app));
     }

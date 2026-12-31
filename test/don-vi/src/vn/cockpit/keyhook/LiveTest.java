@@ -93,6 +93,22 @@ public class LiveTest {
         assertTrue("thu xong rồi thì lần giải còn xếp hàng phải bỏ", tries.isEmpty() && shown.isEmpty());
     }
 
+    /** Đã nghe quá tiếng cuối cùng một khúc thì khỏi giải lại cả câu; còn sát quá thì có khi cụt chữ. */
+    @Test public void ngheTronCauRoiThiKhoiGiaiLai() {
+        Live live = new Live(work) {
+            @Override String decode(float[] samples) { return "mở cửa"; }
+            @Override int heard(String text) { return 0; }
+        };
+        assertEquals(null, live.whole(0));
+        ShadowSystemClock.advanceBy(Duration.ofMillis(1_000));
+        live.soFar(new float[2_000 * PER_MS], 1_200 * PER_MS);
+        assertEquals(null, live.whole(1_000));
+        assertEquals("mở cửa", live.whole(900));
+        ShadowSystemClock.advanceBy(Duration.ofMillis(1_000));
+        live.soFar(new float[2_000 * PER_MS], 1_400 * PER_MS);
+        assertEquals("mở cửa", live.whole(1_000));
+    }
+
     @Test public void giaiHongThiVanNghe() throws Exception {
         broken = true;
         assertEquals(0, listen(3_000));

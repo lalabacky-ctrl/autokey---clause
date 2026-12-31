@@ -49,6 +49,33 @@ public class PhrasesTest {
         means("app:ecarx.music", "mờ âm nhạc");
     }
 
+    @Test public void moBaiHat() {
+        song("lạc trôi", "mở bài lạc trôi", "bật bài hát lạc trôi đi", "mở cho tao bài lạc trôi", "mở bài lạc trôi trên youtube", "mở youtube bài lạc trôi", "phát lạc trôi trên youtube nha");
+        song("sơn tùng", "mở youtube tìm sơn tùng", "tìm sơn tùng trên youtube", "mở youtube lên nghe sơn tùng đi");
+        song("nhạc bolero", "mở nhạc bolero", "tao muốn nghe nhạc bolero", "bật nhạc bolero lên");
+        song("nhạc trịnh công sơn", "mở nhạc trịnh công sơn cho vui");
+        means(Config.SAY_PLAY, "mở nhạc", "mở nhạc đi", "bật nhạc lên", "phát nhạc", "mở nhạc lên đi");
+        means(Config.SAY_NEXT, "mở bài kế", "mở bài tiếp theo", "chuyển bài");
+        means("app:com.google.android.youtube", "mở youtube", "mở youtube lên", "mở youtube đi", "vào youtube cho tao");
+        for (String s : new String[]{"đừng mở bài lạc trôi", "mở nhạc gì", "mở cửa sổ trời", "bật điều hòa", "mở camera", "hôm qua nghe bài lạc trôi hay quá", "mở zalo", "mở nhạc zing", "mở nhạc nhỏ thôi", "bật nhạc lớn lên"})
+            assertNull(s, Phrases.song(s));
+    }
+
+    private static void song(String name, String... heard) {
+        for (String s : heard) means(Config.SONG + name, s);
+    }
+
+    @Test public void geminiChonBaiHat() {
+        for (List<String> said : java.util.Arrays.asList(java.util.Arrays.asList("Phát Shape of You trên YouTube"), java.util.Arrays.asList("Mở app YouTube", "Phát Shape of You trên YouTube")))
+            assertEquals(Config.SONG + "Shape of You", Phrases.chosen("mở bài sếp ốp du", said, ALL).action);
+        assertNull(Phrases.chosen("gì đó", java.util.Arrays.asList("Phát Lạc Trôi trên YouTube", "Bật điều hòa"), ALL));
+    }
+
+    @Test public void noiRoToiKinh() {
+        for (String s : new String[]{"mở cửa sổ trời", "hạ kính bên phụ", "đóng hết kính"}) org.junit.Assert.assertTrue(s, Phrases.namesGlass(s));
+        for (String s : new String[]{"ngộp quá", "mở cửa đi", "trời mưa rồi"}) org.junit.Assert.assertFalse(s, Phrases.namesGlass(s));
+    }
+
     @Test public void camera() {
         means(Config.SAY_CAMERA_ON, "mở camera", "bật camera kéo dài", "mở camera ba trăm sáu mươi", "camera");
         means(Config.SAY_CAMERA_OFF, "tắt camera", "các camera", "cát camera");
@@ -166,9 +193,9 @@ public class PhrasesTest {
 
     @Test public void haiLenhNgangNhauThiThoi() {
         List<Phrases.Command> two = commands();
-        app(two, "a", "Nhạc Vàng");
-        app(two, "b", "Nhạc Vàng");
-        assertNull(Phrases.match("mở nhạc vàng", two));
+        app(two, "a", "Chợ Vàng");
+        app(two, "b", "Chợ Vàng");
+        assertNull(Phrases.match("mở chợ vàng", two));
     }
 
     /** Hai trăm mấy chục câu người ta hay nói, kể cả câu cấm, câu hỏi và chuyện phiếm. */

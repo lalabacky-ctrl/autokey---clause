@@ -49,12 +49,14 @@ class Sound implements Closeable {
     /** Có nghe thấy ai nói không. */
     volatile boolean spoke;
     private volatile long lastVoiceAt;
+    /** Tiếng nói cuối cùng nằm ở đâu trong câu (ms). */
+    volatile int lastVoiceMs;
 
     /** Trò chuyện thì nói dài hơn ra lệnh, và hay ngừng lại nghĩ. */
     Sound chat() {
         most = 20_000;
         wait = 7_000;
-        quiet = 1_300;
+        quiet = 1_100;
         return this;
     }
 
@@ -123,6 +125,7 @@ class Sound implements Closeable {
                     if (firstVoice == 0) firstVoice = ms;
                     spoke = true;
                     lastVoiceAt = SystemClock.elapsedRealtime();
+                    lastVoiceMs = ms;
                 }
             } else {
                 loud = 0;

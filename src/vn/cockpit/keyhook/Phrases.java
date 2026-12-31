@@ -87,7 +87,7 @@ final class Phrases {
                 "mở màn hình chính", "ra màn hình chính"));
         all.add(new Command(Config.LAST_APP, "Về app trước", "về app trước", "quay lại app trước", "quay lại app hồi nãy", "về app hồi nãy", "về áp trước", "quay lại áp trước", "về ứng dụng trước",
                 "quay lại ứng dụng trước", "app trước", "ứng dụng trước", "quay lại"));
-        all.add(new Command(Config.SAY_NEXT, "Bài kế", "bài kế", "bài kế tiếp", "bài tiếp theo", "bài tiếp", "chuyển bài", "qua bài khác",
+        all.add(new Command(Config.SAY_NEXT, "Bài kế", "bài kế", "mở bài kế", "mở bài tiếp theo", "mở bài khác", "bài kế tiếp", "bài tiếp theo", "bài tiếp", "chuyển bài", "qua bài khác",
                 "qua bài", "qua bài khác", "bài khác", "đổi bài"));
         all.add(new Command(Config.SAY_PREVIOUS, "Bài trước", "bài trước", "bài hát trước", "lùi bài", "quay lại bài trước", "về bài trước"));
         all.add(new Command(Config.SAY_PAUSE, "Dừng nhạc", "dừng nhạc", "tạm dừng", "tắt nhạc", "ngừng nhạc", "dừng phát",
@@ -245,6 +245,13 @@ final class Phrases {
      * @return lệnh giống nhất, null nếu không chắc
      */
     static Command match(String heard, List<Command> commands) {
+        Command song = song(heard);
+        if (song == null) return order(heard, commands);
+        Command other = order(heard, commands); // có app tên "Nhạc Của Tui" thì "mở nhạc của tui" là mở app
+        return other != null && says(other, variants(words(heard))) ? other : song;
+    }
+
+    private static Command order(String heard, List<Command> commands) {
         String[] said = words(heard);
         if (said.length == 0) return null;
         said = AFTER_VERB.matcher(String.join(" ", said)).replaceAll("$1 ").split(" "); // "mở cái cửa sổ trời ra"
@@ -596,6 +603,7 @@ final class Phrases {
                 + "Tăng N độ, Giảm N độ (N từ 1 tới 9, ví dụ: Giảm 2 độ)\n"
                 + "Gió mức N (N từ 1 tới " + Vehicle.MAX_FAN + ", ví dụ: Gió mức 3)\n"
                 + "Thêm N% sau lệnh mở kính, cửa sổ trời, rèm để chỉ mở một phần (ví dụ: Mở kính lái 50%)\n"
+                + "Phát T trên YouTube (T là tên bài hát, ca sĩ, thể loại nhạc hay video muốn nghe, sửa lại cho đúng tên thật, ví dụ: Phát Lạc Trôi Sơn Tùng M-TP trên YouTube. Đòi mở bài gì, nhạc gì, nghe ai hát thì chỉ dùng một lệnh này. Đòi mở nhạc mà không nói nhạc gì thì dùng Phát nhạc)\n"
                 + "Mở app T (T là tên app người nói nhắc tới, ví dụ: Mở app YouTube)\n";
     }
 
@@ -615,6 +623,11 @@ final class Phrases {
             names.add(c.title);
         }
         if (picked.isEmpty()) return null;
+        for (Command c : picked) { // "Mở app YouTube" rồi "Phát X trên YouTube" là một việc
+            if (!c.action.startsWith(Config.SONG)) continue;
+            for (Command other : picked) if (other != c && !opensApp(other) && !Config.SAY_PLAY.equals(other.action)) return null;
+            return c;
+        }
         if (picked.size() == 1) return picked.get(0);
         // Cửa sổ trời còn mở thì xe không cho đóng rèm, mà một việc hỏng là các việc sau bỏ hết: để rèm làm sau cùng.
         String shade = Vehicle.glass(Vehicle.SHADE, 0);
@@ -630,6 +643,8 @@ final class Phrases {
     private static Command titled(String title, List<Command> commands) {
         String plain = bare(title);
         for (Command c : commands) if (bare(c.title).equals(plain)) return c;
+        Matcher song = TITLE_SONG.matcher(title.trim());
+        if (song.matches()) return play(song.group(1));
         Matcher m = TITLE_DEGREES.matcher(plain);
         if (m.matches()) {
             int n = Integer.parseInt(m.group(1));
@@ -657,6 +672,45 @@ final class Phrases {
         if (!m.matches()) return null;
         Command app = closest(words("mo " + m.group(1)), commands, 0);
         return app != null && opensApp(app) ? app : null;
+    }
+
+    // ---------------- mở bài hát ----------------
+
+    private static final Pattern TITLE_SONG = Pattern.compile("(?:phát|phat|mở) (.+?) (?:trên|tren) youtube", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final String TUBE = "(?:youtube|you tu\\S*|you (?:thuốc|túp|tóp|top|theo)|diu túp|du túp)", WHO = "(?:tao|tôi|tui|mình|em|anh|chị|con|bé|vợ|cả nhà)",
+            DO = "(?:mở|bật|phát|nghe|tìm|kiếm|vào|chơi|chạy)";
+    /** Tiếng đệm, YouTube, rồi "bài", "nhạc"..., rồi tới tên. */
+    private static final Pattern SONG = Pattern.compile("^(?:(?:ê|này|nè|ok|hãy|giúp|giùm|làm ơn|nhờ|cho|muốn|thích|mày|" + WHO + ") )*(?:" + DO + " )+(?:(?:cho|giùm|giúp|hộ|" + WHO + "|coi|xem|thử|lại|cái|một|vài|mấy|" + DO + ") )*"
+            + "(?<tube>" + TUBE + "(?: |$))?(?:(?:lên|rồi|và|" + DO + "|cái|một|vài|mấy|cho|" + WHO + ") )*(?:(?<what>bài hát|bài nhạc|bài|ca khúc|nhạc|video|clip|liên khúc|karaoke|cải lương|podcast)(?: |$))?(?:của )?(?<name>.*)$"),
+            ON_TUBE = Pattern.compile(" (?:trên|ở|bằng|trong|qua|vào) " + TUBE + "(?= |$)"),
+            SONG_TAIL = Pattern.compile("(?:(?:^| )(?:đi|nha|nhé|nghe|giùm|giúp|với|coi|lên|luôn|cái|chơi|nào|cho đỡ buồn|cho vui|cho " + WHO + "|" + WHO + "))+$"),
+            /** Chỉ còn mấy tiếng này thì không phải tên bài. */
+            NO_NAME = Pattern.compile("(?:(?:^| )(?:kế|tiếp|theo|trước|sau|khác|này|đó|kia|nữa|lên|xuống|lại|to|lớn|nhỏ|hơn|chút|quá|thôi|đi|hay|hát|nhạc|music|premium|app|ứng|dụng|rồi|và|cho|cái|một|bài))*"),
+            NOT_NAME = Pattern.compile("(?:^| )(?:gì|không|chưa|sao|thế nào)$|(?:^| )(?:spotify|zing|zinh)(?: |$)|^(?:chuông|điều hòa|máy lạnh|kính|cửa|rèm|ghế|camera|gió|bản đồ)(?: |$)");
+
+    static Command play(String words) {
+        return new Command(Config.SONG + words, "Phát " + words + " trên YouTube");
+    }
+
+    /**
+     * "Mở bài lạc trôi", "nghe nhạc bolero", "mở YouTube tìm sơn tùng". Phải nghe ra chữ "bài", "nhạc"... hay "YouTube" thì mới chắc là đòi nghe.
+     *
+     * @return null là không đòi bài nào
+     */
+    static Command song(String heard) {
+        String s = heard.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").trim(), off = ON_TUBE.matcher(s).replaceFirst("");
+        Matcher m = SONG.matcher(off);
+        if (!m.matches() || m.group("what") == null && m.group("tube") == null && off.equals(s)) return null;
+        String name = SONG_TAIL.matcher(m.group("name")).replaceFirst("").trim(), what = m.group("what");
+        if (NO_NAME.matcher(name).matches() || NOT_NAME.matcher(name).find()) return null;
+        return play(what == null || what.startsWith("bài") || what.equals("ca khúc") || what.equals("video") || what.equals("clip") ? name : what + " " + name);
+    }
+
+    private static final Pattern NAMES_GLASS = Pattern.compile("\\b(?:kinh|cua so|cua troi|cua noc|noc|tran xe)\\b");
+
+    /** Nghe rõ là nói tới kính hay cửa sổ trời. */
+    static boolean namesGlass(String heard) {
+        return NAMES_GLASS.matcher(bare(heard)).find();
     }
 
     /** Bỏ dấu, bỏ chữ hoa. */

@@ -38,7 +38,7 @@ import java.util.regex.Pattern;
  */
 final class Gemini {
     private static final String TAG = "AutoKey";
-    private static final String WHERE = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
+    private static final String HOST = "https://generativelanguage.googleapis.com/", WHERE = HOST + "v1beta/openai/chat/completions";
     /** Mẫu chính và mẫu dự phòng, đều miễn phí, mỗi mẫu có lượt riêng: mẫu chính hết lượt hay quá tải thì hỏi mẫu kia. */
     static final String[] MODELS = {"gemini-3.5-flash-lite", "gemini-3.1-flash-lite"};
     private static final int CONNECT_MS = 3_000, READ_MS = 6_000, CHAT_READ_MS = 8_000, MOST_BYTES = 64 * 1024, MOST_WORDS = 40, CHAT_WORDS = 120;
@@ -172,6 +172,12 @@ final class Gemini {
                 if (!resting(1 - model)) model = 1 - model;
                 left = 1; // chờ hai lần là đủ lâu rồi
                 Log.w(TAG, "Gemini im quá lâu, hỏi lại " + MODELS[model]);
+            } catch (Plain.Told e) {
+                throw e;
+            } catch (IOException e) { // đường dây để dành có khi đã đứt lúc xe đổi mạng
+                if (left == 0 || dropped || Plain.NO_NET.equals(Plain.why(e))) throw e;
+                left = 1;
+                Log.w(TAG, "đứt giữa chừng, hỏi lại", e);
             }
         }
     }
@@ -203,6 +209,7 @@ final class Gemini {
         if (fake != null) return answer(fake);
         HttpURLConnection http = (HttpURLConnection) new URL(WHERE).openConnection();
         calling = http;
+        boolean keep = false;
         try {
             http.setConnectTimeout(CONNECT_MS);
             http.setReadTimeout(before == null ? READ_MS : CHAT_READ_MS);
@@ -223,13 +230,32 @@ final class Gemini {
             } catch (SocketTimeoutException e) {
                 throw new Slow(e);
             }
-            if (code == 200) return answer(read(http.getInputStream()));
+            if (code == 200) {
+                String body200 = read(http.getInputStream());
+                keep = true;
+                return answer(body200);
+            }
             String why = read(http.getErrorStream()).replace(key, "…"); // có lỗi Google chép cả mã khóa vào lời báo, đừng để nó vào nhật ký
             Log.w(TAG, "Gemini trả lời " + code + ": " + why.substring(0, Math.min(300, why.length())).replaceAll("\\s+", " "));
             throw refusal(code, why);
         } finally {
             calling = null;
-            http.disconnect();
+            if (!keep) http.disconnect(); // còn tốt thì để dành đường dây cho câu sau, khỏi nối lại
+        }
+    }
+
+    /** Nối sẵn tới Google trong lúc người ta còn đang nói. Không gửi mã khóa, không tốn lượt. Gọi ở luồng phụ. */
+    static void warm(Context c) {
+        if (!ready(c) || resting(0) && resting(1)) return;
+        try {
+            HttpURLConnection http = (HttpURLConnection) new URL(HOST).openConnection();
+            http.setConnectTimeout(CONNECT_MS);
+            http.setReadTimeout(CONNECT_MS);
+            http.setInstanceFollowRedirects(false);
+            http.setRequestProperty("User-Agent", "AutoKey");
+            read(http.getResponseCode() < 400 ? http.getInputStream() : http.getErrorStream()); // đọc hết thì đường dây mới dùng lại được
+        } catch (IOException | RuntimeException e) {
+            Log.w(TAG, "chưa nối sẵn được tới Gemini: " + e);
         }
     }
 

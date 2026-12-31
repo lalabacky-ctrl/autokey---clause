@@ -4,6 +4,13 @@
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="25"/>
     <application android:label="App nhạc giả">
         <service android:name="test.nhac.Player" android:exported="true"/>
+        <activity android:name="test.nhac.Video" android:exported="true" android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:scheme="vnd.youtube"/>
+            </intent-filter>
+        </activity>
         <!-- Hai cửa vào, mỗi lúc bật một cái: để thử app đổi icon như YouTube ReVanced. -->
         <activity android:name="android.app.Activity"/>
         <activity-alias android:name="test.nhac.Icon1" android:targetActivity="android.app.Activity"

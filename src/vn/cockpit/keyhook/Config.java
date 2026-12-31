@@ -53,6 +53,9 @@ final class Config {
     static final String SAY_CAMERA_ON = "noi:mo_cam", SAY_CAMERA_OFF = "noi:tat_cam", SAY_NEXT = "noi:bai_ke",
             SAY_PREVIOUS = "noi:bai_truoc", SAY_PAUSE = "noi:dung", SAY_PLAY = "noi:phat",
             SAY_LOUDER = "noi:to", SAY_QUIETER = "noi:nho";
+    /** Phát bài này trên YouTube, theo sau là chữ để tìm. */
+    static final String SONG = "noi:bai:";
+    private static final String ASK_GLASS = "autokey_hoi_kinh";
     /** Trong nhật ký: app nhận lệnh của nút nhạc. */
     static final String PLAYER_PREFIX = "phat:";
     /** Trong nhật ký: quay về app này. */
@@ -188,6 +191,15 @@ final class Config {
     private static final String REMIND = "autokey_nhac_kinh", GREET = "autokey_chao", GREETED = "autokey_chao_luc", TELLS_PARKED = "autokey_xe_bao_tat_may";
 
     /** Tắt máy mà kính còn mở thì nhắc. Mặc định là có. */
+    /** Mở, đóng kính với cửa sổ trời thì có hỏi lại không. Mặc định là có. */
+    static boolean asksGlass(Context c) {
+        return Settings.Global.getInt(c.getContentResolver(), ASK_GLASS, 1) != 0;
+    }
+
+    static void setAsksGlass(Context c, boolean on) {
+        Settings.Global.putInt(c.getContentResolver(), ASK_GLASS, on ? 1 : 0);
+    }
+
     static boolean reminds(Context c) {
         return Settings.Global.getInt(c.getContentResolver(), REMIND, 1) != 0;
     }

@@ -27,6 +27,8 @@ CAU = {
     "khong-phai-lenh": ("chiều nay ăn cơm ở đâu",),
     "lanh-nhat": ("để mười sáu độ", "(để )?mười sáu độ"),
     "man-hinh-chinh": ("về màn hình chính",),
+    "mo-bai": ("mở bài lạc trôi", "mở bài .+"),
+    "mo-nhac": ("mở nhạc lên đi", "mở nhạc( lên)?( đi)?"),
     "mo-camera": ("mở ca mê ra", "mở camera"),
     "mo-noc": ("mở cửa sổ trời",),
     "nong-qua": ("nóng quá",),

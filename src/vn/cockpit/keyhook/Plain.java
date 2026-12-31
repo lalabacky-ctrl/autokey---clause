@@ -32,6 +32,7 @@ final class Plain {
         }
     }
 
+    static final String NO_NET = "không có mạng";
     static final String NO_ROOM = "máy hết chỗ trống";
     /** Phần cài đặt của Android báo hết chỗ bằng lời, không có mã lỗi. */
     private static final Pattern FULL = Pattern.compile("(?i)enough space|no space left|no room|failed to allocate");
@@ -47,7 +48,7 @@ final class Plain {
                     || e instanceof IOException && FULL.matcher(String.valueOf(e.getMessage())).find()) return NO_ROOM;
             if (e instanceof GeneralSecurityException) return "không nối an toàn được, xem lại ngày giờ trên máy";
             if (e instanceof SocketTimeoutException) return "mạng chậm quá";
-            if (e instanceof UnknownHostException || e instanceof ConnectException || e instanceof NoRouteToHostException) return "không có mạng";
+            if (e instanceof UnknownHostException || e instanceof ConnectException || e instanceof NoRouteToHostException) return NO_NET;
             if (e instanceof JSONException) return "mạng trả về thứ lạ, có thể wifi đang bắt đăng nhập";
         }
         if (t instanceof FileNotFoundException) return "không ghi được file";

@@ -30,6 +30,11 @@ noi nong-qua "Tắt điều hòa"; cho "Xe: |Không rõ"; sleep 1
 xet "Câu quen: làm ngay, không hỏi Gemini" "Xe: nhiệt độ" "Gemini"
 noi khong-phai-lenh "Mở cửa sổ trời"; cho "không ai trả lời|Không rõ"; sleep 2
 xet "Gemini chọn mở cửa sổ trời: vẫn hỏi lại, không ai đồng ý thì không mở" "hỏi lại: Mở cửa sổ trời@không ai trả lời" "gửi xe"
+$ADB shell settings put global autokey_hoi_kinh 0; noi khong-phai-lenh "Mở cửa sổ trời"; cho "không ai trả lời|Không rõ|Xe: "; sleep 2
+xet "Tắt hỏi lại mà mở kính là do Gemini đoán: vẫn hỏi" "hỏi lại: Mở cửa sổ trời@không ai trả lời" "gửi xe"
+$ADB shell "settings delete global autokey_hoi_kinh; settings put global test_bai FN7ALfpGxiI" >/dev/null; noi khong-phai-lenh "Mở app YouTube;Phát Shape of You trên YouTube"; cho "mo video|Không rõ"; sleep 1
+xet "Gemini chọn bài hát: YouTube phát bài đó" "tìm “Shape of You”@mo video: vnd.youtube:FN7ALfpGxiI" "Không rõ lệnh"
+$ADB shell "cmd activity force-stop test.youtube; settings delete global test_bai; input keyevent HOME" >/dev/null
 noi khong-phai-lenh trong; cho "Không rõ"; sleep 1
 xet "Gemini nói không phải lệnh: đứng yên" "Gemini: \[\]@Không rõ lệnh" "gửi xe"
 noi khong-phai-lenh "Mở cốp"; cho "Không rõ"; sleep 1

@@ -96,10 +96,10 @@ public class SoundTest {
 
     @Test public void troChuyenThiChoLauHon() throws Exception {
         kind = 1;
-        around(3000 + 1300, heard(0.002, 500, 3000));
-        around(5000 + 1300, heard(0.002, 500, 3000, 4000, 5000)); // ngừng một giây để nghĩ
+        around(3000 + 1100, heard(0.002, 500, 3000));
+        around(5000 + 1100, heard(0.002, 500, 3000, 4000, 5000)); // ngừng một giây để nghĩ
         around(7000, heard(0.002));
-        around(12_000 + 1300, heard(0.002, 500, 12_000));
+        around(12_000 + 1100, heard(0.002, 500, 12_000));
     }
 
     @Test public void choTraLoi() throws Exception {

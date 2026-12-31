@@ -46,6 +46,13 @@ TRUOC=$CAI
 noi "“mở camera”" mo-camera "" "Mở camera 360.*" 
 noi "“tắt camera”" tat-camera "" "Tắt camera 360"
 noi "“bài tiếp theo”: bấm giùm nút bài kế" bai-ke "" "Nút bài kế"
+$ADB shell "settings put global test_bai FN7ALfpGxiI; cmd activity force-stop test.youtube"
+noi "“mở bài lạc trôi”: YouTube mở đúng video, vào là phát" mo-bai test.youtube/test.nhac.Video "test.youtube mo video: vnd.youtube:FN7ALfpGxiI" "Không mở được"
+$ADB shell "cmd activity force-stop test.youtube"
+noi "“mở nhạc” mà không có gì phát dở: YouTube tự có nhạc" mo-nhac test.youtube/test.nhac.Video "test.youtube mo video: vnd.youtube:FN7ALfpGxiI"
+$ADB shell "input keyevent HOME; sleep 1; cmd activity start-service -n test.youtube/test.nhac.Player -a dung >/dev/null; sleep 1"
+noi "“mở nhạc” mà app nhạc đang dừng: phát tiếp, không đổi bài" mo-nhac com.android.settings "test.youtube nhan: phat" "mo video"
+$ADB shell "cmd activity force-stop test.youtube; settings delete global test_bai" >/dev/null
 noi "“tăng âm lượng”" tang-am-luong "" "Tăng âm lượng"
 noi "“bật máy lạnh”: bật điều hòa và máy nén" bat-may-lanh "" "Xe: điều hòa bật"
 noi "“hai mươi bốn độ”" 24-do "" "Xe: nhiệt độ 24°"
@@ -68,6 +75,9 @@ hoi() { # tên, bấm đồng ý không (co / khong), chuỗi phải có, chuỗ
 }
 hoi "“mở cửa sổ trời” rồi không bấm gì: cửa sổ trời đứng yên" khong "" "gửi xe|FATAL"
 hoi "“mở cửa sổ trời” rồi bấm nút: mở" co "Xe: cửa sổ trời 100%" "FATAL|nghe: .*nghe: "
+$ADB shell settings put global autokey_hoi_kinh 0
+noi "Tắt hỏi lại rồi nói “mở cửa sổ trời”: mở liền" mo-noc "" "Xe: cửa sổ trời 100%" "hỏi lại"
+$ADB shell settings delete global autokey_hoi_kinh >/dev/null
 
 noi "Nói chuyện bình thường: không làm gì" khong-phai-lenh com.android.settings "Không rõ lệnh" "Giọng nói: Mở"
 noi "Không nói gì: báo không nghe thấy" im-lang com.android.settings "Không nghe thấy gì|Không rõ lệnh" "Giọng nói: Mở"
