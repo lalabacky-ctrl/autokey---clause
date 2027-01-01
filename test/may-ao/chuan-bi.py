@@ -19,7 +19,7 @@ CAU = {
     "bat-may-lanh": ("bật máy lạnh",),
     "bo-ten": ("thôi bỏ cái tên đó đi",),
     "bong-nong": ("Bống ơi nóng quá", r"\S+ ơi nóng quá"),
-    "dat-ten": ("từ giờ em tên là Bống nha", "từ giờ em tên là .*"),
+    "dat-ten": ("từ giờ em tên là Bống nha", r"từ giờ em tên là bống nh\S+"),
     "dong-y": ("đồng ý",),
     "dung-mo": ("đừng mở cửa sổ trời",),
     "hai-viec": ("đóng cửa sổ trời rồi bật điều hòa",),
