@@ -15,7 +15,7 @@ abstract class Live {
     /** Hai lần giải cách nhau ít nhất chừng này, và ít nhất gấp đôi lần giải vừa rồi: chip còn phải lo bản đồ. */
     private static final int GAP_MS = 250, TIMES = 2;
     /** Xe chạy ồn thì không bao giờ im hẳn: chừng này mà không nghe thêm chữ nào thì coi là nói xong. Câu chưa ra lệnh gì thì chờ lâu hơn. */
-    private static final int SAME_MS = 1_200, SAME_UNSURE_MS = 2_500;
+    private static final int SAME_MS = 1_000, SAME_UNSURE_MS = 2_000;
 
     /** Phải nghe thêm chừng này sau tiếng cuối mới chắc là không cụt chữ. */
     private static final int TAIL_MS = 300;
@@ -57,7 +57,7 @@ abstract class Live {
             });
         }
         if (text.isEmpty()) return 0;
-        return (upTo - since) / (Sound.RATE / 1000) >= (pause > 0 ? SAME_MS : SAME_UNSURE_MS) ? -1 : pause;
+        return (upTo - since) / (Sound.RATE / 1000) >= (pause > 0 && pause < SAME_MS ? SAME_MS : SAME_UNSURE_MS) ? -1 : pause;
     }
 
     private void decode(float[] some, int length) throws IOException {

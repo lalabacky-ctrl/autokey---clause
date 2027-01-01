@@ -62,6 +62,14 @@ ngat() {
   xet "Vừa bấm nút thì có điện thoại: thôi nghe" "có điện thoại" "nghe: |gửi xe"; thoi_goi
 }
 chen() { # app chỉ đường nói chen vào
+  local DAI="$LOI Đường còn xa, cứ thong thả mà đi. Khi nào mệt thì tấp vào nghỉ một chút, uống miếng nước rồi đi tiếp. Tới nơi trễ một chút cũng không sao đâu."
+  $ADB shell "(head -c 64044 $T/im-lang.wav; tail -c +45 $T/khoan-da.wav) > $T/chen.wav; chown system:system $T/chen.wav; restorecon $T/chen.wav; settings put global test_chen $T/chen.wav" # máy đọc được 2 giây thì nói
+  noi "$DAI" $CHUYEN nong-qua -; cho "$XONG"; sleep 1
+  xet "Đang đọc mà nói “khoan đã”: nín, nghe người ta nói" "đọc: Chào@nói chen: khoan đã@nghe: nóng quá@Xe: nhiệt độ" "đọc: Tới nơi"
+  $ADB shell "settings put global test_chen $T/$CHUYEN.wav"
+  noi "$LOI" $CHUYEN -; cho "$XONG"; sleep 1
+  xet "Đang đọc mà có tiếng nói khác trong xe: cứ đọc cho hết" "đọc: Chào@đọc: Lái xe@$XONG" "nói chen"
+  $ADB shell "settings put global test_chen -"
   local CHEN='cmd activity broadcast -a test.fakecar.CHEN --ei ms 6000 >/dev/null'
   noi "$LOI" $CHUYEN -; cho "đọc: Chào"; $ADB shell "$CHEN"; cho "$XONG"; sleep 1
   xet "Đang trả lời mà app chỉ đường nói chen vào: nhường, rồi đọc tiếp cho hết" "đọc: Chào@app khác nói chen vào@app khác nói xong@$XONG" "gửi xe"
@@ -114,8 +122,11 @@ tat() {
   # App đã tạo lại thư mục giong-doc rỗng: bỏ nó đi rồi mới trả bộ cũ về, không thì bộ cũ chui vào trong nó.
   $ADB shell "kill \$(pidof $APP:autokey_noi); settings put global autokey_giong_doc xong; settings delete global test_doc; rm -rf $NHA/giong-doc; mv $NHA/cat $NHA/giong-doc; cp -rp $NHA/giong-doc $NHA/cat; f=$NHA/giong-doc/vi_VN-vais1000-medium.onnx; n=\$(stat -c %s \$f); head -c \$n /dev/zero > \$f; sleep 3"
   # Gặp file hỏng thì thư viện báo lỗi, hoặc làm sập cả phần giọng nói. Tới lần mở thứ ba là máy phải biết mà tải lại.
-  for i in 1 2 3; do noi "$LOI" $CHUYEN; cho "thẻ giọng nói: |$SAP" 80; sleep 2; nk | grep -q "thẻ giọng nói: Đang tải giọng đọc" && break; done
-  xet "Giọng đọc hỏng ruột: máy tự thấy rồi tự tải lại, nói rõ là đang tải" "thẻ giọng nói: Đang tải giọng đọc" ""
+  for i in 1 2 3; do noi "$LOI" $CHUYEN; cho "thẻ giọng nói: |^đọc: |$SAP" 80; sleep 2; nk | grep -qE "thẻ giọng nói: Đang tải giọng đọc|^đọc: " && break; done
+  # Mạng nhanh thì tải lại xong trước khi tới lượt đọc, khỏi hiện chữ gì: lúc đó file toàn số 0 phải đã thành file đúng, và đọc được.
+  if nk | grep -q "^đọc: " && $ADB shell "cmp -s $NHA/giong-doc/vi_VN-vais1000-medium.onnx $NHA/cat/vi_VN-vais1000-medium.onnx"; then echo "ĐẠT   Giọng đọc hỏng ruột: máy tự tải lại xong rồi đọc luôn"
+  else xet "Giọng đọc hỏng ruột: máy tự thấy rồi tự tải lại, nói rõ là đang tải" "thẻ giọng nói: Đang tải giọng đọc" ""; fi
+  $ADB shell "kill \$(pidof $APP:autokey_noi); sleep 2" # đọc được thì còn đang trò chuyện, bấm nút là thôi chứ không phải ra lệnh
   noi "$LOI" nong-qua; cho "Xe: |Không "; sleep 1
   xet "...lúc đó ra lệnh vẫn được" "Xe: nhiệt độ" ""
   # Mạng nhanh thì tải lại xong rồi, chậm thì đang tải, không có mạng thì ghi lý do. Miễn đừng ghi là tốt mà file còn hỏng.
@@ -124,5 +135,5 @@ tat() {
   $ADB shell "kill \$(pidof $APP:autokey_noi); rm -rf $NHA/giong-doc; mv $NHA/cat $NHA/giong-doc; settings put global autokey_giong_doc xong"
 }
 for p in ${@:4}; do $p; done; [ $# -lt 4 ] && { co_ban; ngat; chen; chao; ten; that; tat; }
-$ADB shell "for k in autokey_gemini autokey_giong_doc autokey_tro_chuyen test_gemini test_tieng test_doc; do settings delete global \$k; done; rm -rf $NHA/gemini $NHA/giong-doc" >/dev/null
+$ADB shell "for k in autokey_gemini autokey_giong_doc autokey_tro_chuyen test_gemini test_tieng test_chen test_doc; do settings delete global \$k; done; rm -rf $NHA/gemini $NHA/giong-doc" >/dev/null
 [ $hong = 0 ] && echo "Tất cả đều đạt." || echo "$hong tình huống hỏng."; exit $((hong > 0))

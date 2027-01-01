@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -124,6 +125,19 @@ final class Speaker {
 
     /** Đọc xong hoặc bị bấm thôi mới trở về. @param other luồng để phát tiếng, khác luồng đang gọi */
     static void say(final Reader voice, List<String> sentences, ExecutorService other, final Listener listener) throws IOException, InterruptedException {
+        final Iterator<String> all = sentences.iterator();
+        say(voice, new Source() {
+            @Override public String next() { return all.hasNext() ? all.next() : null; }
+        }, other, listener);
+    }
+
+    /** Đưa từng câu để đọc. */
+    interface Source {
+        /** Chưa có câu kế thì chờ. @return null là hết */
+        String next() throws InterruptedException;
+    }
+
+    static void say(final Reader voice, Source sentences, ExecutorService other, final Listener listener) throws IOException, InterruptedException {
         final BlockingQueue<Piece> ready = new LinkedBlockingQueue<>();
         final int rate = voice.rate();
         Future<?> playing = other.submit(new java.util.concurrent.Callable<Void>() {
@@ -133,7 +147,7 @@ final class Speaker {
             }
         });
         try {
-            for (String one : sentences) {
+            for (String one; (one = sentences.next()) != null; ) {
                 if (listener.stopped() || playing.isDone()) break;
                 ready.add(new Piece(one, voice.read(spoken(one))));
             }

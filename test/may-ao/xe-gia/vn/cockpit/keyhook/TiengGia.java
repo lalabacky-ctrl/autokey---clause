@@ -16,6 +16,10 @@ final class TiengGia extends Sound {
     private byte[] file;
     private int at = HEADER;
     private long begun;
+    /** Ghi đường dẫn ở cài đặt nào: test_tieng là nghe lệnh, test_tiep là nghe thêm sau lệnh, test_chen là nghe chen lúc máy đọc. */
+    private final String where;
+
+    TiengGia(String where) { this.where = where; }
 
     @Override void open() throws IOException {
         String path = path();
@@ -26,10 +30,10 @@ final class TiengGia extends Sound {
     }
 
     /** Tiến trình giọng nói không giữ Context nào, hỏi thẳng Android. */
-    private static String path() throws IOException {
+    private String path() throws IOException {
         try {
             Object app = Class.forName("android.app.ActivityThread").getMethod("currentApplication").invoke(null);
-            return next((android.content.Context) app, "test_tieng");
+            return next((android.content.Context) app, where);
         } catch (ReflectiveOperationException e) {
             throw new IOException(e);
         }

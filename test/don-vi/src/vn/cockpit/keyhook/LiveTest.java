@@ -63,12 +63,12 @@ public class LiveTest {
     @Test public void onQuaVanBietLaHetCau() throws Exception {
         pause = 800;
         int end = listen(9_000);
-        assertTrue("đủ ý từ 2 giây, ngắt lúc " + end, end >= 3_100 && end <= 3_700);
+        assertTrue("đủ ý từ 2 giây, ngắt lúc " + end, end >= 2_900 && end <= 3_500);
     }
 
     @Test public void chuaRaLenhThiChoLauHon() throws Exception {
         int end = listen(9_000);
-        assertTrue("ngắt lúc " + end, end >= 4_400 && end <= 5_000);
+        assertTrue("ngắt lúc " + end, end >= 3_900 && end <= 4_500);
     }
 
     /** Chip của xe chậm: giải lâu thì giải thưa ra, đừng giành hết máy với bản đồ. */
