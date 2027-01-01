@@ -114,6 +114,7 @@ jobs:
           name: AutoKey
 
       - name: Dựng máy ảo, cài app
+        timeout-minutes: 15 # thường chừng 2 tới 6 phút, quá nữa là máy ảo treo rồi
         run: bash test/may-ao/chay.sh chuan-bi
 
       - name: Thử

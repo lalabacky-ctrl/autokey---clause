@@ -14,7 +14,7 @@ import org.json.JSONObject;
 final class GeminiGia {
     static String answer(String heard) throws Exception {
         Object app = Class.forName("android.app.ActivityThread").getMethod("currentApplication").invoke(null);
-        String v = TiengGia.next((Context) app, "test_gemini");
+        String v = take((Context) app, heard);
         if (v == null || v.isEmpty()) return null;
         SystemClock.sleep(v.equals("cham") ? 5_000 : 700);
         if (v.matches("\\d{3}\\b.*")) throw new Exception(v);
@@ -26,5 +26,20 @@ final class GeminiGia {
         }
         String all = v.equals("trong") ? "" : v.equals("cham") ? "\\\"Bật điều hòa\\\"" : "\\\"" + v.replace(";", "\\\",\\\"") + "\\\"";
         return "{\"choices\":[{\"message\":{\"content\":\"{\\\"lenh\\\":[" + all + "]}\"}}]}";
+    }
+
+    /** Vừa ngừng nói là app hỏi trước, nghe lại trọn câu mà lệch một chữ thì hỏi lại: vẫn là lượt đó, đừng lấy câu trả lời của lượt sau. */
+    private static final long SAME_TURN_MS = 2_500;
+    private static String lastHeard, lastAnswer;
+    private static long lastAt;
+
+    private static synchronized String take(Context app, String heard) {
+        long now = SystemClock.elapsedRealtime();
+        boolean again = lastHeard != null && !heard.equals(lastHeard) && now - lastAt < SAME_TURN_MS;
+        if (!again) lastAnswer = TiengGia.next(app, "test_gemini");
+        else android.util.Log.i("AutoKey", "Gemini giả: hỏi lại cùng lượt");
+        lastHeard = heard;
+        lastAt = now;
+        return lastAnswer;
     }
 }

@@ -43,7 +43,9 @@ PY
 }
 
 cho_len() {
-  for i in $(seq 1 150); do [ "$(timeout 5 $ADB shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && return; sleep 2; done
+  for i in $(seq 1 150); do [ "$(timeout 5 $ADB shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && return; sleep 2
+    # Lâu lâu máy ảo lên rồi mà adb cứ đứng, không nối: mỗi phút cho adb làm lại từ đầu một lần.
+    [ $((i % 30)) = 0 ] && { echo "adb chưa nối được, làm lại"; timeout 10 $ADB kill-server; timeout 10 $ADB start-server; }; done 2>/dev/null
   echo "máy ảo không lên"; tail "$THU/may-ao.log"; exit 1
 }
 
