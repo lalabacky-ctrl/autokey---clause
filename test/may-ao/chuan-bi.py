@@ -25,7 +25,7 @@ CAU = {
     "hai-viec": ("đóng cửa sổ trời rồi bật điều hòa",),
     "gio-chin": ("tăng gió lên mức chín",),
     "khong-phai-lenh": ("chiều nay ăn cơm ở đâu",),
-    "khoan-da": ("khoan đã",),
+    "khoan-da": ("khoan đã", r"khoan đ\S+"),
     "lanh-nhat": ("để mười sáu độ", "(để )?mười sáu độ"),
     "man-hinh-chinh": ("về màn hình chính",),
     "mo-bai": ("mở bài lạc trôi", "mở bài .+"),

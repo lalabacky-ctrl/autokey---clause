@@ -532,8 +532,8 @@ final class Phrases {
         return HANGS.matcher(s).find() && !WHOLE.matcher(s).find();
     }
 
-    /** Lời bảo máy thôi đọc. Câu máy đang đọc có chữ đó thì là tiếng loa vọng lại, không tính. */
-    private static final Pattern CUT = Pattern.compile("(?:^| )(thôi thôi|thôi đi|thôi được rồi|thôi khỏi|dừng lại|ngừng lại|khoan đã|khoan khoan|im đi|đủ rồi|nghe nè|thôi|dừng|khoan)(?= |$)");
+    /** "Khoan đã" hay bị nghe ra "khoan đặn". Lời bảo máy thôi đọc. Câu máy đang đọc có chữ đó thì là tiếng loa vọng lại, không tính. */
+    private static final Pattern CUT = Pattern.compile("(?:^| )(thôi thôi|thôi đi|thôi được rồi|thôi khỏi|dừng lại|ngừng lại|khoan đ\\p{L}+|khoan khoan|im đi|đủ rồi|nghe nè|thôi|dừng|khoan)(?= |$)");
 
     /** @param reading mấy câu máy đang đọc @param name tên đã đặt cho Gemini @return lời bảo thôi, rỗng là không có */
     static String cuts(String heard, String reading, String name) {

@@ -65,7 +65,7 @@ chen() { # app chỉ đường nói chen vào
   local DAI="$LOI Đường còn xa, cứ thong thả mà đi. Khi nào mệt thì tấp vào nghỉ một chút, uống miếng nước rồi đi tiếp. Tới nơi trễ một chút cũng không sao đâu."
   $ADB shell "(head -c 64044 $T/im-lang.wav; tail -c +45 $T/khoan-da.wav) > $T/chen.wav; chown system:system $T/chen.wav; restorecon $T/chen.wav; settings put global test_chen $T/chen.wav" # máy đọc được 2 giây thì nói
   noi "$DAI" $CHUYEN nong-qua -; cho "$XONG"; sleep 1
-  xet "Đang đọc mà nói “khoan đã”: nín, nghe người ta nói" "đọc: Chào@nói chen: khoan đã@nghe: nóng quá@Xe: nhiệt độ" "đọc: Tới nơi"
+  xet "Đang đọc mà nói “khoan đã”: nín, nghe người ta nói" "đọc: Chào@nói chen: khoan đ@nghe: nóng quá@Xe: nhiệt độ" "đọc: Tới nơi"
   $ADB shell "settings put global test_chen $T/$CHUYEN.wav"
   noi "$LOI" $CHUYEN -; cho "$XONG"; sleep 1
   xet "Đang đọc mà có tiếng nói khác trong xe: cứ đọc cho hết" "đọc: Chào@đọc: Lái xe@$XONG" "nói chen"

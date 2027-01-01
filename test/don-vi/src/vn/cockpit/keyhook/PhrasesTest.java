@@ -259,6 +259,7 @@ public class PhrasesTest {
 
     @Test public void noiChenLucMayDoc() {
         assertEquals("khoan đã", Phrases.cuts("trời hôm nay khoan đã", "Trời hôm nay đẹp lắm.", ""));
+        assertEquals("nghe lộn chút cũng hiểu", "khoan đặn", Phrases.cuts("khoan đặn", "Trời hôm nay đẹp lắm.", ""));
         assertEquals("thôi", Phrases.cuts("đẹp lắm thôi", "Trời hôm nay đẹp lắm.", ""));
         assertEquals("loa vọng lại thì không tính", "", Phrases.cuts("vậy thôi nha", "Chuyện chỉ có vậy thôi nha.", ""));
         assertEquals("bống ơi", Phrases.cuts("bống ơi", "Trời hôm nay đẹp.", "Bống"));
