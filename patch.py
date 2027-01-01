@@ -33,7 +33,7 @@ NEW_VERSION = 2027010101
 # Bản này có gì mới: hiện trong hộp "Cập nhật" trên xe.
 NEWS = ("Nói xong là chạy nhanh hơn, mở nhạc khỏi chờ lâu, nhạc nhỏ dần chứ không tắt cái rụp. "
         "Xong một lệnh thì nói tiếp được vài giây, khỏi bấm lại. Gemini đang đọc thì nói “thôi” là nó ngưng. "
-        "Cài đặt gom về một màn.")
+        "Cài đặt gom về một màn, trong đó bật được gọi tên là nghe, khỏi bấm nút.")
 PLATFORM_SHA1 = "27196e386b875e76adf700e7ea84e4c6eee33dfa"
 
 HERE = pathlib.Path(__file__).resolve().parent
