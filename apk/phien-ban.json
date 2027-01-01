@@ -1,6 +1,6 @@
 {
-  "versionCode": 2026123101,
-  "size": 24426569,
-  "sha256": "54698d7533ad1e5c928326e1c3382365feb67615a691e872b8e0d6b72cee0c14",
-  "news": "Nói “mở bài Lạc Trôi” là YouTube phát luôn, nói “mở nhạc” cũng có nhạc. Gemini trả lời nhanh hơn. Không thích máy hỏi lại khi mở, đóng kính thì tắt được trong Cài đặt."
+  "versionCode": 2027010101,
+  "size": 24442953,
+  "sha256": "51d7eb5f1c7e614b5e0a29cfa30e973f03f9b1c21930e1cbfad3ec8728ec73af",
+  "news": "Nói xong là chạy nhanh hơn, mở nhạc khỏi chờ lâu, nhạc nhỏ dần chứ không tắt cái rụp. Xong một lệnh thì nói tiếp được vài giây, khỏi bấm lại. Gemini đang đọc thì nói “thôi” là nó ngưng. Cài đặt gom về một màn, trong đó bật được gọi tên là nghe, khỏi bấm nút."
 }
