@@ -30,6 +30,8 @@ import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -109,7 +111,8 @@ final class Gemini {
         }
     }
 
-    private static volatile HttpURLConnection calling;
+    /** Các câu đang hỏi dở. */
+    private static final Set<HttpURLConnection> calling = ConcurrentHashMap.newKeySet();
     /** Người lái đã bấm thôi: đừng hỏi lại nữa. */
     private static volatile boolean dropped;
     /** Lần từ chối gần nhất của từng mẫu. */
@@ -167,6 +170,45 @@ final class Gemini {
     /** @param hearer nghe từng câu trong lúc Gemini còn đang trả lời, null là chờ trọn rồi lấy một lần */
     static Answer ask(Context c, String heard, List<Turn> before, Hearer hearer) throws Refused, IOException, JSONException {
         dropped = false;
+        return inTurn(c, heard, before, hearer);
+    }
+
+    /**
+     * Như ask mà hỏi cả hai mẫu cùng lúc, mẫu nào trả lời trước thì lấy. Đo 40 câu: hỏi một mẫu thì hơn một phần ba số câu phải chờ quá 1,5 giây,
+     * lâu nhất 4,5 giây, hỏi cả hai thì lâu nhất 1,4 giây. Tốn lượt của cả hai mẫu, nên chỉ dùng khi có người đang chờ nghe.
+     */
+    static Answer askFast(final Context c, final String heard, final List<Turn> before, Hearer hearer) throws Refused, IOException, JSONException {
+        dropped = false;
+        if (resting(0) || resting(1) || faked()) return inTurn(c, heard, before, hearer);
+        try {
+            Answer first = Race.run(MODELS.length, hearer, new Race.Lane() {
+                @Override public Answer ask(int model, Hearer mine) throws Exception {
+                    try {
+                        return askOnce(c, model, heard, before, mine);
+                    } catch (Refused e) {
+                        refused[model] = e;
+                        throw e;
+                    }
+                }
+            });
+            if (first != null) return first;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException(e);
+        } catch (Race.Lost e) { // cả hai cùng hỏng: cái nào hỏi lại cũng vậy thì báo luôn
+            for (Exception why : e.why) {
+                if (dropped && why instanceof IOException) throw (IOException) why;
+                if (why instanceof Refused && ((Refused) why).badKey) throw (Refused) why;
+                if (why instanceof Plain.Told || why instanceof IOException && Plain.NO_NET.equals(Plain.why(why))) throw (IOException) why;
+            }
+            if (dropped) throw new IOException("đã thôi");
+            Log.w(TAG, "cả hai mẫu Gemini cùng hỏng, hỏi lại: " + e.why);
+        }
+        return inTurn(c, heard, before, hearer);
+    }
+
+    /** Hỏi một mẫu, không được thì hỏi mẫu kia. */
+    private static Answer inTurn(Context c, String heard, List<Turn> before, Hearer hearer) throws Refused, IOException, JSONException {
         int model = resting(0) ? 1 : 0;
         if (resting(model)) throw sooner();
         for (int left = before == null ? 1 : 2; ; left--) {
@@ -222,7 +264,7 @@ final class Gemini {
         String fake = fake(heard);
         if (fake != null) return hearer == null ? answer(fake) : stream(new ByteArrayInputStream(("data: " + fake.replace("\"message\":", "\"delta\":")).getBytes(StandardCharsets.UTF_8)), hearer);
         HttpURLConnection http = (HttpURLConnection) new URL(WHERE).openConnection();
-        calling = http;
+        calling.add(http);
         boolean keep = false;
         try {
             http.setConnectTimeout(CONNECT_MS);
@@ -253,7 +295,7 @@ final class Gemini {
             Log.w(TAG, "Gemini trả lời " + code + ": " + why.substring(0, Math.min(300, why.length())).replaceAll("\\s+", " "));
             throw refusal(code, why);
         } finally {
-            calling = null;
+            calling.remove(http);
             if (!keep) http.disconnect(); // còn tốt thì để dành đường dây cho câu sau, khỏi nối lại
         }
     }
@@ -289,9 +331,16 @@ final class Gemini {
         return new Answer("", Collections.<String>emptyList(), String.join(" ", said));
     }
 
-    /** Nối sẵn tới Google trong lúc người ta còn đang nói. Không gửi mã khóa, không tốn lượt. Gọi ở luồng phụ. */
+    /** Nối sẵn tới Google trong lúc người ta còn đang nói, mỗi mẫu một đường. Không gửi mã khóa, không tốn lượt. Gọi ở luồng phụ. */
     static void warm(Context c) {
         if (!ready(c) || resting(0) && resting(1)) return;
+        if (!resting(0) && !resting(1)) new Thread("noi-gemini") {
+            @Override public void run() { connect(); }
+        }.start();
+        connect();
+    }
+
+    private static void connect() {
         try {
             HttpURLConnection http = (HttpURLConnection) new URL(HOST).openConnection();
             http.setConnectTimeout(CONNECT_MS);
@@ -304,7 +353,15 @@ final class Gemini {
         }
     }
 
-    /** Bản giả lập có lớp trả lời giả để thử, bản cho xe không có lớp này. */
+    /** Bản giả lập có lớp trả lời giả để thử, bản cho xe không có lớp này. Câu giả viết cho từng lần hỏi nên phải hỏi lần lượt. */
+    private static boolean faked() {
+        try {
+            return (Boolean) Class.forName("vn.cockpit.keyhook.GeminiGia").getDeclaredMethod("on").invoke(null);
+        } catch (ReflectiveOperationException e) {
+            return false;
+        }
+    }
+
     private static String fake(String heard) throws Refused, Slow {
         try {
             return (String) Class.forName("vn.cockpit.keyhook.GeminiGia").getDeclaredMethod("answer", String.class).invoke(null, heard);
@@ -320,8 +377,7 @@ final class Gemini {
     /** Người lái bấm thôi: cắt ngang, khỏi chờ hết giờ. Không gọi ở luồng chính. */
     static void cancel() {
         dropped = true;
-        HttpURLConnection now = calling;
-        if (now != null) now.disconnect();
+        for (HttpURLConnection one : calling) one.disconnect();
     }
 
     static Refused refusal(int code, String body) {

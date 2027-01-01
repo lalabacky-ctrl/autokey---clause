@@ -120,14 +120,14 @@ mới hỏi Gemini, cần có mạng. Là lệnh thì xe làm. Là chuyện phi�
 - **Tên và vai**: đặt cho nó một cái tên, giao một vai, ví dụ "em gái miền Tây, xưng em gọi anh Hai, hay chọc cười". Có sẵn vài vai để chạm.
   Đặt trong mục **Tên, vai, văn phong**, hoặc nói miệng lúc đang trò chuyện: "từ giờ em tên là Bống nha", "từ giờ xưng em gọi anh nha".
   Đặt một lần là nó nhớ, giữ đúng vai và cách xưng hô. Dặn được cả lệnh: "khi tôi nói đi ngủ thì lấy gió trong, để 26 độ và giảm gió".
-  Gọi tên lúc ra lệnh cũng được: "Bống ơi, bật điều hòa". Vẫn phải bấm nút trước, gọi tên không thì nó không nghe.
+  Gọi tên lúc ra lệnh cũng được: "Bống ơi, bật điều hòa". Muốn khỏi bấm nút thì bật gọi tên trong Cài đặt → Giọng nói.
 - **Văn phong**: chạm chọn Lịch sự, Xéo xắt, Chuyên nghiệp hay Nhỏ nhẹ, đi chung với tên và vai. Nói miệng cũng được: "từ giờ nói xéo xắt nha",
   "nói bình thường lại đi".
 - Đang trò chuyện vẫn ra lệnh cho xe được. Mở app, bật nhạc, có điện thoại, hay đang lùi xem camera thì thôi trò chuyện.
 - Gemini không lên mạng tra cứu, không biết xe đang ở đâu: hỏi thời tiết, giá xăng, kẹt xe thì nó nói không biết. Chuyện nó kể có thể sai.
 - Mã khóa lấy ở [aistudio.google.com/apikey](https://aistudio.google.com/apikey). Google yêu cầu từ 18 tuổi,
-  và điều khoản của họ ghi API này cho người làm phần mềm, không phải cho người tiêu dùng. Gói miễn phí hiện cho 500 câu một ngày, 15 câu một phút;
-  hết hay lúc Google quá tải thì AutoKey tự hỏi một mẫu Gemini dự phòng, cũng miễn phí, có lượt riêng. Tới chừng 3 giờ chiều là có lượt mới.
+  và điều khoản của họ ghi API này cho người làm phần mềm, không phải cho người tiêu dùng. Gói miễn phí hiện cho 500 câu một ngày, 15 câu một phút.
+  Từ bản `2027010102` AutoKey hỏi hai mẫu Gemini cùng lúc, cái nào trả lời trước thì đọc cái đó, nên mỗi câu tốn một lượt của mỗi mẫu. Một mẫu hết lượt hay quá tải thì còn mẫu kia. Tới chừng 3 giờ chiều là có lượt mới.
 - Chỉ gửi **chữ** của câu đó, giờ hiện tại, tên, vai và văn phong bạn đặt, mấy câu ngay trước (tối đa 10 lượt, rảnh 5 phút là quên), không gửi tiếng nói, không gửi gì về xe.
   Dùng gói miễn phí thì người của Google có thể đọc câu đã gửi.
 - Gemini chỉ được chọn trong danh sách lệnh có sẵn, AutoKey soát lại, lạ là bỏ. Kính và cửa sổ trời thì máy vẫn hỏi lại rồi mới làm.

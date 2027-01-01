@@ -830,7 +830,7 @@ public class VoiceService extends Service {
             this.heard = heard;
             answer = new FutureTask<Gemini.Answer>(new Callable<Gemini.Answer>() {
                 @Override public Gemini.Answer call() throws Exception {
-                    return Gemini.ask(VoiceService.this, heard, before, before == null ? null : new Gemini.Hearer() {
+                    return Gemini.askFast(VoiceService.this, heard, before, before == null ? null : new Gemini.Hearer() {
                         @Override public void said(String sentence) { said.add(sentence); }
                     });
                 }

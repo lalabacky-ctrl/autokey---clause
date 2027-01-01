@@ -12,6 +12,13 @@ import org.json.JSONObject;
  * số là mã lỗi (viết thêm lời báo đằng sau cũng được), "noi:..." là lời trò chuyện, "ten:Bống;vai:...;giong:Xéo xắt;noi:..." là có dặn tên, vai, văn phong, "cham" là 5 giây mới trả lời, "im" là im luôn. Dấu | ngăn các lần hỏi. Không ghi gì thì hỏi Gemini thật.
  */
 final class GeminiGia {
+    /** Đang có câu trả lời giả để lấy. */
+    static boolean on() throws Exception {
+        Context app = (Context) Class.forName("android.app.ActivityThread").getMethod("currentApplication").invoke(null);
+        String v = android.provider.Settings.Global.getString(app.getContentResolver(), "test_gemini");
+        return v != null && !v.isEmpty();
+    }
+
     static String answer(String heard) throws Exception {
         Object app = Class.forName("android.app.ActivityThread").getMethod("currentApplication").invoke(null);
         String v = take((Context) app, heard);
