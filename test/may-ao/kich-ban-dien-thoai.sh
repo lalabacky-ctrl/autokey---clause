@@ -20,7 +20,7 @@ gui() { # mã khóa: trộn đúng cách trang trên điện thoại làm, gửi
   vao /gui "$("$PY" -c 'import base64, sys
 p = base64.urlsafe_b64decode(sys.argv[2]); print("".join("%02x" % (ord(c) ^ p[i % len(p)]) for i, c in enumerate(sys.argv[1])))' "$1" "$TRON")" | sed '1,/^\r*$/d'
 }
-toi_gemini() { an "Cài đặt" && an "Ra lệnh giọng nói" && an "Gemini: hiểu câu lạ, trò chuyện"; }
+toi_gemini() { an "Cài đặt" && an "Gemini"; }
 
 $ADB shell "settings delete global autokey_gemini; rm -f $NHA/gemini; settings put global autokey_giong_noi xong; settings delete global autokey_giong_doc; rm -rf $NHA/giong-doc; settings delete global test_gemini
   svc wifi enable; input keyevent HOME; am force-stop $APP; am startservice -n $APP/.service.AutoKeyService; sleep 2; am start -W -n $MAN_HINH; logcat -c" >/dev/null

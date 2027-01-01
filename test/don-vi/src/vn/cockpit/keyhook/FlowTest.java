@@ -965,11 +965,23 @@ public class FlowTest {
 
         touch(a, root, "Cài đặt"); idle(400);
         touch(box(), dialog(), "Cập nhật");
-        touch(box(), dialog(), "Tự tải bản mới"); // hộp vừa đổi nội dung
-        assertTrue(Config.autoUpdate(app));
+        touch(box(), dialog(), "Cập nhật"); // cái thứ hai rơi trúng lại mục đó: không sao
+        touch(box(), dialog(), "Tự tải bản mới");
+        assertFalse("chạm bên trái rồi chạm liền bên phải là cố ý, không được bỏ qua", Config.autoUpdate(app));
+        touch(box(), dialog(), "Tự tải bản mới");
+        assertFalse("chạm đúp nút gạt thì chỉ gạt một lần", Config.autoUpdate(app));
         idle(400);
         touch(box(), dialog(), "Tự tải bản mới");
-        assertFalse(Config.autoUpdate(app));
+        assertTrue(Config.autoUpdate(app));
+
+        Config.setGeminiState(app, Config.GEMINI_ON);
+        touch(box(), dialog(), "Gemini"); idle(400);
+        touch(box(), dialog(), "Tên, vai, văn phong");
+        touch(box(), dialog(), "Lịch sự"); // trang vừa đổi ngay dưới ngón tay
+        assertFalse(find(dialog(), "Lịch sự").isSelected());
+        idle(400);
+        touch(box(), dialog(), "Lịch sự");
+        assertTrue(find(dialog(), "Lịch sự").isSelected());
     }
 
     @Test public void tappingBeforeTheAppsAreReadStillWorks() throws Exception {
@@ -983,22 +995,76 @@ public class FlowTest {
         assertFalse(texts(dialog()).contains("Đang đọc danh sách ứng dụng…"));
     }
 
-    @Test public void settingsBoxHoldsTheRareThings() throws Exception {
-        android.view.View root = open("Cài đặt").getWindow().getDecorView();
-        tap(root, "Cài đặt");
-        assertEquals(Arrays.asList("Cài đặt", "Ra lệnh giọng nói", "Chưa tải  ›", "Nhắc khi quên đóng kính", "Đang bật", "Hỏi lại trước khi mở, đóng kính", "Đang bật", "Chào lúc lên xe", "Đang tắt",
-                "Nhịp bấm", "Nhanh  ›", "Cập nhật", "Bản " + Config.version(app) + "  ›", "Nhật ký", "›", "Thông tin", "›", "Đóng"), texts(dialog()));
+    /** Nút gạt của dòng này: "Đang bật", "Đang tắt", hay chữ thay cho nút gạt. */
+    static String state(String name) {
+        android.view.ViewGroup row = row(name);
+        android.view.View knob = row.getChildAt(2);
+        return knob.getVisibility() == android.view.View.VISIBLE ? knob.getContentDescription().toString() : texts(row).get(2);
+    }
+
+    static android.view.ViewGroup row(String name) {
+        android.view.View v = find(dialog(), name);
+        assertNotNull("không thấy " + name + " trong " + texts(dialog()), v);
+        while (!v.hasOnClickListeners()) v = (android.view.View) v.getParent();
+        return (android.view.ViewGroup) v;
+    }
+
+    /** Mở Cài đặt, chọn một mục. */
+    void settings(String section) {
+        tap(open("Cài đặt").getWindow().getDecorView(), "Cài đặt");
+        if (section != null) tap(dialog(), section);
+    }
+
+    /** Cột bên trái: lúc nào cũng đủ bảy mục, mục nào có chuyện để nói thì ghi dưới tên. */
+    static List<String> sections(String voice, String gemini, String rhythm, String update) {
+        return Arrays.asList("Cài đặt", "Giọng nói", voice, "Gemini", gemini, "Kính, lời chào", "Nhịp bấm", rhythm, "Cập nhật", update, "Nhật ký", "Thông tin");
+    }
+
+    @Test public void settingsHoldTheRareThingsOnOneScreen() throws Exception {
+        settings(null);
+        List<String> left = sections("Chưa tải", "Đang tắt", "Nhanh", "Bản " + Config.version(app));
+        assertEquals(left, texts(dialog()).subList(0, left.size()));
+        assertEquals("mở ra là thấy mục đầu", "Chưa tải giọng nói", texts(dialog()).get(left.size()));
+        android.app.Dialog box = box();
+        android.view.View frame = find(dialog(), "Cài đặt");
+        tap(dialog(), "Kính, lời chào");
+        List<String> all = texts(dialog());
+        assertEquals(Arrays.asList("Nhắc khi quên đóng kính", "Hỏi lại trước khi mở, đóng kính", "Chào lúc lên xe", "Đóng"),
+                Arrays.asList(all.get(left.size()), all.get(left.size() + 2), all.get(left.size() + 4), all.get(all.size() - 1)));
+        assertEquals("Đang bật Đang bật Đang tắt", state("Nhắc khi quên đóng kính") + " " + state("Hỏi lại trước khi mở, đóng kính") + " " + state("Chào lúc lên xe"));
+        android.view.View row = row("Nhắc khi quên đóng kính");
         tap(dialog(), "Nhắc khi quên đóng kính");
         assertFalse(Config.reminds(app));
         tap(dialog(), "Chào lúc lên xe");
         assertTrue(Config.greets(app));
         tap(dialog(), "Hỏi lại trước khi mở, đóng kính");
-        assertEquals("chữ phải đổi theo ngay", Arrays.asList("Nhắc khi quên đóng kính", "Đang tắt", "Hỏi lại trước khi mở, đóng kính", "Đang tắt", "Chào lúc lên xe", "Đang bật"), texts(dialog()).subList(3, 9));
+        assertEquals("nút gạt phải đổi theo ngay", "Đang tắt Đang tắt Đang bật", state("Nhắc khi quên đóng kính") + " " + state("Hỏi lại trước khi mở, đóng kính") + " " + state("Chào lúc lên xe"));
         assertFalse(Config.asksGlass(app));
+        assertSame("gạt một nút thì không dựng lại trang", row, row("Nhắc khi quên đóng kính"));
+        idle(400);
         tap(dialog(), "Hỏi lại trước khi mở, đóng kính");
         assertTrue(Config.asksGlass(app));
         tap(dialog(), "Nhắc khi quên đóng kính"); tap(dialog(), "Chào lúc lên xe");
         assertTrue(Config.reminds(app) && !Config.greets(app));
+        for (String section : new String[]{"Nhật ký", "Thông tin", "Giọng nói"}) tap(dialog(), section);
+        assertSame("đổi mục thì vẫn hộp đó", box, box());
+        assertSame("...và khung đứng yên", frame, find(dialog(), "Cài đặt"));
+    }
+
+    /** Hiệu ứng đang bật như trên xe: trang cũ mờ đi rồi biến mất, chạm liền mấy mục thì ra đúng mục sau cùng. */
+    @Test public void sectionsSlideAndLeaveNothingBehind() throws Exception {
+        settings(null);
+        android.animation.ValueAnimator.class.getMethod("setDurationScale", float.class).invoke(null, 1f);
+        tap(dialog(), "Nhật ký"); tap(dialog(), "Nhịp bấm"); tap(dialog(), "Thông tin");
+        idle(1000);
+        List<String> all = texts(dialog());
+        assertFalse(all.toString(), all.contains("Chưa có gì.") || all.contains("Nhịp bấm 2–3 lần") || all.contains("Chưa tải giọng nói"));
+        android.view.View v = find(dialog(), "Nhóm Zalo");
+        assertNotNull(all.toString(), v);
+        for (; v != dialog(); v = (android.view.View) v.getParent()) assertEquals("trang mới phải hiện rõ hẳn, đúng chỗ", "1.0 0.0 0.0", v.getAlpha() + " " + v.getTranslationX() + " " + v.getTranslationY());
+        tap(dialog(), "Kính, lời chào"); idle(1000);
+        tap(dialog(), "Chào lúc lên xe"); idle(1000);
+        assertEquals("Đang bật", state("Chào lúc lên xe"));
     }
 
     /** Có Gemini thì lên xe là chào, người ta khỏi phải đi bật. Tắt rồi thì thôi. */
@@ -1015,18 +1081,23 @@ public class FlowTest {
     /** Xe không báo lúc tắt máy thì phải nói, kẻo người ta trông vào đó mà bỏ quên kính. */
     @Test public void aCarThatNeverTellsWhenItParksSaysSo() {
         Config.setTellsParked(app, false);
-        tap(open("Cài đặt").getWindow().getDecorView(), "Cài đặt");
-        assertEquals("Xe không báo", texts(dialog()).get(4));
+        settings("Kính, lời chào");
+        assertEquals("Xe không báo", state("Nhắc khi quên đóng kính"));
+        ShadowToast.reset();
+        tap(dialog(), "Nhắc khi quên đóng kính");
+        assertEquals("Xe này không cho app biết lúc tắt máy, nên chưa nhắc được", ShadowToast.getTextOfLatestToast());
+        assertEquals("Xe không báo", state("Nhắc khi quên đóng kính"));
+        assertTrue("không bật tắt gì", Config.reminds(app));
         Config.setTellsParked(app, true);
     }
 
     @Test public void aboutBoxNamesTheOwnersAndTheirGroup() {
-        tap(open("Cài đặt").getWindow().getDecorView(), "Cài đặt");
-        tap(dialog(), "Thông tin");
-        assertEquals(Arrays.asList("‹", "Thông tin", "Chủ sở hữu và phát triển", "Tống Thanh Tâm + Lê Trung Lực",
+        settings("Thông tin");
+        List<String> all = texts(dialog());
+        assertEquals(Arrays.asList("Chủ sở hữu và phát triển", "Tống Thanh Tâm + Lê Trung Lực",
                 "Nhóm Zalo", "Hội chủ xe Coolray Geely Culy hội", "Phiên bản", "" + Config.version(app),
                 "Phần nghe giọng nói", "sherpa-onnx (Apache 2.0)  ·  mô hình Zipformer-30M-RNNT-6000h của hynt (CC BY-NC-ND 4.0)",
-                "Giọng đọc", "Piper vais1000 (CC BY 4.0)  ·  espeak-ng (GPL 3.0)", "Đóng"), texts(dialog()));
+                "Giọng đọc", "Piper vais1000 (CC BY 4.0)  ·  espeak-ng (GPL 3.0)", "Đóng"), all.subList(all.indexOf("Thông tin") + 1, all.size()));
     }
 
     private static List<android.widget.EditText> fields(android.view.View v) {
@@ -1041,24 +1112,29 @@ public class FlowTest {
         android.view.View root = open("Cài đặt").getWindow().getDecorView();
         tap(root, "Cài đặt");
         android.app.Dialog box = org.robolectric.shadows.ShadowDialog.getLatestDialog();
-        tap(dialog(), "Ra lệnh giọng nói"); tap(dialog(), "Gemini: hiểu câu lạ, trò chuyện"); tap(dialog(), "Tên, vai, văn phong");
-        assertEquals(Arrays.asList("‹", "Tên, vai, văn phong"), texts(dialog()).subList(0, 2));
+        assertFalse("màn đầu thì không có đường lùi", texts(dialog()).contains("‹"));
+        tap(dialog(), "Gemini"); tap(dialog(), "Tên, vai, văn phong");
+        List<String> all = texts(dialog());
+        assertEquals("Tên, vai, văn phong", all.get(all.indexOf("‹") + 1));
         tap(dialog(), "‹");
-        assertEquals(Arrays.asList("‹", "Gemini"), texts(dialog()).subList(0, 2));
-        box.onBackPressed(); // phím quay lại cũng vậy
-        assertEquals(Arrays.asList("‹", "Ra lệnh giọng nói"), texts(dialog()).subList(0, 2));
-        tap(dialog(), "‹");
-        for (String page : new String[]{"Nhịp bấm", "Nhật ký", "Thông tin", "Cập nhật"}) {
-            assertEquals("Cài đặt", texts(dialog()).get(0));
-            tap(dialog(), page);
-            assertTrue(texts(dialog()).get(1), texts(dialog()).get(1).startsWith(page));
-            tap(dialog(), "‹");
+        assertTrue(texts(dialog()).toString(), texts(dialog()).contains("●  Đang bật") && !texts(dialog()).contains("‹"));
+        tap(dialog(), "Tên, vai, văn phong"); box.onBackPressed(); // phím quay lại cũng vậy
+        assertTrue(texts(dialog()).toString(), texts(dialog()).contains("●  Đang bật") && !texts(dialog()).contains("‹"));
+        tap(dialog(), "Tên, vai, văn phong"); tap(dialog(), "Gemini"); // chạm lại mục đang chọn cũng là về đầu mục
+        assertTrue(texts(dialog()).toString(), texts(dialog()).contains("●  Đang bật") && !texts(dialog()).contains("‹"));
+        for (String[] page : new String[][]{{"Nhịp bấm", "Nhịp bấm 2–3 lần"}, {"Nhật ký", "Bấm nút trên vô lăng là hiện thêm ngay ở đây."}, {"Thông tin", "Nhóm Zalo"}, {"Cập nhật", "Tự tải bản mới"}}) {
+            tap(dialog(), page[0]);
+            assertTrue(texts(dialog()).toString(), texts(dialog()).contains(page[1]));
+            box.onBackPressed(); // mục nào cũng nằm ngay trên màn đầu: lùi là đóng
+            assertFalse(page[0], box.isShowing());
+            tap(root, "Cài đặt");
+            box = org.robolectric.shadows.ShadowDialog.getLatestDialog();
         }
-        tap(dialog(), "Ra lệnh giọng nói"); tap(dialog(), "Gemini: hiểu câu lạ, trò chuyện"); tap(dialog(), "Tên, vai, văn phong");
+        tap(dialog(), "Gemini"); tap(dialog(), "Tên, vai, văn phong");
         List<android.widget.EditText> fields = fields(dialog());
         assertEquals(2, fields.size());
         for (android.widget.EditText f : fields) assertFalse("chạm vào chữ tiếng Việt thì bung bảng sửa chính tả tiếng Anh", f.isSuggestionsEnabled());
-        for (int i = 0; i < 3; i++) box.onBackPressed();
+        box.onBackPressed();
         assertTrue(box.isShowing());
         assertEquals("chỉ một hộp, không chồng lên nhau", box, org.robolectric.shadows.ShadowDialog.getLatestDialog());
         box.onBackPressed();
@@ -1068,7 +1144,7 @@ public class FlowTest {
     /** Chưa bật thì chỉ cách lấy mã khóa, bật rồi thì để chỉnh. Đang mở mà trạng thái đổi thì trang đổi theo. */
     @Test public void geminiPageFollowsItsState() {
         SettingsActivity a = open("Cài đặt");
-        tap(a.getWindow().getDecorView(), "Cài đặt"); tap(dialog(), "Ra lệnh giọng nói"); tap(dialog(), "Gemini: hiểu câu lạ, trò chuyện");
+        tap(a.getWindow().getDecorView(), "Cài đặt"); tap(dialog(), "Gemini");
         gemini(false, "Nói sao xe cũng hiểu, và trò chuyện được");
         assertTrue("người chưa bật phải biết là không bật cũng xài được", texts(dialog()).toString().contains("Không bật thì vẫn ra lệnh giọng nói bình thường."));
         assertFalse("chưa có mã nào để bỏ", texts(dialog()).contains("Bỏ mã này"));
@@ -1092,7 +1168,7 @@ public class FlowTest {
     }
 
     @Test public void typedKeyIsCheckedBeforeItIsSent() {
-        tap(open("Cài đặt").getWindow().getDecorView(), "Cài đặt"); tap(dialog(), "Ra lệnh giọng nói"); tap(dialog(), "Gemini: hiểu câu lạ, trò chuyện");
+        settings("Gemini");
         android.widget.EditText field = fields(dialog()).get(0);
         android.view.inputmethod.InputMethodManager keyboard = (android.view.inputmethod.InputMethodManager) app.getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
         keyboard.showSoftInput(field, 0);
@@ -1125,7 +1201,7 @@ public class FlowTest {
         assertEquals("loi:đầu máy này không chạy được", Config.voiceState(app));
         assertFalse("ghi rồi thì thôi hẹn", Voice.stuck(app, Voice.EAR) || Voice.wants(app, Voice.EAR));
         android.view.View root = open("Cài đặt").getWindow().getDecorView();
-        tap(root, "Cài đặt"); tap(dialog(), "Ra lệnh giọng nói");
+        tap(root, "Cài đặt"); tap(dialog(), "Giọng nói");
         assertTrue(texts(dialog()).toString(), texts(dialog()).containsAll(Arrays.asList("Chưa tải được", "Đầu máy này không chạy được.", "Tải lại")));
     }
 
@@ -1147,7 +1223,7 @@ public class FlowTest {
 
     @Test public void talkButtonIsOfferedOnceTheVoiceIsReady() {
         android.view.View root = open("Cài đặt").getWindow().getDecorView();
-        tap(root, "Cài đặt"); tap(dialog(), "Ra lệnh giọng nói");
+        tap(root, "Cài đặt"); tap(dialog(), "Giọng nói");
         assertTrue(texts(dialog()).toString(), texts(dialog()).contains("Tải về"));
         Config.setVoiceState(app, Config.VOICE_LOADING + 35); idle(10);
         assertTrue(texts(dialog()).toString(), texts(dialog()).contains("Đang tải  ·  35%"));
@@ -1166,10 +1242,10 @@ public class FlowTest {
         waitFor(root, "Nút trò chuyện  ·  bấm 1 lần");
         assertTrue(texts(root).toString(), texts(root).toString().contains("Bấm nút trò chuyện rồi nói, ví dụ “bật điều hòa”"));
         Config.set(app, Config.VOICE, 1, "cam360"); Config.set(app, Config.MODE, Config.HOLD, Config.LISTEN);
-        tap(dialog(), "‹"); tap(dialog(), "Ra lệnh giọng nói");
+        tap(dialog(), "Thông tin"); tap(dialog(), "Giọng nói");
         assertTrue(texts(dialog()).toString(), texts(dialog()).containsAll(Arrays.asList("Giữ nút MODE, chờ tiếng bíp rồi nói.", "Nghe thử")));
         Config.set(app, Config.MODE, Config.HOLD, Config.NONE); // nút trò chuyện đang làm việc khác: không giành
-        tap(dialog(), "‹"); tap(dialog(), "Ra lệnh giọng nói");
+        tap(dialog(), "Thông tin"); tap(dialog(), "Giọng nói");
         assertTrue(texts(dialog()).toString(), texts(dialog()).containsAll(Arrays.asList("Gán “Ra lệnh giọng nói” cho một nút, bấm nút đó, chờ tiếng bíp rồi nói.", "Nghe thử")));
     }
 
@@ -1183,9 +1259,9 @@ public class FlowTest {
         android.app.Dialog box = org.robolectric.shadows.ShadowDialog.getLatestDialog();
         for (int i = 0; i < 2; i++) {
             tap(dialog(), "Nói được những gì");
-            assertEquals(Arrays.asList("‹", "Ra lệnh giọng nói"), texts(dialog()).subList(0, 2));
+            assertEquals(Arrays.asList("‹", "Cài đặt", "Giọng nói"), texts(dialog()).subList(0, 3));
             assertTrue(texts(dialog()).toString(), texts(dialog()).contains("mở cửa sổ trời"));
-            tap(dialog(), "Gemini: hiểu câu lạ, trò chuyện"); box.onBackPressed(); box.onBackPressed();
+            tap(dialog(), "Gemini"); box.onBackPressed();
             waitFor(dialog(), "Ra lệnh giọng nói");
             assertEquals("Nút trò chuyện", texts(dialog()).get(0));
             assertEquals(texts(dialog()).toString(), 3, java.util.Collections.frequency(texts(dialog()), "Chưa gán"));
@@ -1202,23 +1278,30 @@ public class FlowTest {
         tap(dialog(), "Ra lệnh giọng nói");
         assertEquals(Config.LISTEN, Config.get(app, Config.MODE, 1));
         assertEquals(Arrays.asList("tai vn.cockpit.keyhook.VoiceService u0"), SCREEN_STARTED);
-        assertEquals("Ra lệnh giọng nói", texts(dialog()).get(0));
+        assertEquals(Arrays.asList("Cài đặt", "Giọng nói"), texts(dialog()).subList(0, 2));
+        assertTrue(texts(dialog()).toString(), texts(dialog()).contains("Chưa tải giọng nói"));
     }
 
     @Test public void marksInTheListsFollowWhatIsGoingOn() {
         android.view.View root = open("Cài đặt").getWindow().getDecorView();
         tap(root, "Cài đặt");
-        assertTrue(texts(dialog()).toString(), texts(dialog()).contains("Chưa tải  ›"));
-        for (String[] one : new String[][]{{Config.VOICE_LOADING + 40, "Đang tải 40%  ›"}, {Config.VOICE_FAILED + "không có mạng", "Chưa tải được  ›"}, {Config.VOICE_READY, "Đã sẵn sàng  ›"}}) {
+        assertEquals("Chưa tải", under("Giọng nói"));
+        for (String[] one : new String[][]{{Config.VOICE_LOADING + 40, "Đang tải 40%"}, {Config.VOICE_FAILED + "không có mạng", "Chưa tải được"}, {Config.VOICE_READY, "Đã sẵn sàng"}}) {
             Config.setVoiceState(app, one[0]); idle(10);
-            assertTrue(texts(dialog()).toString(), texts(dialog()).contains(one[1]));
+            assertEquals(one[1], under("Giọng nói"));
         }
-        tap(dialog(), "Ra lệnh giọng nói");
-        assertTrue(texts(dialog()).toString(), texts(dialog()).contains("Đang tắt  ›"));
-        for (String[] one : new String[][]{{Config.GEMINI_TRYING, "Đang thử  ›"}, {Config.GEMINI_FAILED + "Mã khóa sai", "Bị lỗi  ›"}, {Config.GEMINI_ON, "Đang bật  ›"}}) {
+        assertEquals("Đang tắt", under("Gemini"));
+        for (String[] one : new String[][]{{Config.GEMINI_TRYING, "Đang thử"}, {Config.GEMINI_FAILED + "Mã khóa sai", "Bị lỗi"}, {Config.GEMINI_ON, "Đang bật"}}) {
             Config.setGeminiState(app, one[0]); idle(10);
-            assertTrue(texts(dialog()).toString(), texts(dialog()).contains(one[1]));
+            assertEquals(one[1], under("Gemini"));
         }
+        assertEquals("Bản " + Config.version(app), under("Cập nhật"));
+    }
+
+    /** Chữ nhỏ dưới tên một mục trong cột bên trái. */
+    private static String under(String section) {
+        List<String> all = texts(dialog());
+        return all.get(all.indexOf(section) + 1);
     }
 
     @Test public void rhythmIsPickedFromAList() {
@@ -1231,10 +1314,16 @@ public class FlowTest {
                 "Vừa  ·  chờ 0,4 giây", "Chậm  ·  chờ 0,5 giây", "Rất chậm  ·  chờ 0,7 giây")));
         tap(dialog(), "Rất chậm  ·  chờ 0,7 giây");
         assertEquals(700, Config.window(app));
-        assertTrue("quay lại hộp cài đặt, thấy ngay cái vừa chọn", texts(dialog()).contains("Rất chậm  ›"));
+        assertEquals("cột bên trái đổi theo ngay", "Rất chậm", under("Nhịp bấm"));
+        all = texts(dialog());
+        assertEquals(1, java.util.Collections.frequency(all, "✓"));
+        assertEquals("dấu chọn dời theo", "✓", all.get(all.indexOf("Rất chậm  ·  chờ 0,7 giây") + 1));
     }
 
     @Test public void logShowsNewestFirstAndFollowsNewPresses() throws Exception {
+        StringBuilder old = new StringBuilder(); // đủ dài để cuộn được
+        for (int i = 10; i < 60; i++) old.append("\n10:00:").append(i).append(" Dòng cũ ").append(i);
+        Config.log(app, old.toString());
         Config.set(app, "mode", 1, "cam360");
         click("mode"); idle(1000); flushLog();
         android.view.View root = open("Cài đặt").getWindow().getDecorView();
@@ -2185,7 +2274,7 @@ public class FlowTest {
         SettingsActivity a = screen();
         tap(a.getWindow().getDecorView(), "Cài đặt"); tap(dialog(), "Nhịp bấm");
         click("mode"); click("mode"); idle(1_500);
-        assertTrue(texts(dialog()).get(1), texts(dialog()).get(1).startsWith("Nhịp bấm"));
+        assertTrue(texts(dialog()).toString(), texts(dialog()).contains("Nhịp bấm 2–3 lần"));
         box().dismiss(); idle(1_000);
         tap(a.getWindow().getDecorView(), "Cài đặt"); // trang chỉ để xem thì nhường
         click("mode"); click("mode"); idle(1_500);
@@ -2233,7 +2322,7 @@ public class FlowTest {
     @Test public void sampleSentencesCanBeTapped() {
         Config.setVoiceState(app, Config.VOICE_READY);
         SettingsActivity a = open("Cài đặt");
-        tap(a.getWindow().getDecorView(), "Cài đặt"); tap(dialog(), "Ra lệnh giọng nói");
+        tap(a.getWindow().getDecorView(), "Cài đặt"); tap(dialog(), "Giọng nói");
         SCREEN_STARTED.clear(); ShadowToast.reset();
         tap(dialog(), "bật điều hòa");
         assertEquals("Phần xử lý phím chưa chạy", ShadowToast.getTextOfLatestToast());
@@ -2248,7 +2337,7 @@ public class FlowTest {
     @Test public void sampleSentencesAreUnderstood() {
         Config.setVoiceState(app, Config.VOICE_READY);
         List<Phrases.Command> known = PhrasesTest.commands();
-        tap(open("Cài đặt").getWindow().getDecorView(), "Cài đặt"); tap(dialog(), "Ra lệnh giọng nói");
+        tap(open("Cài đặt").getWindow().getDecorView(), "Cài đặt"); tap(dialog(), "Giọng nói");
         List<String> seen = texts(dialog());
         int samples = 0;
         for (String one : seen) {

@@ -82,7 +82,7 @@ nhac_kinh() { # tắt máy mà kính còn mở
 
 cho_nho() { # chạm câu mẫu, thông báo trên thanh trạng thái
   $ADB shell "input keyevent HOME; sleep 1; am start -W -n $MAN_HINH >/dev/null"; micro im-lang
-  an "Cài đặt" && thay "Nhắc khi quên đóng kính" && an "Ra lệnh giọng nói" && an ".*[Bb]ật điều hòa.*"; cho "Xe: |báo: " 60; sleep 1
+  an "Cài đặt" && an "Kính, lời chào" && thay "Nhắc khi quên đóng kính" && an "Giọng nói" && an ".*[Bb]ật điều hòa.*"; cho "Xe: |báo: " 60; sleep 1
   xet "Chạm câu mẫu “bật điều hòa”: máy làm luôn, khỏi nói" "chạm: .*bật điều hòa@gửi xe 0x15200510" ""
   $ADB shell "input keyevent HOME; sleep 1; cmd statusbar expand-notifications; sleep 2"
   thay "AutoKey đang chạy" && thay "Chạm để chọn việc cho nút vô lăng"; cham "Kéo thanh thông báo xuống: có tên AutoKey, chữ tiếng Việt" $?

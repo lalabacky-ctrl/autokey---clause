@@ -45,7 +45,7 @@ cho 200 "logcat -d -v raw | grep -q 'gửi xe 0x15200510'"; cham "Bấm nút, n�
 # ---- lúc cài không có mạng ----
 trang; mang disable; cho 30 "dumpsys connectivity | grep -q 'default network: none'"; may_len
 cho 90 "settings get global autokey_giong_noi | grep -q ^loi:"; [ "$(gia_tri giong_noi)" = "loi:không có mạng" ]; cham "Không có mạng: ghi rõ lý do" $? "$(gia_tri giong_noi)"
-mo; thay "Nút trò chuyện  ·  chưa tải được giọng nói" && an "Cài đặt" && an "Ra lệnh giọng nói" && thay "Không có mạng. Lát nữa máy tự tải lại."; cham "Màn hình nói rõ, và hứa tự tải lại" $?
+mo; thay "Nút trò chuyện  ·  chưa tải được giọng nói" && an "Cài đặt" && thay "Không có mạng. Lát nữa máy tự tải lại."; cham "Màn hình nói rõ, và hứa tự tải lại" $?
 $ADB shell "input keyevent HOME; settings put global autokey_mode_1 nghe_lenh; logcat -c"; bam $MODE 1
 cho 40 "logcat -d -v raw | grep -q 'thẻ giọng nói: Đang tải bộ nghe'"; cham "Bấm nút ra lệnh lúc chưa có bộ nghe: báo đang tải, không đuổi ai vào cài đặt" $? "$($ADB shell logcat -d -v raw | grep -E '^(thẻ|báo:)' | tail -3 | tr '\n' ' ')"
 $ADB shell "settings delete global autokey_mode_1" >/dev/null; luc=$SECONDS; mang enable

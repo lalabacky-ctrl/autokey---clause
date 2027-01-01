@@ -26,11 +26,10 @@ for co in "$@"; do
   thay "Hay dùng" && thay "Tất cả" && thay "Calendar"; cham "$ten: mới có một app hay dùng thì các app khác vẫn nằm đó mà chọn" $?; an "Đóng"
   an "Lúc máy lên"; soat "$ten: chọn app lúc máy lên"; an "Đóng"
   an "Nút trò chuyện.*"; soat "$ten: bốn ô của nút trò chuyện"; an "Đóng"
-  an "Cài đặt"; soat "$ten: Cài đặt"
-  for m in "Nhịp bấm" "Nhật ký" "Thông tin" "Cập nhật"; do an "$m"; [ "$m" = "Cập nhật" ] && sleep 2; soat "$ten: $m"; an "‹"; done
-  thay "Nhịp bấm"; cham "$ten: bấm ‹ là về lại Cài đặt" $?
+  an "Cài đặt"; for m in "Kính, lời chào" "Nhịp bấm" "Nhật ký" "Thông tin" "Cập nhật"; do an "$m"; [ "$m" = "Cập nhật" ] && sleep 2; soat "$ten: $m"; done
+  dat xe_bao_tat_may 0; an "Kính, lời chào" && thay "Xe không báo"; soat "$ten: Kính, lời chào, xe không báo tắt máy"; dat xe_bao_tat_may 1
 
-  an "Ra lệnh giọng nói"; soat "$ten: giọng nói, chưa gán nút"
+  an "Giọng nói"; soat "$ten: giọng nói, chưa gán nút"
   an "Gán cho nút trò chuyện" && thay "Bấm nút trò chuyện, chờ tiếng bíp rồi nói." && thay "Nghe thử" && [ "$(gia_tri voice_1)" = nghe_lenh ]
   cham "$ten: gán nút trò chuyện bằng một chạm" $? "$(gia_tri voice_1)"
   soat "$ten: giọng nói, đã gán nút"
@@ -39,14 +38,14 @@ for co in "$@"; do
   dat giong_noi "loi:không có mạng"; thay "Tải lại" && thay "Không có mạng.*"; cham "$ten: tải hỏng thì nói lý do, có nút tải lại" $?
   soat "$ten: giọng nói, tải hỏng"; dat giong_noi xong
 
-  an "Gemini: hiểu câu lạ, trò chuyện"; soat "$ten: Gemini đang bật"
+  an "Gemini"; soat "$ten: Gemini đang bật"
   dat giong_doc "loi:máy hết chỗ trống"; soat "$ten: Gemini, giọng đọc tải hỏng"; dat giong_doc xong
   dat gemini "loi:Mã khóa Gemini không dùng được"; thay "Bỏ mã này"; soat "$ten: Gemini, mã khóa hỏng"; dat gemini thu; thay "Đang thử mã khóa…"; soat "$ten: Gemini đang thử mã khóa"
   dat gemini ""; thay "Mở máy ảnh trên điện thoại, quét hình này"; soat "$ten: Gemini đang tắt, có hình mã"; dat gemini co; thay "Tên, vai, văn phong"; cham "$ten: Gemini bật tắt là đổi trang ngay" $?
   an "Tên, vai, văn phong"; soat "$ten: Tên, vai, văn phong"
   an "Tên, ví dụ: Bống" && phim; soat "$ten: Tên, vai, lúc bàn phím hiện"; $ADB shell input keyevent BACK; sleep 1
   $ADB shell input keyevent BACK; thay "Trò chuyện, trả lời thành tiếng"; cham "$ten: phím quay lại cũng về đúng màn trước" $?
-  an "‹"; thay "Nghe thử" && an "Đóng" && thay "Nút GEELY"; cham "$ten: Đóng là về thẳng màn chính" $?
+  an "Giọng nói"; thay "Nghe thử" && an "Đóng" && thay "Nút GEELY"; cham "$ten: Đóng là về thẳng màn chính" $?
   an "Nút trò chuyện.*" && an "Nói được những gì" && thay "mở cửa sổ trời" && an "‹" && thay "Bấm 2 lần" && an "Đóng"; cham "$ten: từ ô nút trò chuyện xem được nói gì, rồi quay lại đúng chỗ" $?
 done
 ! sap; cham "Hết bài không sập, không treo" $? "$(sap | head -2)"

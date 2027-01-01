@@ -628,12 +628,12 @@ public class UpdateTest {
         FlowTest.tap(root, "Cài đặt");
         FlowTest.tap(FlowTest.dialog(), "Cập nhật"); settle();
         String text = FlowTest.texts(FlowTest.dialog()).toString();
-        assertTrue(text, text.contains("Đang dùng bản mới nhất") && text.contains("Đang chạy bản 100, cài lúc ") && text.contains("Tự tải bản mới, Đang bật")
+        assertTrue(text, text.contains("Đang dùng bản mới nhất") && text.contains("Đang chạy bản 100, cài lúc ") && FlowTest.state("Tự tải bản mới").equals("Đang bật")
                 && text.contains("Có bản mới thì tự tải sẵn. Chỉ cài khi bấm nút.") && text.contains("Kiểm tra lại, Đóng"));
 
         FlowTest.tap(FlowTest.dialog(), "Tự tải bản mới"); settle();
         text = FlowTest.texts(FlowTest.dialog()).toString();
-        assertTrue(text, text.contains("Tự tải bản mới, Đang tắt") && text.contains("Bật lên thì có bản mới là tự tải sẵn, chờ bấm mới cài."));
+        assertEquals(text, "Đang tắt", FlowTest.state("Tự tải bản mới"));
         assertFalse(Config.autoUpdate(app));
 
         byte[] apk = publish("1", 200, "Có cái này hay");

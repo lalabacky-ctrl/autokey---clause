@@ -10,7 +10,7 @@ chon() { # tên ô, cột (1 GEELY, 2 MODE), tựa hộp, chữ để chạm tro
 }
 
 $ADB shell "for k in mode home voice; do for n in 1 2 3 giu; do settings delete global autokey_\${k}_\$n; done; done >/dev/null
-  settings delete global autokey_khoi_dong >/dev/null; settings delete global autokey_thoi_gian_cho >/dev/null; settings delete global autokey_nhat_ky >/dev/null
+  settings delete global autokey_chao >/dev/null; settings delete global autokey_khoi_dong >/dev/null; settings delete global autokey_thoi_gian_cho >/dev/null; settings delete global autokey_nhat_ky >/dev/null
   for k in ten vai giong; do settings delete global autokey_gemini_\$k >/dev/null; done
   settings put secure show_ime_with_hard_keyboard 1
   input keyevent HOME; sleep 1; kill -9 \$(pidof $APP:autokey) 2>/dev/null; sleep 1; am start -W -n $MAN_HINH >/dev/null; logcat -c"
@@ -62,23 +62,25 @@ an "Bấm 3 lần" 1 && thay "Nút GEELY  ·  bấm 3 lần" && $ADB shell input
   && [[ $(dang_o) == *SettingsActivity* ]]
 cham "Mở hộp chọn rồi bấm phím quay lại: chỉ đóng hộp" $? "giá trị: $(gia_tri home_3), $(dang_o)"
 
-an "Cài đặt" && thay "Nhịp bấm"; cham "Mở Cài đặt" $?
+an "Cài đặt" && an "Kính, lời chào" && an "Chào lúc lên xe" && sleep 1 && [ "$(gia_tri chao)" = 1 ]; cham "Cài đặt: chạm một dòng là bật" $? "giá trị: $(gia_tri chao)"
+an "Chào lúc lên xe" && sleep 1 && [ "$(gia_tri chao)" = 0 ]; cham "...chạm lần nữa là tắt" $? "giá trị: $(gia_tri chao)"
+an "Nhịp bấm" && thay "Nhịp bấm 2–3 lần"; cham "Qua mục Nhịp bấm" $?
 for n in "Rất nhanh 200" "Vừa 400" "Chậm 500" "Rất chậm 700" "Nhanh 300"; do
   ten=${n% *}; ms=${n##* }
-  an "Nhịp bấm" && an "$ten  ·  chờ 0,${ms%00} giây" && thay "$ten  ›" && [ "$(gia_tri thoi_gian_cho)" = "$ms" ]
+  an "$ten  ·  chờ 0,${ms%00} giây" && thay "$ten" && [ "$(gia_tri thoi_gian_cho)" = "$ms" ]
   cham "Nhịp bấm: chọn $ten" $? "giá trị: $(gia_tri thoi_gian_cho)"
 done
 ! sap; cham "Tới đây chưa sập, chưa treo lần nào" $?
 an "Nhật ký" && thay "Bấm nút trên vô lăng là hiện thêm ngay ở đây."; cham "Mở Nhật ký" $?
 bam $MODE 3; thay ".*Nút MODE bấm 3 lần → Như xe.*Nút MODE nhấn.*"; cham "Đang xem nhật ký mà bấm nút: hiện thêm ngay, có cả lúc nhấn nhả" $?
-an "‹" && an "Thông tin" && thay "Tống Thanh Tâm . Lê Trung Lực" && thay "Hội chủ xe Coolray Geely Culy hội"
+an "Thông tin" && thay "Tống Thanh Tâm . Lê Trung Lực" && thay "Hội chủ xe Coolray Geely Culy hội"
 cham "Mở Thông tin: có tên chủ sở hữu và nhóm Zalo" $?
-$ADB shell input keyevent BACK; an "Cập nhật" && thay "Đang chạy bản [0-9]+.*|Có bản mới [0-9]+|Không hỏi được GitHub.*"
+an "Cập nhật" && thay "Đang chạy bản [0-9]+.*|Có bản mới [0-9]+|Không hỏi được GitHub.*"
 cham "Mở Cập nhật: có bản đang chạy, bản mới hoặc lý do chưa hỏi được" $?
-an "Đóng" && thay "Nút GEELY"; cham "Đóng hộp Cập nhật" $?
+$ADB shell input keyevent BACK; thay "Nút GEELY"; cham "Đang ở mục nào mà bấm phím quay lại cũng là đóng Cài đặt" $?
 
-DAN="Bạn thân lâu năm, xưng tao gọi mày, nói thẳng, hay chọc ghẹo."; $ADB shell settings put global autokey_gemini co; toi_vai() { an "Đóng"; an "Cài đặt" && an "Ra lệnh giọng nói" && an "Gemini: hiểu câu lạ, trò chuyện"; }
-an "Cài đặt" && an "Ra lệnh giọng nói" && an "Gemini: hiểu câu lạ, trò chuyện" && thay "Chưa đặt  ›" && an "Tên, vai, văn phong" && thay "Vai có sẵn, chạm để dùng"
+DAN="Bạn thân lâu năm, xưng tao gọi mày, nói thẳng, hay chọc ghẹo."; $ADB shell settings put global autokey_gemini co; toi_vai() { an "Đóng"; an "Cài đặt" && an "Gemini"; }
+an "Cài đặt" && an "Gemini" && thay "Chưa đặt  ›" && an "Tên, vai, văn phong" && thay "Vai có sẵn, chạm để dùng"
 cham "Mở Gemini, Tên, vai, văn phong: chưa đặt gì" $?
 an "Tên, ví dụ: Bống" && phim && thay "Tên, ví dụ: Bống" && thay "Lưu" && thay "Đóng"; cham "Bàn phím hiện lên: hộp co lại, ô tên, nút Lưu, Đóng không bị che" $?
 go "  Bống \"ơi\" " && an "Bạn thân" && thay "$DAN"; cham "Gõ tên, chạm vai có sẵn: vai điền vào ô" $?
@@ -90,7 +92,7 @@ an "Đóng" && sleep 1 && [ "$(gia_tri gemini_vai)" = "Em gái miền Tây, xưn
 toi_vai; an "Tên, vai, văn phong" && an "Bạn thân" && thay "$DAN" && an "Lấy lại vai cũ" && thay "Em gái miền Tây.*"; cham "Lỡ chạm vai có sẵn: lấy lại được vai tự viết" $?
 an "Bạn thân" && $ADB shell "settings put system font_scale 1.15" && sleep 5 && [ "$(gia_tri gemini_vai)" = "$DAN" ]; cham "Máy đổi cỡ chữ lúc đang sửa: chữ gõ dở được giữ" $? "$(gia_tri gemini_vai)"
 $ADB shell settings put system font_scale 1.0; sleep 4
-an "Cài đặt" && an "Ra lệnh giọng nói" && an "Gemini: hiểu câu lạ, trò chuyện" && an "Tên, vai, văn phong" && sleep 3 && an "Bống ơi" && sleep 1 && an "Bống ơi" && sleep 1 && thay "Lưu"
+an "Cài đặt" && an "Gemini" && an "Tên, vai, văn phong" && sleep 3 && an "Bống ơi" && sleep 1 && an "Bống ơi" && sleep 1 && thay "Lưu"
 cham "Chạm vào tên tiếng Việt: không bung bảng sửa chính tả tiếng Anh che hộp" $?
 go "" && an "Lưu" && thay "Đã đặt  ›" && [ -z "$(gia_tri gemini_ten)" ]
 cham "Xóa tên, còn vai: báo đã đặt" $? "$(gia_tri gemini_ten)"
@@ -115,8 +117,8 @@ hinh() { $ADB shell "screencap /data/local/tmp/hinh; tail -c +768000 /data/local
 truoc=$(hinh); for i in 1 2 3; do $ADB shell "input swipe 960 800 960 400 300"; sleep 1; [ "$(hinh)" != "$truoc" ] && cuon=0 && break; done
 cham "Vuốt thì Nhật ký cuộn" $cuon "vuốt $i lần vẫn đứng yên"; bam $GEELY 3; sleep 3
 ! hoi thay 1 "(?s).*GEELY bấm 3 lần.*"; cham "Đang cuộn xem Nhật ký mà bấm nút: chữ đứng yên" $?
-an "‹" && an "Nhật ký" && thay "(?s).*GEELY bấm 3 lần.*"; cham "...mở lại là thấy dòng mới" $?; an "Đóng"
+an "Thông tin" && an "Nhật ký" && thay "(?s).*GEELY bấm 3 lần.*"; cham "...mở lại là thấy dòng mới" $?; an "Đóng"
 ! sap; cham "Hết bài vẫn không sập, không treo" $?
 
-$ADB shell "settings delete global autokey_gemini; for k in mode home voice; do for n in 1 2 3 giu; do settings delete global autokey_\${k}_\$n; done; done >/dev/null"
+$ADB shell "settings delete global autokey_gemini; settings delete global autokey_chao; for k in mode home voice; do for n in 1 2 3 giu; do settings delete global autokey_\${k}_\$n; done; done >/dev/null"
 [ $hong = 0 ] && echo "Tất cả đều đạt." || { echo "$hong chỗ hỏng."; exit 1; }

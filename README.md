@@ -65,7 +65,7 @@ Từ bản `2026122905`. Nói tiếng Việt, máy nghe và làm ngay trên xe, 
 tới đó, nghe đủ lệnh là làm liền, xong thì kêu một tiếng, không được thì kêu tiếng khác: khỏi nhìn màn hình cũng biết.
 
 - Cài app xong, có mạng là máy tự tải bộ nghe (30 MB, một lần), xong nó báo. Mất mạng hay tắt máy giữa chừng thì lần sau nó tải tiếp
-  khúc còn thiếu. Tắt **Tự tải bản mới** thì nó không tự tải, vào **Cài đặt** → **Ra lệnh giọng nói** bấm **Tải về**.
+  khúc còn thiếu. Tắt **Tự tải bản mới** thì nó không tự tải, vào **Cài đặt** → **Giọng nói** bấm **Tải về**.
 - Muốn dùng nút khác thì chạm ô của nút đó ở màn chính rồi chọn **Ra lệnh giọng nói**.
 - Chạm ô **Nút trò chuyện** → **Nói được những gì** để xem các câu hay dùng. Chạm vào câu nào là máy làm câu đó.
 
@@ -88,7 +88,7 @@ tới đó, nghe đủ lệnh là làm liền, xong thì kêu một tiếng, kh�
 
 ### Nhắc đóng kính, chào lúc lên xe
 
-Từ bản `2026123001`, bật tắt trong **Cài đặt**.
+Từ bản `2026123001`, bật tắt trong **Cài đặt** → **Kính, lời chào**.
 
 - **Nhắc khi quên đóng kính** (bật sẵn): tắt máy mà kính hay cửa sổ trời còn mở thì máy nói cho biết là cái nào, bấm nút hay nói "đồng ý" là đóng giùm.
 - **Chào lúc lên xe**: có nhiệt độ ngoài trời. Đang bật Gemini thì chào đúng tên, đúng vai đã đặt. Không bật Gemini thì mặc định không chào, muốn thì bật,
@@ -97,7 +97,7 @@ Từ bản `2026123001`, bật tắt trong **Cài đặt**.
 
 ### Nói tự nhiên và trò chuyện với Gemini (tùy chọn, mặc định tắt)
 
-Từ bản `2026122908`, trong **Cài đặt** → **Ra lệnh giọng nói** → **Gemini**. Câu quen vẫn làm ngay trên máy; câu nào máy không hiểu
+Từ bản `2026122908`, trong **Cài đặt** → **Gemini**. Câu quen vẫn làm ngay trên máy; câu nào máy không hiểu
 mới hỏi Gemini, cần có mạng. Là lệnh thì xe làm. Là chuyện phiếm thì Gemini trả lời **thành tiếng** ngay trên thẻ nhỏ, không mở app nào.
 
 - **Bật bằng điện thoại, làm một lần**: màn Gemini trên xe hiện một hình mã. Cho điện thoại vào chung wifi với xe, mở máy ảnh quét hình đó, trang
