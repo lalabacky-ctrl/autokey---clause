@@ -86,6 +86,17 @@ tới đó, nghe đủ lệnh là làm liền, xong thì kêu một tiếng, kh�
 | "bài kế", "bài trước", "dừng nhạc" | Như nút nhạc trên vô lăng |
 | "tăng âm lượng", "giảm âm lượng" | Mỗi lần nói đổi 3 nấc |
 
+### Gọi tên là nghe (mặc định tắt)
+
+Bật trong **Cài đặt** → **Giọng nói**: nói **"Bống ơi"**, chờ tiếng bíp rồi ra lệnh, khỏi bấm nút. Nói liền một hơi "Bống ơi bật điều hòa" cũng
+được, nhưng dễ sót hơn.
+
+- Đã đặt tên cho Gemini thì gọi tên đó. Bộ nghe chỉ biết tiếng Việt nên tên kiểu "Jarvis", hay tên ai cũng gọi như "em", "anh", thì vẫn phải gọi "Bống ơi". Dòng bật tắt có ghi đúng câu phải nói.
+- Bật lên là **micro mở suốt** lúc màn hình sáng. Tiếng nghe được chỉ nằm trong bộ nhớ vài giây, giải ngay trên xe rồi bỏ: không gửi đi, không lưu, không ghi nhật ký.
+- Có điện thoại hay app khác cần micro thì Android lấy lại cho nó ngay, xong thì máy tự nghe lại.
+- Nhạc mở to hay đang ồn thì hay sót: thà sót còn hơn đang nói chuyện mà máy tự thưa.
+- **Chưa thử trên xe thật.** Bật lên rồi nhớ thử gọi điện, Siri của CarPlay và trợ lý của xe. Có cái nào không nghe được tiếng mình thì tắt mục này đi.
+
 ### Nhắc đóng kính, chào lúc lên xe
 
 Từ bản `2026123001`, bật tắt trong **Cài đặt** → **Kính, lời chào**.
@@ -301,6 +312,7 @@ bash test/may-ao/chay.sh nut nhac man-hinh noi
 | `do-muot` | Đo thời gian mở, độ mượt lúc cuộn, độ trễ từ nút tới app, chip và bộ nhớ lúc để yên; so với app Cài đặt của Android trên cùng máy |
 | `nam-y` | Nói "đồng ý" thay cho bấm nút, chữ hiện theo lời nói, bấm nút nào mở ô đó, nhắc đóng kính lúc tắt máy, chào lúc lên xe |
 | `noi`, `xe-loi`, `gemini`, `tro-chuyen` | Phát câu nói thử vào micro giả: ra lệnh, xe trở chứng, câu lạ nhờ Gemini, trò chuyện. Gemini ở đây là giả, không cần mã khóa |
+| `goi-ten` | "Bống ơi" thay cho bấm nút: gọi người khác thì im, app khác mở micro thì nhường, màn hình tắt, sập, tắt đi thì trả hết máy |
 | `cap-nhat` | Tự cập nhật với hai bản cũ / mới và một GitHub giả: lúc suôn sẻ, và lúc mất mạng, mạng đứt hoài, tắt ngang, máy hết chỗ, giờ sai, file ký lạ |
 | `ben` | Bấm loạn xạ và ra lệnh liên tục, coi có sập, treo, phình bộ nhớ không |
 

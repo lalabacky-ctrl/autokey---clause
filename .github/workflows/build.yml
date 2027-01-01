@@ -90,6 +90,7 @@ jobs:
           - {ten: Khởi động lại máy, nhom: may-len}
           - {ten: Tự cập nhật, nhom: cap-nhat}
           - {ten: Nói ra lệnh, nhom: noi}
+          - {ten: Gọi tên là nghe, nhom: goi-ten}
           - {ten: Xe trở chứng, nhom: xe-loi}
           - {ten: Câu lạ nhờ Gemini, nhom: gemini}
           - {ten: Trò chuyện, nhom: "tro-chuyen:co_ban"}

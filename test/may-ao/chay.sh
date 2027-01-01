@@ -54,6 +54,7 @@ nhom() { # tên nhóm, có thể kèm phần muốn chạy: tro-chuyen:ngat:chen
   case ${1%%:*} in
     nut) bash $F/kich-ban.sh;;
     noi) bash $F/kich-ban-giong-noi.sh "$DO/giong-noi" "$DO/tieng";;
+    goi-ten) bash $F/kich-ban-goi-ten.sh "$DO/giong-noi" "$DO/tieng";;
     xe-loi) bash $F/kich-ban-xe-loi.sh "$DO/giong-noi" "$DO/tieng";;
     gemini) bash $F/kich-ban-gemini.sh "$DO/giong-noi" "$DO/tieng";;
     tro-chuyen) bash $F/kich-ban-tro-chuyen.sh "$DO/giong-noi" "$DO/tieng" "$DO/giong-doc" $phan;;

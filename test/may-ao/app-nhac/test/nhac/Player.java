@@ -6,10 +6,13 @@ import android.content.Intent;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioManager;
+import android.media.AudioRecord;
 import android.media.AudioTrack;
+import android.media.MediaRecorder;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.os.IBinder;
+import android.os.SystemClock;
 import android.util.Log;
 import android.view.KeyEvent;
 
@@ -17,6 +20,7 @@ import android.view.KeyEvent;
  * App nhạc GIẢ để thử nút vô lăng: có phiên nhạc, phát tiếng (im lặng), giành quyền phát như app thật.
  * Ra lệnh bằng adb: am startservice -n (gói)/test.nhac.Player -a (việc)
  *   phat, dung, tai, het, khong: phiên nhạc báo đang phát, đã dừng, đang tải, hết bài, không phát gì
+ *   thu: mở micro 6 giây như app gọi điện, trợ lý của xe.
  *   an: tắt phiên nhạc.   tieng, giong: chỉ phát ra tiếng nhạc / giọng chỉ đường, không có phiên nhạc
  */
 public class Player extends Service implements AudioManager.OnAudioFocusChangeListener {
@@ -72,12 +76,36 @@ public class Player extends Service implements AudioManager.OnAudioFocusChangeLi
         else if ("het".equals(viec)) dung(PlaybackState.STATE_STOPPED);
         else if ("khong".equals(viec)) dung(PlaybackState.STATE_NONE);
         else if ("an".equals(viec)) an();
+        else if ("thu".equals(viec)) thu();
         else tieng("giong".equals(viec) ? AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE : AudioAttributes.USAGE_MEDIA);
         return START_NOT_STICKY;
     }
 
     private void nhan(String lenh) {
         Log.i("AppNhac", getPackageName() + " nhan: " + lenh);
+    }
+
+    private void thu() {
+        new Thread() {
+            @Override public void run() {
+                AudioRecord mic = new AudioRecord(MediaRecorder.AudioSource.MIC, 16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, 32000);
+                String ra = "khong mo duoc";
+                if (mic.getState() == AudioRecord.STATE_INITIALIZED) {
+                    mic.startRecording();
+                    Log.i("AppNhac", getPackageName() + " thu: " + (mic.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING ? "dang thu" : "bi chan"));
+                    int all = 0;
+                    short[] b = new short[1600];
+                    for (long until = SystemClock.elapsedRealtime() + 6000; SystemClock.elapsedRealtime() < until; ) {
+                        int n = mic.read(b, 0, b.length);
+                        if (n <= 0) break;
+                        all += n;
+                    }
+                    ra = all > 16000 * 4 ? "du tieng" : "mat giua chung, duoc " + all;
+                }
+                mic.release();
+                Log.i("AppNhac", getPackageName() + " thu xong: " + ra);
+            }
+        }.start();
     }
 
     private void an() {

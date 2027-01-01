@@ -43,6 +43,10 @@ class Sound implements Closeable {
     private int most = 8_000, wait = 4_500, quiet = 800;
 
     private AudioRecord record;
+    private int source = MediaRecorder.AudioSource.VOICE_RECOGNITION;
+    /** Khúc đã nghe từ trước, xem {@link #ahead}. */
+    private short[] before;
+    private int used;
     volatile boolean stopped;
     /** Micro có đưa tiếng gì về không. Toàn số 0 là app khác đang giữ micro. */
     boolean silent = true;
@@ -69,6 +73,34 @@ class Sound implements Closeable {
         return this;
     }
 
+    /** MediaRecorder.AudioSource.HOTWORD, hàm ẩn: ai mở micro cũng lấy lại được, xem {@link Wake}. */
+    private static final int HOTWORD = 1999;
+
+    /** Chỉ chờ gọi tên. */
+    Sound hotword() {
+        source = HOTWORD;
+        return this;
+    }
+
+    boolean waitsForName() {
+        return source == HOTWORD;
+    }
+
+    /** Micro đang mở sẵn và đã nghe được khúc này rồi: lát nữa nghe tiếp thì tính luôn nó. */
+    void ahead(short[] heard) {
+        before = heard;
+    }
+
+    /** Nói luôn lệnh theo tiếng gọi, micro mở sẵn rồi. */
+    boolean begun() {
+        return before != null;
+    }
+
+    /** Số phiên thu, 0 là chưa mở. */
+    int session() {
+        return record == null ? 0 : record.getAudioSessionId();
+    }
+
     /** Vừa làm xong một lệnh, nghe thêm một chút xem có nói tiếp không. */
     Sound follow() {
         follow = true;
@@ -90,8 +122,8 @@ class Sound implements Closeable {
 
     void open() throws IOException {
         int min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
-        record = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, AudioFormat.CHANNEL_IN_MONO,
-                AudioFormat.ENCODING_PCM_16BIT, Math.max(min, RATE * 2));
+        record = new AudioRecord(source, RATE, AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT, Math.max(min, RATE * (waitsForName() ? 4 : 2))); // chờ gọi tên thì vừa nghe vừa giải, phải chứa được lâu hơn
         if (record.getState() != AudioRecord.STATE_INITIALIZED) throw new Plain.Told("không mở được micro");
         record.startRecording();
         if (record.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) throw new Plain.Told("app khác đang giữ micro");
@@ -100,6 +132,14 @@ class Sound implements Closeable {
     /** @return số mẫu đã đọc, 0 trở xuống là micro hỏng */
     int read(short[] buffer) {
         return record.read(buffer, 0, buffer.length);
+    }
+
+    private int next(short[] buffer) {
+        if (before == null || used >= before.length) return read(buffer);
+        int n = Math.min(buffer.length, before.length - used);
+        System.arraycopy(before, used, buffer, 0, n);
+        used += n;
+        return n;
     }
 
     /** @return cả câu, mỗi mẫu từ -1 tới 1 */
@@ -111,7 +151,7 @@ class Sound implements Closeable {
         long begun = SystemClock.elapsedRealtime(), firstVoice = 0, lastVoice = 0;
         int loud = 0;
         while (!stopped) {
-            int n = read(buffer);
+            int n = next(buffer);
             if (n <= 0) throw new Plain.Told("micro báo lỗi " + n);
             if (level.cutIn()) { // đừng lấy lời của app chỉ đường làm lời người lái: bỏ khúc này, chờ nó nói xong
                 begun += n * 1000L / RATE;

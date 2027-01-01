@@ -236,6 +236,21 @@ final class Config {
         if (tellsParked(c) != can) Settings.Global.putInt(c.getContentResolver(), TELLS_PARKED, can ? 1 : 0);
     }
 
+    private static final String WAKES = "autokey_goi_ten";
+
+    /** Gọi tên là nghe, khỏi bấm nút, xem {@link Wake}. Mặc định là không: bật lên thì micro mở suốt. */
+    static boolean wakes(Context c) {
+        return Settings.Global.getInt(c.getContentResolver(), WAKES, 0) != 0;
+    }
+
+    static void setWakes(Context c, boolean on) {
+        Settings.Global.putInt(c.getContentResolver(), WAKES, on ? 1 : 0);
+    }
+
+    static Uri wakesUri() {
+        return Settings.Global.getUriFor(WAKES);
+    }
+
     private static final String CHOOSE = "autokey_chon";
 
     /** Màn hình AutoKey đang mở mà bấm trúng ô còn trống: nhờ nó mở hộp chọn của ô đó. Ghi cả giờ để bấm lại đúng ô cũ vẫn tính là mới. */

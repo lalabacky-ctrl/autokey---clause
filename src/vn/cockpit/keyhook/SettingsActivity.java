@@ -1034,6 +1034,14 @@ public class SettingsActivity extends Activity {
         LinearLayout box = column();
         voiceHead = head(box);
         voiceBody = body(box);
+        String name = Config.geminiName(this);
+        toggle(box, "Nói “" + Wake.phrase(this) + "” là nghe, khỏi bấm nút", (name.isEmpty() || Wake.callable(name) ? "" : "Tên “" + name + "” thì máy nghe không ra. ")
+                + "Micro mở suốt lúc màn hình sáng, nghe ngay trên máy, không lưu lại. Có điện thoại hay app khác cần thì nhường.", Config.wakes(this), new Flip() {
+            @Override public void to(boolean on) {
+                Config.setWakes(SettingsActivity.this, on);
+                if (on) ask(Voice.WAKE);
+            }
+        });
         LinearLayout left = column(), right = (LinearLayout) halves(box, left).getChildAt(1);
         sayings(left, "Điều hòa, ghế, rèm", WheelView.MODE_COLOR, "bật điều hòa", "hai mươi bốn độ", "nóng quá", "tăng gió", "lấy gió trong", "bật ghế mát", "mở rèm");
         sayings(left, "Nhạc", START_COLOR, "mở bài lạc trôi", "mở nhạc", "bài kế", "dừng nhạc");

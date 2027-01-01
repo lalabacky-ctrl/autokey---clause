@@ -30,6 +30,9 @@ final class Speaker {
 
         /** @return các mẫu tiếng từ -1 tới 1 */
         float[] read(String sentence);
+
+        /** Trả bộ nhớ lại, không đọc nữa. */
+        default void close() { }
     }
 
     interface Listener {

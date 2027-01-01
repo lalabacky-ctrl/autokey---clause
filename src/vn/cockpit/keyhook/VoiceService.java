@@ -85,7 +85,7 @@ public class VoiceService extends Service {
     private final ExecutorService work = Executors.newSingleThreadExecutor();
     private final ExecutorService ear = Executors.newSingleThreadExecutor();
     private OfflineRecognizer recognizer;
-    private Sound sound;
+    private volatile Sound sound;
     /** Đang tải bộ nào, và bộ nào có người đang chờ: hỏng thì phải báo. Máy tự tải mà hỏng thì im, lát nữa thử lại. */
     private final Set<Voice.Kit> loading = new CopyOnWriteArraySet<>(), awaited = new CopyOnWriteArraySet<>();
 
@@ -149,11 +149,15 @@ public class VoiceService extends Service {
         }
     };
 
-    private VoiceCard card;
+    private volatile VoiceCard card;
 
     private final Runnable quit = new Runnable() {
         @Override public void run() {
             if (!loading.isEmpty() || sound != null || asking != null || trying != null) return;
+            if (wake != null) { // còn chờ gọi tên thì bộ nghe phải ở lại, chỉ trả bộ nhớ của giọng đọc
+                dropReader();
+                return;
+            }
             stopSelf();
             Process.killProcess(Process.myPid()); // thư viện giữ cả trăm MB, chỉ tắt hẳn mới trả lại
         }
@@ -184,7 +188,7 @@ public class VoiceService extends Service {
             else if (intent != null && Voice.LOAD_READER.equals(intent.getAction())) tapped(Voice.READER);
             else if (intent != null && Voice.PREPARE.equals(intent.getAction())) prepare();
             else if (intent != null && Voice.LISTEN.equals(intent.getAction())) listen();
-            else if (intent != null && Voice.MORE.equals(intent.getAction())) { if ((chatting || following) && sound == null && asking == null) listen(!chatting); }
+            else if (intent != null && Voice.MORE.equals(intent.getAction())) { if ((chatting || following) && sound == null && asking == null) listen(!chatting, null); }
             else if (intent != null && Voice.ENOUGH.equals(intent.getAction())) enough();
             else if (intent != null && Voice.REPORT.equals(intent.getAction())) report(intent.getStringExtra("loi"));
             else if (intent != null && Voice.GEMINI.equals(intent.getAction())) setGemini(intent.getStringExtra("ma"));
@@ -196,12 +200,51 @@ public class VoiceService extends Service {
             finish(VoiceCard.FAIL, "Giọng nói bị lỗi", Plain.sentence(Plain.why(t)));
         }
         rest();
-        return START_NOT_STICKY;
+        waitForName();
+        return wake == null ? START_NOT_STICKY : START_STICKY; // đang chờ gọi tên mà bị tắt ngang thì Android gọi dậy lại
     }
 
     private void rest() {
         main.removeCallbacks(quit);
         main.postDelayed(quit, IDLE_MS);
+    }
+
+    // ---------------- chờ gọi tên ----------------
+
+    /** Đang chờ chủ xe gọi tên, null là không bật. Chỉ đổi ở luồng chính. */
+    private Wake wake;
+
+    private void waitForName() {
+        if (wake != null || !Voice.canWake(this)) return;
+        wake = new Wake(this) {
+            @Override boolean busy() { return sound != null || asking != null || chatting || following && card != null; } // đọc trả lời, nghe chen, nghe thêm đều là đang bận
+
+            @Override Sound microphone() { return newSound("test_goi"); }
+
+            @Override String decode(float[] samples) throws IOException { return VoiceService.this.decode(samples); }
+
+            @Override void called(final Sound rest) {
+                main.post(new Runnable() {
+                    @Override public void run() {
+                        if (wake != null && !busy() && !KeyHook.inCall(VoiceService.this)) listen(false, rest);
+                        else if (rest != null) rest.close();
+                    }
+                });
+            }
+
+            @Override void off() {
+                wake = null;
+                main.removeCallbacks(quit);
+                main.post(quit); // tắt là trả máy lại hết, khỏi đợi
+            }
+        };
+    }
+
+    private void dropReader() {
+        synchronized (readerLock) {
+            if (reader != null) reader.close();
+            reader = null;
+        }
     }
 
     // ---------------- tải mô hình ----------------
@@ -241,6 +284,7 @@ public class VoiceService extends Service {
                     @Override public void run() {
                         loading.remove(kit);
                         rest();
+                        waitForName();
                     }
                 });
             }
@@ -441,7 +485,7 @@ public class VoiceService extends Service {
     // ---------------- nghe và hiểu ----------------
 
     private void listen() {
-        listen(false);
+        listen(false, null);
     }
 
     /** Vừa làm xong một lệnh: nghe thêm vài giây, khỏi phải bấm lại. */
@@ -449,7 +493,8 @@ public class VoiceService extends Service {
     /** Đang nghe thêm mà bấm nút: nghe lại từ đầu. */
     private boolean again;
 
-    private void listen(boolean follow) {
+    /** @param begun gọi tên rồi nói luôn lệnh thì đây là micro đang mở sẵn, null là mở mới */
+    private void listen(boolean follow, Sound begun) {
         main.removeCallbacks(more);
         if (sound != null && sound.follow) {
             again = true;
@@ -483,11 +528,12 @@ public class VoiceService extends Service {
             return;
         }
         if (loading.contains(Voice.EAR) || !Voice.EAR.ready(this)) { // chưa tải kịp, hay file bị dọn mất
+            if (begun != null) begun.close();
             load(Voice.EAR, true);
             finish(VoiceCard.LOADING, progress(Voice.EAR), "30 MB, một lần. Xong máy sẽ báo.");
             return;
         }
-        final Sound mine = newSound(follow ? "test_tiep" : "test_tieng");
+        final Sound mine = begun != null ? begun : newSound(follow ? "test_tiep" : "test_tieng");
         if (chatting) mine.chat();
         else if (follow) mine.follow();
         button = Config.howToTalk(this);
@@ -588,8 +634,8 @@ public class VoiceService extends Service {
         }.start();
         try {
             hold(from.follow);
-            if (!from.follow) beep();
-            from.open();
+            if (!from.follow && !from.begun()) beep();
+            if (!from.begun()) from.open();
             said = from.listen(new Sound.Level() {
                 @Override public boolean cutIn() { return othersTalk() && !stopForCall(from); }
 
@@ -984,7 +1030,9 @@ public class VoiceService extends Service {
     /** Gọi tên trước rồi mới ra lệnh thì bỏ cái tên ra mà dò. */
     private Phrases.Command match(String heard, List<Phrases.Command> commands) {
         Phrases.Command command = Phrases.match(heard, commands);
-        return command != null ? command : Phrases.match(Phrases.uncalled(heard, Config.geminiName(this)), commands);
+        if (command == null) command = Phrases.match(Phrases.uncalled(heard, Config.geminiName(this)), commands);
+        String rest = command == null ? Wake.rest(heard, Wake.name(this)) : null; // "bốn ở bật điều hòa": tiếng "ơi" cũng nghe chệch
+        return rest == null ? command : Phrases.match(rest, commands);
     }
 
     private void waiting(final Sound from, final String heard) {

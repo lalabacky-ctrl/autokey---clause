@@ -37,9 +37,9 @@ final class Voice {
 
     /**
      * Việc giao cho VoiceService. PREPARE: thiếu gì tải nấy. MORE: đang trò chuyện, nghe câu tiếp. ENOUGH: thôi trò chuyện.
-     * TYPED: làm như vừa nói câu này. GREET: lên xe, chào. REMIND: tắt máy mà kính còn mở.
+     * TYPED: làm như vừa nói câu này. GREET: lên xe, chào. WAKE: chờ gọi tên, nếu có bật. REMIND: tắt máy mà kính còn mở.
      */
-    static final String TYPED = "cau_san", GREET = "chao", REMIND = "nhac", LISTEN = "nghe", LOAD = "tai", LOAD_READER = "tai_doc", PREPARE = "lo_san", REPORT = "bao", GEMINI = "gemini", MORE = "nghe_tiep", ENOUGH = "thoi_chuyen";
+    static final String TYPED = "cau_san", GREET = "chao", REMIND = "nhac", LISTEN = "nghe", LOAD = "tai", LOAD_READER = "tai_doc", PREPARE = "lo_san", REPORT = "bao", GEMINI = "gemini", MORE = "nghe_tiep", WAKE = "cho_goi_ten", ENOUGH = "thoi_chuyen";
 
     /** Số của việc hẹn giờ, số lạ kẻo đè mất việc của app hệ thống khác. */
     static final int JOB = 1_263_827_492;
@@ -219,6 +219,11 @@ final class Voice {
      * @return true là không còn gì phải làm
      */
     static boolean prepare(Context c) {
+        if (canWake(c)) try {
+            ask(c, WAKE); // máy vừa lên, hay vừa cài đè: chờ gọi tên lại như cũ
+        } catch (ReflectiveOperationException e) {
+            Log.w(TAG, "không gọi được phần giọng nói", e);
+        }
         if (Config.VOICE_READY.equals(Config.voiceState(c))) Config.giveTalkButton(c); // đã tải từ bản trước mà chưa gán nút nào
         boolean untried = Config.geminiUntried(c) || Config.GEMINI_TRYING.equals(Config.geminiState(c)); // mất mạng, hay máy tắt lúc đang thử mã khóa
         if (!wants(c, EAR) && !wants(c, READER) && !stuck(c, EAR) && !stuck(c, READER) && !untried || !possible(c)) return true;
@@ -236,6 +241,11 @@ final class Voice {
      */
     static boolean stuck(Context c, Kit kit) {
         return kit.hopeless(c) && state(c, kit).startsWith(Config.VOICE_LOADING);
+    }
+
+    /** Chờ gọi tên được chưa: có bật, và đã có bộ nghe. */
+    static boolean canWake(Context c) {
+        return Config.wakes(c) && Config.VOICE_READY.equals(Config.voiceState(c)) && EAR.ready(c) && !EAR.hopeless(c) && possible(c);
     }
 
     /** Bộ này đang cần mà chưa dùng được. */
@@ -373,6 +383,8 @@ final class Voice {
             @Override public int rate() { return opened.rate(); }
 
             @Override public float[] read(String sentence) { return opened.read(sentence); }
+
+            @Override public void close() { opened.close(); }
         };
     }
 }
