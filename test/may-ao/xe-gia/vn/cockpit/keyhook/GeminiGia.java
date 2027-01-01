@@ -37,7 +37,6 @@ final class GeminiGia {
         long now = SystemClock.elapsedRealtime();
         boolean again = lastHeard != null && !heard.equals(lastHeard) && now - lastAt < SAME_TURN_MS;
         if (!again) lastAnswer = TiengGia.next(app, "test_gemini");
-        else android.util.Log.i("AutoKey", "Gemini giả: hỏi lại cùng lượt");
         lastHeard = heard;
         lastAt = now;
         return lastAnswer;
