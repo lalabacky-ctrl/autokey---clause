@@ -35,7 +35,7 @@ final class GeminiGia {
         return "{\"choices\":[{\"message\":{\"content\":\"{\\\"lenh\\\":[" + all + "]}\"}}]}";
     }
 
-    /** Vừa ngừng nói là app hỏi trước, nghe lại trọn câu mà lệch một chữ thì hỏi lại: vẫn là lượt đó, đừng lấy câu trả lời của lượt sau. */
+    /** Vừa ngừng nói là app hỏi trước, nghe lại trọn câu mà lệch một chữ thì hỏi lại: vẫn là lượt đó, đừng lấy câu trả lời của lượt sau. Lần trước bị từ chối thì đây là lần hỏi kế. */
     private static final long SAME_TURN_MS = 2_500;
     private static String lastHeard, lastAnswer;
     private static long lastAt;
@@ -43,7 +43,7 @@ final class GeminiGia {
     private static synchronized String take(Context app, String heard) {
         long now = SystemClock.elapsedRealtime();
         boolean again = lastHeard != null && !heard.equals(lastHeard) && now - lastAt < SAME_TURN_MS;
-        if (!again) lastAnswer = TiengGia.next(app, "test_gemini");
+        if (!again || lastAnswer != null && lastAnswer.matches("\\d{3}\\b.*|im")) lastAnswer = TiengGia.next(app, "test_gemini");
         lastHeard = heard;
         lastAt = now;
         return lastAnswer;
