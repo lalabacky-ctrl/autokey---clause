@@ -1368,7 +1368,7 @@ public class VoiceService extends Service {
             @Override public void run() {
                 // Lệnh cho xe: chưa biết xe có làm không, chờ phần xử lý phím báo lại rồi mới hiện dấu tích.
                 following = follows;
-                if (car) working(title, more.isEmpty() && command.action.startsWith(Config.SONG) ? "Đang tìm bài…" : more);
+                if (car) working(title, command.action.startsWith(Config.SONG) ? "Đang tìm bài…" : more);
                 else {
                     finish(command != null ? VoiceCard.DONE : "Đã thôi".equals(title) || OVER.equals(title) ? VoiceCard.INFO
                             : title.startsWith(STILL_LOADING) ? VoiceCard.LOADING : VoiceCard.FAIL, title, more);

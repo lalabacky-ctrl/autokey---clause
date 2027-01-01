@@ -117,7 +117,7 @@ final class Songs {
         for (Intent one : ways(player, id, words)) {
             try {
                 KeyHook.start(app, one.setPackage(player).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION), user);
-                return id == null ? "Chạm một bài trên màn hình để phát" : sounds(app, player, before) ? null : "YouTube mở rồi mà chưa phát, mạng đang chậm";
+                return id == null ? "Chạm một bài trên màn hình để phát" : sounds(app, player, before) ? null : "YouTube mở rồi mà chưa thấy phát";
             } catch (InterruptedException e) {
                 return null;
             } catch (Exception e) {
