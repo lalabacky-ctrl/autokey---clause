@@ -117,7 +117,7 @@ final class VoiceCard extends View {
         more = moreText.isEmpty() ? null : lay(below, small, state == TALK ? TALK_MAX : TEXT_MAX);
         asking = ALOUD;
         restFor = 0;
-        resize(now, state == LISTEN ? BARS : 0);
+        resize(now, state == LISTEN ? FEW_BARS : 0);
         if (first) { // mới hiện ra: đứng đúng cỡ luôn, khỏi co giãn từ thẻ cũ
             fromWidth = width;
             fromHeight = height;
@@ -171,9 +171,11 @@ final class VoiceCard extends View {
     }
 
     private void resize(long now, int bars) {
-        float words = Math.max(wide(title), more == null ? 0 : wide(more));
         waves = bars * (BAR + GAP) * unit;
-        width = (PAD + ORB + PAD + RIGHT) * unit + words + (bars > 0 ? WAVE_GAP * unit + waves : 0);
+        // Đang nghe, đang hiểu thì thẻ rộng một cỡ: mỗi chữ thêm vào mà thẻ lại co giãn thì nhìn giật.
+        boolean still = state == LISTEN || state == BUSY;
+        float words = still ? TEXT_MAX * unit : Math.max(wide(title), more == null ? 0 : wide(more));
+        width = (PAD + ORB + PAD + RIGHT) * unit + words + (still ? (WAVE_GAP + FEW_BARS * (BAR + GAP)) * unit : 0);
         height = Math.min((HEIGHT - 2 * EDGE) * unit, Math.max(PILL * unit, tall() + (state == ASK ? 38 : 30) * unit));
         changedAt = now;
     }

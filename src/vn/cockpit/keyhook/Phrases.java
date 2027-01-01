@@ -519,13 +519,34 @@ final class Phrases {
     // ---------------- nghe tới đâu hiểu tới đó ----------------
 
     /** Câu đã trọn, không nối thêm được gì: im chừng này là làm. Trọn rồi mà còn nối được thì chờ thêm chút. */
-    private static final int CLOSED_MS = 450, COMPLETE_MS = 800;
+    private static final int CLOSED_MS = 350, COMPLETE_MS = 650, HANGING_MS = 1_400;
     /** Việc của xe thì hay nói nối: "mở cửa sổ trời" rồi "một nửa", "bật điều hòa" rồi "hai mươi bốn độ". Có chữ "đi", "nha" ở cuối là hết câu. */
     private static final Pattern GOES_ON = Pattern.compile("^(?:mo|ha|he|bat|tang|giam|chinh|de|nong|lanh|keo|dong)\\b"), ENDS = Pattern.compile(" (?:di|nha|nhe|gium|giup|voi|cai|luon)$");
+
+    private static final Pattern HANGS = Pattern.compile("(?:^| )(?:mở|bật|tắt|đóng|hạ|tăng|giảm|chỉnh|để|lấy|kéo|và|rồi|với|của|cho|là|thì|mà|nhưng|vì|nếu|tại|ở|từ|tới|đến|cái|bài|nghe bài|các|những|một|ờ|à thì|kiểu|như)$"),
+            WHOLE = Pattern.compile("(?:^| )(?:thôi|xong|được|đủ|hết|nóng|lạnh|đúng|biết|hiểu|mưa|nắng|ngộp|ồn|trễ|tới|đến|ok|quá|lắm) rồi$|(?:^| )tắt$");
+
+    /** Câu còn lửng, như "mở", "bật điều hòa rồi": người ta đang nghĩ, chờ thêm. */
+    static boolean hangs(String heard) {
+        String s = heard.toLowerCase(Locale.ROOT).trim();
+        return HANGS.matcher(s).find() && !WHOLE.matcher(s).find();
+    }
+
+    /** Lời bảo máy thôi đọc. Câu máy đang đọc có chữ đó thì là tiếng loa vọng lại, không tính. */
+    private static final Pattern CUT = Pattern.compile("(?:^| )(thôi thôi|thôi đi|thôi được rồi|thôi khỏi|dừng lại|ngừng lại|khoan đã|khoan khoan|im đi|đủ rồi|nghe nè|thôi|dừng|khoan)(?= |$)");
+
+    /** @param reading mấy câu máy đang đọc @param name tên đã đặt cho Gemini @return lời bảo thôi, rỗng là không có */
+    static String cuts(String heard, String reading, String name) {
+        String s = heard.toLowerCase(Locale.ROOT), read = reading.toLowerCase(Locale.ROOT);
+        for (Matcher m = CUT.matcher(s); m.find(); ) if (!read.contains(m.group(1).split(" ")[0])) return m.group(1);
+        String call = name.toLowerCase(Locale.ROOT) + " ơi";
+        return !name.isEmpty() && (" " + s + " ").contains(" " + call + " ") && !read.contains(call) ? call : "";
+    }
 
     /** Đang nghe dở mà câu đã trọn một lệnh. @return im bao lâu (ms) thì coi là nói xong, 0 là chưa biết */
     static int pause(String heard, Command c, List<Command> commands) {
         String[] said = words(heard);
+        if (said.length > 0 && hangs(heard)) return HANGING_MS;
         if (c == null || said.length == 0) return 0;
         List<String[]> ways = variants(said);
         String plain = String.join(" ", said), core = String.join(" ", ways.get(ways.size() - 1));
@@ -704,6 +725,11 @@ final class Phrases {
         String name = SONG_TAIL.matcher(m.group("name")).replaceFirst("").trim(), what = m.group("what");
         if (NO_NAME.matcher(name).matches() || NOT_NAME.matcher(name).find()) return null;
         return play(what == null || what.startsWith("bài") || what.equals("ca khúc") || what.equals("video") || what.equals("clip") ? name : what + " " + name);
+    }
+
+    /** Nghe thêm sau một lệnh: nhạc với chuyện trong xe cũng lọt vào, nên phải đúng y một cách nói mới nhận. */
+    static boolean exactly(String heard, Command c) {
+        return numbered(words(heard)) != null || says(c, variants(words(heard)));
     }
 
     private static final Pattern NAMES_GLASS = Pattern.compile("\\b(?:kinh|cua so|cua troi|cua noc|noc|tran xe)\\b");

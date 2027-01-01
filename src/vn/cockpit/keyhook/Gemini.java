@@ -10,6 +10,10 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.util.Collections;
+import java.io.InputStreamReader;
+import java.io.BufferedReader;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
@@ -152,12 +156,22 @@ final class Gemini {
 
     /** @param before các lượt trò chuyện trước đó, null là chỉ hiểu lệnh, không trò chuyện */
     static Answer ask(Context c, String heard, List<Turn> before) throws Refused, IOException, JSONException {
+        return ask(c, heard, before, null);
+    }
+
+    /** Nhận từng câu trả lời vừa trọn. */
+    interface Hearer {
+        void said(String sentence);
+    }
+
+    /** @param hearer nghe từng câu trong lúc Gemini còn đang trả lời, null là chờ trọn rồi lấy một lần */
+    static Answer ask(Context c, String heard, List<Turn> before, Hearer hearer) throws Refused, IOException, JSONException {
         dropped = false;
         int model = resting(0) ? 1 : 0;
         if (resting(model)) throw sooner();
         for (int left = before == null ? 1 : 2; ; left--) {
             try {
-                Answer answer = askOnce(c, model, heard, before);
+                Answer answer = askOnce(c, model, heard, before, hearer);
                 if (left == 0 || dropped || !unmarked(answer.words)) return answer;
                 Log.w(TAG, "Gemini viết không dấu, hỏi lại");
             } catch (Refused e) {
@@ -201,12 +215,12 @@ final class Gemini {
         return words.split(" ").length > 2 && StandardCharsets.US_ASCII.newEncoder().canEncode(words);
     }
 
-    private static Answer askOnce(Context c, int model, String heard, List<Turn> before) throws Refused, IOException, JSONException {
+    private static Answer askOnce(Context c, int model, String heard, List<Turn> before, Hearer hearer) throws Refused, IOException, JSONException {
         String key = key(c);
         if (key == null) throw new Refused("Chưa có mã khóa Gemini", true);
-        byte[] body = question(MODELS[model], heard, before, new Date(), Config.geminiName(c), Config.geminiRole(c), Config.geminiStyle(c)).getBytes(StandardCharsets.UTF_8);
+        byte[] body = question(MODELS[model], heard, before, new Date(), Config.geminiName(c), Config.geminiRole(c), Config.geminiStyle(c), hearer != null).getBytes(StandardCharsets.UTF_8);
         String fake = fake(heard);
-        if (fake != null) return answer(fake);
+        if (fake != null) return hearer == null ? answer(fake) : stream(new ByteArrayInputStream(("data: " + fake.replace("\"message\":", "\"delta\":")).getBytes(StandardCharsets.UTF_8)), hearer);
         HttpURLConnection http = (HttpURLConnection) new URL(WHERE).openConnection();
         calling = http;
         boolean keep = false;
@@ -231,9 +245,9 @@ final class Gemini {
                 throw new Slow(e);
             }
             if (code == 200) {
-                String body200 = read(http.getInputStream());
+                Answer answer = hearer == null ? answer(read(http.getInputStream())) : stream(http.getInputStream(), hearer);
                 keep = true;
-                return answer(body200);
+                return answer;
             }
             String why = read(http.getErrorStream()).replace(key, "…"); // có lỗi Google chép cả mã khóa vào lời báo, đừng để nó vào nhật ký
             Log.w(TAG, "Gemini trả lời " + code + ": " + why.substring(0, Math.min(300, why.length())).replaceAll("\\s+", " "));
@@ -242,6 +256,37 @@ final class Gemini {
             calling = null;
             if (!keep) http.disconnect(); // còn tốt thì để dành đường dây cho câu sau, khỏi nối lại
         }
+    }
+
+    /** Mỗi dòng "data:" mang thêm một khúc. Đang đọc dở mà đứt thì coi như nói tới đó. */
+    static Answer stream(InputStream in, Hearer hearer) throws IOException, JSONException {
+        StringBuilder all = new StringBuilder();
+        Words words = new Words();
+        List<String> said = new ArrayList<>();
+        try {
+            BufferedReader lines = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
+            for (String line; (line = lines.readLine()) != null; ) { // đọc tới hết thì đường dây mới dùng lại được
+                if (!line.startsWith("data: {")) continue;
+                JSONArray choices = new JSONObject(line.substring(6)).optJSONArray("choices");
+                JSONObject delta = choices == null || choices.length() == 0 ? null : choices.getJSONObject(0).optJSONObject("delta");
+                if (delta == null || delta.isNull("content")) continue;
+                all.append(delta.getString("content"));
+                if (all.length() > MOST_BYTES) throw new IOException("trả lời dài quá");
+                for (String one : words.more(all.toString())) {
+                    said.add(one);
+                    hearer.said(one);
+                }
+            }
+            Answer answer = read(all.toString());
+            for (String one : words.rest(Words.said(all.toString()))) hearer.said(one);
+            return answer;
+        } catch (SocketTimeoutException e) {
+            if (!words.begun()) throw new Slow(e);
+        } catch (IOException | JSONException e) {
+            if (!words.begun()) throw e;
+        }
+        Log.w(TAG, "Gemini đứt giữa chừng, đọc tới đâu hay tới đó");
+        return new Answer("", Collections.<String>emptyList(), String.join(" ", said));
     }
 
     /** Nối sẵn tới Google trong lúc người ta còn đang nói. Không gửi mã khóa, không tốn lượt. Gọi ở luồng phụ. */
@@ -297,6 +342,10 @@ final class Gemini {
      * @param style tên văn phong trong STYLES, rỗng là chưa chọn
      */
     static String question(String model, String heard, List<Turn> before, Date now, String name, String role, String style) throws JSONException {
+        return question(model, heard, before, now, name, role, style, false);
+    }
+
+    private static String question(String model, String heard, List<Turn> before, Date now, String name, String role, String style, boolean stream) throws JSONException {
         boolean chat = before != null;
         String[] words = heard.trim().split("\\s+");
         String said = String.join(" ", Arrays.copyOf(words, Math.min(chat ? CHAT_WORDS : MOST_WORDS, words.length)));
@@ -314,7 +363,7 @@ final class Gemini {
             messages.put(message("assistant", new JSONObject().put("y", t.answer.wish).put("lenh", new JSONArray(t.answer.titles))
                     .put("ten", t.answer.name).put("vai", t.answer.role).put("giong", t.answer.style).put("noi", t.answer.words).toString()));
         }
-        return new JSONObject().put("model", model).put("messages", messages.put(message("user", said)))
+        return new JSONObject().put("model", model).put("stream", stream).put("messages", messages.put(message("user", said)))
                 .put("response_format", new JSONObject().put("type", "json_schema")
                         .put("json_schema", new JSONObject().put("name", "lenh").put("strict", true).put("schema", schema)))
                 .put("temperature", 0.3) // để mặc định thì lâu lâu nó chọn bừa
@@ -442,7 +491,12 @@ final class Gemini {
             + "Danh sách lệnh:\n";
 
     static Answer answer(String body) throws JSONException {
-        String text = new JSONObject(body).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content").trim();
+        String text = new JSONObject(body).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content");
+        return read(text);
+    }
+
+    private static Answer read(String text) throws JSONException {
+        text = text.trim();
         if (text.startsWith("```")) text = text.replaceAll("^```\\w*|```$", "").trim();
         JSONObject all = new JSONObject(text);
         JSONArray orders = all.getJSONArray("lenh");

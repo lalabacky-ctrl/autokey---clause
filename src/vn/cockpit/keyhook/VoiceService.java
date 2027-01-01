@@ -32,6 +32,9 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.Iterator;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CopyOnWriteArraySet;
@@ -61,11 +64,11 @@ public class VoiceService extends Service {
     /** Lời báo không được, hay còn phải chờ gì, thì để lâu hơn cho kịp đọc. */
     private static final long SHOW_LONG_MS = 4_000;
     /** Chờ xe trả lời lâu hơn chừng này thì cất thẻ. Xe báo sau thì hiện lại. */
-    private static final long WORK_MS = 9_000;
+    private static final long WORK_MS = 9_000, MUSIC_MS = 22_000;
     /** Bấm thôi rồi mà chừng này chưa dọn xong là micro hoặc loa treo: tắt hẳn phần này, lần bấm sau nó chạy lại từ đầu. */
     private static final long STUCK_MS = 8_000;
     /** Đang trò chuyện mà làm xong một lệnh thì chừng này sau nghe tiếp. Lệnh không được thì lâu hơn, còn kịp đọc. */
-    private static final long NEXT_MS = 1_000, NEXT_FAIL_MS = 2_500;
+    private static final long NEXT_MS = 700, NEXT_FAIL_MS = 2_500;
     /** Đang nghe hay đang đọc thì chừng này xem lại một lần coi có điện thoại gọi tới không. */
     private static final long CALL_CHECK_MS = 500;
     /** App khác nói chen vào thì chờ nó chừng này thôi, lâu hơn là nó quên trả tiếng lại. */
@@ -101,7 +104,7 @@ public class VoiceService extends Service {
     private AudioFocusRequest held;
     private final Runnable more = new Runnable() {
         @Override public void run() {
-            if (chatting) sendBroadcast(KeyHook.command(VoiceService.this, Voice.MORE));
+            if (chatting || following) sendBroadcast(KeyHook.command(VoiceService.this, Voice.MORE));
         }
     };
 
@@ -181,7 +184,7 @@ public class VoiceService extends Service {
             else if (intent != null && Voice.LOAD_READER.equals(intent.getAction())) tapped(Voice.READER);
             else if (intent != null && Voice.PREPARE.equals(intent.getAction())) prepare();
             else if (intent != null && Voice.LISTEN.equals(intent.getAction())) listen();
-            else if (intent != null && Voice.MORE.equals(intent.getAction())) { if (chatting && sound == null && asking == null) listen(); }
+            else if (intent != null && Voice.MORE.equals(intent.getAction())) { if ((chatting || following) && sound == null && asking == null) listen(!chatting); }
             else if (intent != null && Voice.ENOUGH.equals(intent.getAction())) enough();
             else if (intent != null && Voice.REPORT.equals(intent.getAction())) report(intent.getStringExtra("loi"));
             else if (intent != null && Voice.GEMINI.equals(intent.getAction())) setGemini(intent.getStringExtra("ma"));
@@ -303,6 +306,7 @@ public class VoiceService extends Service {
 
     private void enough() {
         main.removeCallbacks(more);
+        following = false;
         if (!chatting) return;
         chatting = false;
         free();
@@ -310,9 +314,32 @@ public class VoiceService extends Service {
     }
 
     /** Đang trò chuyện thì giữ luôn, kẻo nhạc cứ phát lên rồi lại tắt giữa hai câu. */
-    private synchronized void hold() {
+    private void hold() {
+        hold(false);
+    }
+
+    /** Nhạc đang chạy thì nhờ Android vặn nhỏ dần rồi mới cho ngưng, khỏi tắt cái rụp. Lúc trả lại nó cũng tự to dần. @param soft chỉ vặn nhỏ, không ngưng */
+    private synchronized void hold(boolean soft) {
         if (held != null) return;
-        held = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
+        boolean music = getSystemService(AudioManager.class).isMusicActive();
+        if (!soft) musicBefore = music;
+        focus(soft || music ? AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK : AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE);
+        if (!soft && music) main.postDelayed(stopMusic, FADE_MS);
+    }
+
+    private static final long FADE_MS = 300;
+    /** Lúc bấm nói có nhạc đang chạy không: "dừng nhạc", "mở nhạc" cần biết. */
+    private volatile boolean musicBefore;
+    private final Runnable stopMusic = new Runnable() {
+        @Override public void run() {
+            synchronized (VoiceService.this) {
+                if (held != null) focus(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE);
+            }
+        }
+    };
+
+    private void focus(int gain) {
+        held = new AudioFocusRequest.Builder(gain)
                 .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()).setOnAudioFocusChangeListener(others, main).build();
         getSystemService(AudioManager.class).requestAudioFocus(held); // nhạc tạm ngưng, kẻo micro nghe toàn tiếng nhạc
@@ -321,6 +348,7 @@ public class VoiceService extends Service {
     /** Trả tiếng lại cho nhạc, trừ khi còn đang trò chuyện. */
     private synchronized void free() {
         if (held == null || chatting) return;
+        main.removeCallbacks(stopMusic);
         getSystemService(AudioManager.class).abandonAudioFocusRequest(held);
         held = null;
         cutInAt = 0;
@@ -346,18 +374,30 @@ public class VoiceService extends Service {
         while (turns.size() > Gemini.MOST_TURNS) turns.remove(0);
     }
 
-    /** Đọc câu trả lời lên rồi nghe tiếp. Chạy ở luồng work, tiếng phát ở luồng ear. */
-    private void speak(final Sound from, List<String> sentences) throws IOException, InterruptedException {
+    private void speak(Sound from, List<String> sentences) throws IOException, InterruptedException {
+        final Iterator<String> all = sentences.iterator();
+        aloud(from, new Speaker.Source() {
+            @Override public String next() { return all.hasNext() ? all.next() : null; }
+        });
+        spoken(from);
+    }
+
+    /** Đọc câu trả lời lên. Chạy ở luồng work, tiếng phát ở luồng ear. */
+    private void aloud(final Sound from, Speaker.Source sentences) throws IOException, InterruptedException {
         Speaker.Reader voice = reader();
         chatting = true;
         hold();
+        final CutIn cut = new CutIn();
+        cut.start();
+        try {
         Speaker.say(voice, sentences, ear, new Speaker.Listener() {
-            @Override public boolean stopped() { return stopForCall(from); }
+            @Override public boolean stopped() { return stopForCall(from) || cut.heard; }
 
             @Override public boolean cutIn() { return othersTalk(); }
 
             @Override public void reading(final String sentence) {
                 Log.i(TAG, "đọc: " + sentence);
+                cut.reading(sentence);
                 main.post(new Runnable() {
                     @Override public void run() { if (sound == from && !from.stopped) show(VoiceCard.TALK, sentence, ""); }
                 });
@@ -369,6 +409,13 @@ public class VoiceService extends Service {
                 });
             }
         });
+        } finally {
+            cut.end();
+        }
+    }
+
+    /** Đọc xong, hay bị bảo thôi: tới lượt người ta nói. */
+    private void spoken(Sound from) {
         if (from.stopped) chatting = false;
         done();
         if (chatting) main.post(new Runnable() {
@@ -394,7 +441,22 @@ public class VoiceService extends Service {
     // ---------------- nghe và hiểu ----------------
 
     private void listen() {
+        listen(false);
+    }
+
+    /** Vừa làm xong một lệnh: nghe thêm vài giây, khỏi phải bấm lại. */
+    private volatile boolean following;
+    /** Đang nghe thêm mà bấm nút: nghe lại từ đầu. */
+    private boolean again;
+
+    private void listen(boolean follow) {
         main.removeCallbacks(more);
+        if (sound != null && sound.follow) {
+            again = true;
+            sound.stopped = true;
+            return;
+        }
+        following = false;
         if (asking != null) { // đang hỏi lại mà bấm nút: đồng ý
             pressed();
             return;
@@ -425,12 +487,14 @@ public class VoiceService extends Service {
             finish(VoiceCard.LOADING, progress(Voice.EAR), "30 MB, một lần. Xong máy sẽ báo.");
             return;
         }
-        final Sound mine = newSound();
+        final Sound mine = newSound(follow ? "test_tiep" : "test_tieng");
         if (chatting) mine.chat();
+        else if (follow) mine.follow();
         button = Config.howToTalk(this);
         sound = mine;
         prepareToListen();
-        show(VoiceCard.LISTEN, "Đang nghe", chatting ? "Bấm nút để thôi" : "Thử nói “" + HINTS[hint++ % HINTS.length] + "”");
+        if (follow) Log.i(TAG, "nghe thêm");
+        show(VoiceCard.LISTEN, follow ? "Nói tiếp đi" : "Đang nghe", chatting ? "Bấm nút để thôi" : follow ? "Không nói gì thì thôi" : "Thử nói “" + HINTS[hint++ % HINTS.length] + "”");
         ear.execute(new Runnable() {
             @Override public void run() { hear(mine); }
         });
@@ -493,9 +557,9 @@ public class VoiceService extends Service {
     }
 
     /** Bản giả lập không có micro thật nên có lớp thu tiếng riêng. */
-    private static Sound newSound() {
+    private static Sound newSound(String test) {
         try {
-            return (Sound) Class.forName("vn.cockpit.keyhook.TiengGia").getDeclaredConstructor().newInstance();
+            return (Sound) Class.forName("vn.cockpit.keyhook.TiengGia").getDeclaredConstructor(String.class).newInstance(test);
         } catch (ReflectiveOperationException e) {
             return new Sound();
         }
@@ -509,20 +573,22 @@ public class VoiceService extends Service {
             @Override String decode(float[] samples) throws IOException { return VoiceService.this.decode(samples); }
 
             @Override int heard(final String text) {
+                final Phrases.Command c = match(text, known());
+                if (from.follow && c == null) return 0; // có khi là tiếng nhạc: đừng hiện bậy lên thẻ
                 Log.i(TAG, "nghe dở: " + text);
                 main.post(new Runnable() {
                     @Override public void run() { if (card != null && sound == from && !from.stopped) card.words(capital(text)); }
                 });
-                return Phrases.pause(text, match(text, known()), known());
+                return Phrases.pause(text, c, known());
             }
         };
         early = null;
-        new Thread("noi-san") {
+        if (!from.follow) new Thread("noi-san") {
             @Override public void run() { Gemini.warm(VoiceService.this); }
         }.start();
         try {
-            hold();
-            beep();
+            hold(from.follow);
+            if (!from.follow) beep();
             from.open();
             said = from.listen(new Sound.Level() {
                 @Override public boolean cutIn() { return othersTalk() && !stopForCall(from); }
@@ -536,7 +602,7 @@ public class VoiceService extends Service {
 
                 @Override public int soFar(float[] all, int length) {
                     int enough = live.soFar(all, length);
-                    askEarly(from, live.whole(from.lastVoiceMs));
+                    if (!from.follow) askEarly(from, live.whole(from.lastVoiceMs));
                     return enough;
                 }
             });
@@ -553,6 +619,10 @@ public class VoiceService extends Service {
             done();
             return;
         }
+        if (from.follow && (problem != null || from.silent || !from.spoke)) {
+            quiet();
+            return;
+        }
         if (problem == null && from.silent) problem = "Micro không có tiếng, có thể app khác đang giữ micro";
         if (problem != null) {
             result(null, problem, "");
@@ -564,7 +634,7 @@ public class VoiceService extends Service {
         }
         final float[] samples = said;
         main.post(new Runnable() {
-            @Override public void run() { if (sound == from && !from.stopped) show(VoiceCard.BUSY, sofar.isEmpty() ? "Chờ chút" : capital(sofar), ""); }
+            @Override public void run() { if (sound == from && !from.stopped && !from.follow) show(VoiceCard.BUSY, sofar.isEmpty() ? "Chờ chút" : capital(sofar), ""); }
         });
         work.execute(new Runnable() {
             @Override public void run() {
@@ -572,6 +642,15 @@ public class VoiceService extends Service {
                     String heard = whole != null ? whole : decode(samples); // đã nghe trọn câu rồi thì khỏi giải lại
                     if (from.stopped) { // bấm thôi trong lúc đang hiểu
                         done();
+                        return;
+                    }
+                    if (from.follow) {
+                        Phrases.Command next = match(heard, known());
+                        if (next == null || !Phrases.exactly(heard, next) && !next.action.startsWith(Config.SONG)) quiet();
+                        else {
+                            Log.i(TAG, "nghe thêm được: " + heard);
+                            take(next, heard);
+                        }
                         return;
                     }
                     Log.i(TAG, "nghe: " + heard);
@@ -586,6 +665,14 @@ public class VoiceService extends Service {
             }
         });
         if (talks) openReader();
+    }
+
+    /** Nghe thêm mà không có gì: cất thẻ, không báo lỗi. */
+    private void quiet() {
+        done();
+        main.post(new Runnable() {
+            @Override public void run() { if (sound == null && asking == null) hide.run(); }
+        });
     }
 
     /** Mở sẵn giọng đọc trong lúc còn đang hiểu câu nói. Ở luồng riêng: luồng ear còn phải đọc câu hỏi lại. */
@@ -628,7 +715,29 @@ public class VoiceService extends Service {
             if (!role().equals(turnsRole)) turns.clear(); // vai mới mà còn mấy câu theo vai cũ thì nó nói theo kiểu cũ
             turnsRole = role();
             try {
-                Gemini.Answer answer = asked(heard, talks);
+                final Asking sent = asked(heard, talks);
+                final String first = talks ? sent.next() : null;
+                if (first != null) { // có câu đầu là đọc liền, câu sau về tới đâu đọc tới đó
+                    aloud(from, new Speaker.Source() {
+                        private String one = first;
+
+                        @Override public String next() throws InterruptedException {
+                            String now = one == null ? sent.next() : one;
+                            one = null;
+                            return now;
+                        }
+                    });
+                    if (!sent.answer.isDone()) dropGemini(); // bị bảo thôi giữa chừng
+                    else {
+                        Gemini.Answer all = sent.get();
+                        Log.i(TAG, "Gemini: " + all.titles);
+                        keep(heard, all);
+                        remember(heard, all);
+                    }
+                    spoken(from);
+                    return;
+                }
+                Gemini.Answer answer = sent.get();
                 wish = answer.wish;
                 Log.i(TAG, "Gemini: " + answer.titles);
                 command = Phrases.chosen(heard, answer.titles, commands);
@@ -665,45 +774,146 @@ public class VoiceService extends Service {
         else take(command, heard);
     }
 
-    /** Câu hỏi Gemini gửi đi từ lúc người ta vừa ngừng, chưa chắc đã nói hết. */
-    private static final class Early {
+    /** Một câu đang hỏi Gemini, ở luồng riêng. Câu trả lời về tới đâu thì lấy ra đọc được tới đó. */
+    private final class Asking {
         final String heard;
         final FutureTask<Gemini.Answer> answer;
+        private final BlockingQueue<String> said = new LinkedBlockingQueue<>();
 
-        Early(String heard, FutureTask<Gemini.Answer> answer) {
+        Asking(final String heard, final List<Gemini.Turn> before) {
             this.heard = heard;
-            this.answer = answer;
+            answer = new FutureTask<Gemini.Answer>(new Callable<Gemini.Answer>() {
+                @Override public Gemini.Answer call() throws Exception {
+                    return Gemini.ask(VoiceService.this, heard, before, before == null ? null : new Gemini.Hearer() {
+                        @Override public void said(String sentence) { said.add(sentence); }
+                    });
+                }
+            }) {
+                @Override protected void done() { said.add(""); }
+            };
+            new Thread(answer, "hoi-gemini").start();
+        }
+
+        /** Câu kế, chưa có thì chờ. @return null là hết */
+        String next() throws InterruptedException {
+            String one = said.take();
+            if (!one.isEmpty()) return one;
+            said.add(""); // ai hỏi nữa cũng biết là hết
+            return null;
+        }
+
+        Gemini.Answer get() throws Gemini.Refused, IOException, org.json.JSONException, InterruptedException {
+            try {
+                return answer.get();
+            } catch (ExecutionException e) {
+                Throwable why = e.getCause();
+                if (why instanceof Gemini.Refused) throw (Gemini.Refused) why;
+                if (why instanceof IOException) throw (IOException) why;
+                if (why instanceof org.json.JSONException) throw (org.json.JSONException) why;
+                throw new IOException(why);
+            }
         }
     }
 
-    private volatile Early early;
+    /** Câu hỏi gửi đi từ lúc người ta vừa ngừng, chưa chắc đã nói hết. */
+    private volatile Asking early;
 
     /** Vừa ngừng nói là hỏi luôn, trong lúc máy còn chờ xem có nói tiếp không. Mỗi lần nghe chỉ hỏi trước một câu, kẻo tốn lượt miễn phí. */
-    private void askEarly(Sound from, final String heard) {
-        if (early != null || heard == null || from.stopped || !role().equals(turnsRole) && !turns.isEmpty() || !Gemini.ready(this)) return;
-        final boolean talks = Voice.talks(this);
+    private void askEarly(Sound from, String heard) {
+        if (early != null || heard == null || from.stopped || Phrases.hangs(heard) || !role().equals(turnsRole) && !turns.isEmpty() || !Gemini.ready(this)) return;
+        boolean talks = Voice.talks(this);
         if (!(chatting && talks && heard.split(" ").length > WORDY) && match(heard, known()) != null) return;
-        final List<Gemini.Turn> before = talks ? new ArrayList<>(turns) : null;
-        early = new Early(heard, new FutureTask<>(new Callable<Gemini.Answer>() {
-            @Override public Gemini.Answer call() throws Exception { return Gemini.ask(VoiceService.this, heard, before); }
-        }));
-        new Thread(early.answer, "hoi-truoc").start();
+        early = new Asking(heard, talks ? new ArrayList<>(turns) : null);
     }
 
-    private Gemini.Answer asked(String heard, boolean talks) throws Gemini.Refused, IOException, org.json.JSONException, InterruptedException {
-        Early sent = early;
+    private Asking asked(String heard, boolean talks) {
+        Asking sent = early;
         early = null;
-        if (sent == null || !sent.heard.equals(heard)) return Gemini.ask(this, heard, talks ? new ArrayList<>(turns) : null);
-        try {
-            return sent.answer.get();
-        } catch (ExecutionException e) {
-            Throwable why = e.getCause();
-            if (why instanceof Gemini.Refused) throw (Gemini.Refused) why;
-            if (why instanceof IOException) throw (IOException) why;
-            if (why instanceof org.json.JSONException) throw (org.json.JSONException) why;
-            throw new IOException(why);
+        return sent != null && sent.heard.equals(heard) ? sent : new Asking(heard, talks ? new ArrayList<>(turns) : null);
+    }
+
+    /**
+     * Máy đang đọc mà người ta nói "thôi", "khoan đã", hay gọi tên nó: ngưng, nghe người ta nói.
+     * Micro nghe cả tiếng loa nên không dựa vào to nhỏ, phải nghe ra chữ mà máy không đọc.
+     */
+    private final class CutIn extends Thread {
+        volatile boolean heard;
+        private final Sound mic = newSound("test_chen").whole();
+        private volatile boolean over;
+        private volatile String reading = "", before = "";
+        private String last = "";
+        private long next;
+
+        CutIn() {
+            super("nghe-chen");
+        }
+
+        void reading(String sentence) {
+            before = reading;
+            reading = sentence;
+        }
+
+        void end() {
+            over = true;
+            mic.stopped = true;
+            try {
+                join(600); // trả micro lại rồi mới nghe câu kế
+            } catch (InterruptedException e) {
+                interrupt();
+            }
+        }
+
+        @Override public void run() {
+            if (tooSlow) return;
+            Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
+            try {
+                mic.open();
+                mic.listen(new Sound.Level() {
+                    @Override public boolean cutIn() { return false; }
+
+                    @Override public void at(float level) { }
+
+                    @Override public int soFar(float[] all, int length) {
+                        look(all, length);
+                        return CUT_MOST_MS;
+                    }
+                });
+            } catch (Throwable t) {
+                Log.i(TAG, "không nghe chen được: " + t); // thì bấm nút như cũ
+            } finally {
+                mic.close();
+            }
+        }
+
+        private void look(float[] all, int length) {
+            long begun = SystemClock.elapsedRealtime();
+            if (over || begun < next) return;
+            String now;
+            try {
+                now = decode(Arrays.copyOfRange(all, Math.max(0, length - CUT_WINDOW), length));
+            } catch (IOException e) {
+                over = true;
+                return;
+            }
+            long took = SystemClock.elapsedRealtime() - begun;
+            next = begun + took + Math.max(CUT_GAP_MS, 2 * took);
+            if (took > CUT_SLOW_MS) { // chip yếu: để sức cho giọng đọc, kẻo đọc bị ngắc
+                Log.i(TAG, "giải mất " + took + " ms, thôi nghe chen");
+                tooSlow = mic.stopped = true;
+            }
+            String cut = Phrases.cuts(now, before + " " + reading, Config.geminiName(VoiceService.this));
+            // Một tiếng thì dễ nghe lộn: phải nghe ra hai lần liền.
+            if (!over && !cut.isEmpty() && (cut.contains(" ") || cut.equals(last))) {
+                Log.i(TAG, "nói chen: " + cut);
+                heard = mic.stopped = true;
+            }
+            last = cut;
         }
     }
+
+    private static final int CUT_WINDOW = Sound.RATE * 16 / 10, CUT_MOST_MS = 60_000;
+    private static final long CUT_GAP_MS = 250, CUT_SLOW_MS = 500;
+    private static volatile boolean tooSlow;
 
     /** Hiểu rồi: việc nào phải hỏi lại thì hỏi, còn lại làm luôn. */
     private void take(Phrases.Command command, String heard) {
@@ -947,7 +1157,7 @@ public class VoiceService extends Service {
 
     /** Nghe một câu trả lời. Câu không phải trả lời thì bỏ qua, nghe tiếp tới hết giờ. Chạy ở luồng ear. */
     private void hearAnswer(final Question q, long left) throws IOException, InterruptedException, ExecutionException {
-        final Sound from = newSound().answer(left);
+        final Sound from = newSound("test_tieng").answer(left);
         q.answer = from;
         if (q.over) return;
         final float[] said;
@@ -1148,28 +1358,34 @@ public class VoiceService extends Service {
         boolean small = command != null, some = false;
         if (command != null) for (String one : actions(command)) {
             some |= one.startsWith(Vehicle.PREFIX);
+            some |= WAITED.contains(one) || one.startsWith(Config.SONG);
             small &= one.startsWith(Vehicle.PREFIX) || SMALL.contains(one);
         }
-        final boolean car = some;
+        final boolean car = some, follows = command != null && !chatting && button != null && (small || FOLLOWED.contains(command.action));
         if (!small) chatting = false;
         free(); // trước khi làm: “phát nhạc” phải thấy nhạc đang chạy hay không
         main.post(new Runnable() {
             @Override public void run() {
                 // Lệnh cho xe: chưa biết xe có làm không, chờ phần xử lý phím báo lại rồi mới hiện dấu tích.
-                if (car) working(title, more);
+                following = follows;
+                if (car) working(title, more.isEmpty() && command.action.startsWith(Config.SONG) ? "Đang tìm bài…" : more);
                 else {
                     finish(command != null ? VoiceCard.DONE : "Đã thôi".equals(title) || OVER.equals(title) ? VoiceCard.INFO
                             : title.startsWith(STILL_LOADING) ? VoiceCard.LOADING : VoiceCard.FAIL, title, more);
-                    if (chatting) next(NEXT_MS);
+                    if (chatting || following) next(NEXT_MS);
                 }
                 Intent i = KeyHook.command(VoiceService.this, "noi").putExtra("nghe", more.isEmpty() ? title : title + (more.startsWith("“") ? " " : ". ") + more);
                 if (command != null) i.putExtra("viec", command.action);
-                sendBroadcast(i);
+                sendBroadcast(i.putExtra("nhac", musicBefore));
             }
         });
         done();
     }
 
+    /** Nhạc thì chờ nghe thấy rồi mới báo xong. */
+    private static final List<String> WAITED = Arrays.asList(Config.SAY_PLAY, Config.SAY_PAUSE);
+    /** Xong mấy việc này, và việc của xe, thì nghe thêm. Mở app, mở bài thì thôi: người ta xem, nghe cái đó rồi. */
+    private static final List<String> FOLLOWED = Arrays.asList(Config.SAY_NEXT, Config.SAY_PREVIOUS, Config.SAY_PAUSE);
     private static final String OVER = "Nói chuyện xong";
 
     private void done() {
@@ -1178,6 +1394,9 @@ public class VoiceService extends Service {
             @Override public void run() {
                 sound = null;
                 rest();
+                if (!again) return;
+                again = false;
+                listen();
             }
         });
     }
@@ -1244,7 +1463,7 @@ public class VoiceService extends Service {
     private void working(String title, String more) {
         log(title, more);
         show(VoiceCard.BUSY, title, more);
-        main.postDelayed(hide, WORK_MS);
+        main.postDelayed(hide, title.startsWith("Phát ") ? MUSIC_MS : WORK_MS);
         if (chatting) next(WORK_MS);
     }
 
@@ -1261,10 +1480,11 @@ public class VoiceService extends Service {
         if (problem == null) {
             if (!busy && card != null && card.state() == VoiceCard.BUSY) {
                 finish(VoiceCard.DONE, cardTitle, "");
-                if (chatting) next(NEXT_MS);
+                if (chatting || following) next(NEXT_MS);
             }
         } else if (busy) KeyHook.toast(this, problem);
         else {
+            following = false;
             finish(VoiceCard.FAIL, problem, "");
             if (chatting) next(NEXT_FAIL_MS);
         }

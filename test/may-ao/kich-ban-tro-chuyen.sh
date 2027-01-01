@@ -62,6 +62,14 @@ ngat() {
   xet "Vừa bấm nút thì có điện thoại: thôi nghe" "có điện thoại" "nghe: |gửi xe"; thoi_goi
 }
 chen() { # app chỉ đường nói chen vào
+  local DAI="$LOI Đường còn xa, cứ thong thả mà đi. Khi nào mệt thì tấp vào nghỉ một chút, uống miếng nước rồi đi tiếp. Tới nơi trễ một chút cũng không sao đâu."
+  $ADB shell "(head -c 64044 $T/im-lang.wav; tail -c +45 $T/khoan-da.wav) > $T/chen.wav; chown system:system $T/chen.wav; restorecon $T/chen.wav; settings put global test_chen $T/chen.wav" # máy đọc được 2 giây thì nói
+  noi "$DAI" $CHUYEN nong-qua -; cho "$XONG"; sleep 1
+  xet "Đang đọc mà nói “khoan đã”: nín, nghe người ta nói" "đọc: Chào@nói chen: khoan đã@nghe: nóng quá@Xe: nhiệt độ" "đọc: Tới nơi"
+  $ADB shell "settings put global test_chen $T/$CHUYEN.wav"
+  noi "$LOI" $CHUYEN -; cho "$XONG"; sleep 1
+  xet "Đang đọc mà có tiếng nói khác trong xe: cứ đọc cho hết" "đọc: Chào@đọc: Lái xe@$XONG" "nói chen"
+  $ADB shell "settings put global test_chen -"
   local CHEN='cmd activity broadcast -a test.fakecar.CHEN --ei ms 6000 >/dev/null'
   noi "$LOI" $CHUYEN -; cho "đọc: Chào"; $ADB shell "$CHEN"; cho "$XONG"; sleep 1
   xet "Đang trả lời mà app chỉ đường nói chen vào: nhường, rồi đọc tiếp cho hết" "đọc: Chào@app khác nói chen vào@app khác nói xong@$XONG" "gửi xe"
@@ -124,5 +132,5 @@ tat() {
   $ADB shell "kill \$(pidof $APP:autokey_noi); rm -rf $NHA/giong-doc; mv $NHA/cat $NHA/giong-doc; settings put global autokey_giong_doc xong"
 }
 for p in ${@:4}; do $p; done; [ $# -lt 4 ] && { co_ban; ngat; chen; chao; ten; that; tat; }
-$ADB shell "for k in autokey_gemini autokey_giong_doc autokey_tro_chuyen test_gemini test_tieng test_doc; do settings delete global \$k; done; rm -rf $NHA/gemini $NHA/giong-doc" >/dev/null
+$ADB shell "for k in autokey_gemini autokey_giong_doc autokey_tro_chuyen test_gemini test_tieng test_chen test_doc; do settings delete global \$k; done; rm -rf $NHA/gemini $NHA/giong-doc" >/dev/null
 [ $hong = 0 ] && echo "Tất cả đều đạt." || echo "$hong tình huống hỏng."; exit $((hong > 0))

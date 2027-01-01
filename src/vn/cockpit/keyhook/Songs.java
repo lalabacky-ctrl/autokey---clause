@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ResolveInfo;
 import android.net.Uri;
+import android.os.SystemClock;
 import android.util.Log;
 
 import java.io.IOException;
@@ -93,7 +94,10 @@ final class Songs {
         return ms == null ? 0 : ms;
     }
 
-    /** Hỏi mạng nên phải gọi ở luồng phụ. @return null là đang mở, còn lại là lý do không được */
+    /** Chờ YouTube phát lâu nhất chừng này. Đang phát bài cũ thì chừng SWAP_MS mới tính là bài mới. */
+    private static final long PLAY_MS = 15_000, SWAP_MS = 2_000;
+
+    /** Hỏi mạng nên phải gọi ở luồng phụ. Chờ tới lúc nghe được nhạc mới về. @return null là đang phát, còn lại là lý do không được */
     static String play(Context app, String words) throws ReflectiveOperationException {
         int user = KeyHook.currentUser();
         Set<String> installed = new LinkedHashSet<>();
@@ -109,15 +113,28 @@ final class Songs {
         }
         Log.i(TAG, "tìm “" + words + "”: " + id);
         if (!KeyHook.canStartApp()) return "Đang lùi xe, không mở app"; // tìm xong thì xe có khi đã vào số lùi
+        boolean before = MediaKeys.playing(app, player);
         for (Intent one : ways(player, id, words)) {
             try {
                 KeyHook.start(app, one.setPackage(player).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION), user);
+                return id == null ? "Chạm một bài trên màn hình để phát" : sounds(app, player, before) ? null : "YouTube mở rồi mà chưa phát, mạng đang chậm";
+            } catch (InterruptedException e) {
                 return null;
             } catch (Exception e) {
                 Log.w(TAG, player + " không nhận " + one, e);
             }
         }
         return "YouTube không nhận lệnh mở bài";
+    }
+
+    private static boolean sounds(Context app, String player, boolean before) throws InterruptedException {
+        long begun = SystemClock.uptimeMillis();
+        Thread.sleep(before ? SWAP_MS : 0);
+        while (!MediaKeys.playing(app, player)) {
+            if (SystemClock.uptimeMillis() - begun > PLAY_MS) return false;
+            Thread.sleep(200);
+        }
+        return true;
     }
 
     /** Các cách mở, cách trước không được thì tới cách sau. */

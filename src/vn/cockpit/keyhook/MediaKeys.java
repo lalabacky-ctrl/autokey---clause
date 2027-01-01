@@ -252,6 +252,15 @@ public final class MediaKeys {
         return false;
     }
 
+    /** App này có đang phát không. */
+    static boolean playing(Context app, String name) {
+        for (MediaController c : app.getSystemService(MediaSessionManager.class).getActiveSessions(null)) {
+            PlaybackState state = c.getPlaybackState();
+            if (c.getPackageName().equals(name) && state != null && state.getState() == PlaybackState.STATE_PLAYING) return true;
+        }
+        return false;
+    }
+
     private static boolean contains(List<MediaController> sessions, String name) {
         for (MediaController c : sessions) if (c.getPackageName().equals(name)) return true;
         return false;

@@ -82,6 +82,19 @@ $ADB shell settings delete global autokey_hoi_kinh >/dev/null
 noi "Nói chuyện bình thường: không làm gì" khong-phai-lenh com.android.settings "Không rõ lệnh" "Giọng nói: Mở"
 noi "Không nói gì: báo không nghe thấy" im-lang com.android.settings "Không nghe thấy gì|Không rõ lệnh" "Giọng nói: Mở"
 
+# Xong một lệnh thì nghe thêm vài giây, khỏi bấm lại
+tiep() { # tên, file nói tiếp, phải có, không được có
+  $ADB shell "settings put global test_tieng $NHA/tieng/24-do.wav; settings put global test_tiep '$NHA/tieng/$2.wav|-'; $CAI; $MOI
+    cmd activity broadcast -a test.fakecar.KEY --ei prop $NOI --ei clicks 1 --ei hold 80 --ei gap 100 >/dev/null
+    for i in \$(seq 1 100); do logcat -d -v brief | $SAU | grep -q 'nghe thêm' && break; sleep 1; done; sleep ${CHO:-14}"
+  local log loi=""; log=$(nk brief)
+  grep -qE "$3" <<<"$log" || loi+=" thiếu: $3"; grep -qE "$4" <<<"$log" && loi+=" không được có: $(grep -m1 -E "$4" <<<"$log")"; dat "$1" "$loi"
+}
+tiep "Xong lệnh thì nói tiếp “nóng quá”, khỏi bấm nút" nong-qua "nghe thêm được: nóng quá" "FATAL|Không rõ lệnh"
+tiep "...nói chuyện khác thì im, không báo lỗi gì" khong-phai-lenh "nghe thêm" "FATAL|Không rõ lệnh|Không nghe thấy|nghe thêm được"
+tiep "...không ai nói gì thì thôi" im-lang "nghe thêm" "FATAL|Không rõ lệnh|Không nghe thấy|nghe thêm được"
+$ADB shell "settings delete global test_tiep" >/dev/null
+
 # Bấm lần nữa lúc đang nghe là thôi
 $ADB shell "settings put global test_tieng $NHA/tieng/im-lang.wav; $CAI; $MOI
   k='cmd activity broadcast -a test.fakecar.KEY --ei prop $NOI --ei clicks 1 --ei hold 80 --ei gap 100'; \$k >/dev/null; sleep 1.5; \$k >/dev/null; sleep 6"

@@ -1,7 +1,9 @@
 package vn.cockpit.keyhook;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -244,9 +246,24 @@ public class PhrasesTest {
 
     /** Câu trọn rồi thì im nửa giây là làm. Còn nối được thì chờ thêm, chưa trọn thì cứ nghe như thường. */
     @Test public void nghePhaiChoBaoLau() {
-        quiet(450, "bật điều hòa đi", "bài kế", "tắt nhạc", "tăng âm lượng", "hai mươi bốn độ", "mở youtube", "hạ kính một nửa", "mở cửa sổ trời nha", "hé cửa sổ trời", "hạ kính hai mươi phần trăm", "gió mức ba");
-        quiet(800, "bật điều hòa", "mở cửa sổ trời", "hạ kính", "mở kính bên phụ", "nóng quá");
-        quiet(0, "mở", "mở cửa", "hai mươi", "hôm nay trời", "");
+        quiet(350, "bật điều hòa đi", "bài kế", "tắt nhạc", "tăng âm lượng", "hai mươi bốn độ", "mở youtube", "hạ kính một nửa", "mở cửa sổ trời nha", "hé cửa sổ trời", "hạ kính hai mươi phần trăm", "gió mức ba");
+        quiet(650, "bật điều hòa", "mở cửa sổ trời", "hạ kính", "mở kính bên phụ", "nóng quá");
+        quiet(0, "mở cửa", "hai mươi", "hôm nay trời", "");
+        quiet(1_400, "mở", "bật điều hòa rồi", "mở bài", "hôm nay tao đi với"); // còn lửng thì chờ thêm
+    }
+
+    @Test public void cauConLung() {
+        for (String one : new String[]{"mở", "hạ kính và", "đi đà lạt thì"}) assertTrue(one, Phrases.hangs(one));
+        for (String one : new String[]{"thôi được rồi", "nóng quá rồi", "biết rồi", "bật điều hòa", "tắt nhạc", "nóng rồi"}) assertFalse(one, Phrases.hangs(one));
+    }
+
+    @Test public void noiChenLucMayDoc() {
+        assertEquals("khoan đã", Phrases.cuts("trời hôm nay khoan đã", "Trời hôm nay đẹp lắm.", ""));
+        assertEquals("thôi", Phrases.cuts("đẹp lắm thôi", "Trời hôm nay đẹp lắm.", ""));
+        assertEquals("loa vọng lại thì không tính", "", Phrases.cuts("vậy thôi nha", "Chuyện chỉ có vậy thôi nha.", ""));
+        assertEquals("bống ơi", Phrases.cuts("bống ơi", "Trời hôm nay đẹp.", "Bống"));
+        assertEquals("", Phrases.cuts("bống ơi", "Có người gọi: Bống ơi!", "Bống"));
+        assertEquals("", Phrases.cuts("trời hôm nay đẹp lắm", "Trời hôm nay đẹp lắm.", "Bống"));
     }
 
     private static String wanted(String code) {

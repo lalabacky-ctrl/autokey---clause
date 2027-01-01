@@ -48,6 +48,8 @@ class Sound implements Closeable {
     boolean silent = true;
     /** Có nghe thấy ai nói không. */
     volatile boolean spoke;
+    /** Nghe thêm sau một lệnh: không ai nói gì thì im lặng mà thôi. */
+    boolean follow;
     private volatile long lastVoiceAt;
     /** Tiếng nói cuối cùng nằm ở đâu trong câu (ms). */
     volatile int lastVoiceMs;
@@ -64,6 +66,20 @@ class Sound implements Closeable {
     Sound answer(long ms) {
         wait = (int) ms;
         most = wait + 2_500;
+        return this;
+    }
+
+    /** Vừa làm xong một lệnh, nghe thêm một chút xem có nói tiếp không. */
+    Sound follow() {
+        follow = true;
+        wait = 3_500;
+        most = 7_000;
+        return this;
+    }
+
+    /** Nghe suốt lúc máy đang đọc, chờ người ta bảo thôi. */
+    Sound whole() {
+        most = wait = 60_000;
         return this;
     }
 

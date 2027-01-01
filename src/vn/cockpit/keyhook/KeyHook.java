@@ -77,7 +77,7 @@ public final class KeyHook {
     /** Nghe xong thì chừng này sau nhạc mới phát lại hẳn. */
     private static final long MUSIC_BACK_MS = 1200;
     /** Bấm phát mà chừng này vẫn im thì coi như không có gì để phát. */
-    private static final long STARTED_MS = 2500;
+    private static final long STARTED_MS = 1500, LOOK_MS = 150;
     /** App vừa được gọi lên thì chừng này sau mới coi là đã hiện. App chưa mở sẵn thì lâu hơn. */
     private static final long SETTLE_MS = 1000, SETTLE_COLD_MS = 3000;
 
@@ -462,7 +462,7 @@ public final class KeyHook {
                     Log.w(TAG, "không mở được bài hát", t);
                     problem = "Không mở được bài hát";
                 }
-                if (problem != null) Voice.report(app, problem);
+                Voice.report(app, problem);
             }
         }.start();
     }
@@ -482,26 +482,45 @@ public final class KeyHook {
         }
     }
 
+    /** Trước lúc bấm nói có nhạc đang chạy không. */
+    private static boolean musicBefore;
+
     /**
      * Nút dừng / phát chỉ có một, nên phải biết nhạc đang chạy hay không rồi mới bấm. Lúc nghe thì nhạc bị ngưng tạm:
-     * chờ nó phát lại rồi hãy xem.
+     * trước đó có nhạc thì chờ nó phát lại, không có thì làm luôn.
      */
     private static void playOrPause(final Context app, final boolean play) {
-        MAIN.postDelayed(new Runnable() {
+        final long until = SystemClock.uptimeMillis() + (musicBefore ? MUSIC_BACK_MS : 0);
+        MAIN.post(new Runnable() {
             @Override public void run() {
                 try {
-                    if (MediaKeys.anyPlaying(app) == play) return;
-                    press(app, new ConfirmKeyHandler(new VoiceKeyHandler()));
-                    if (play) MAIN.postDelayed(new Runnable() { // chưa có gì phát dở thì bấm nút phát cũng như không
-                        @Override public void run() {
-                            if (!MediaKeys.anyPlaying(app) && !app.getSystemService(AudioManager.class).isMusicActive() && !inCall(app) && canStartApp()) song(app, Songs.ANYTHING);
-                        }
-                    }, STARTED_MS);
+                    boolean playing = MediaKeys.anyPlaying(app);
+                    if (!playing && SystemClock.uptimeMillis() < until) {
+                        MAIN.postDelayed(this, LOOK_MS);
+                        return;
+                    }
+                    if (playing != play) press(app, new ConfirmKeyHandler(new VoiceKeyHandler()));
+                    if (playing == play || !play) Voice.report(app, null);
+                    else started(app, SystemClock.uptimeMillis() + STARTED_MS);
                 } catch (Throwable t) {
                     Log.w(TAG, "không dừng / phát được", t);
+                    Voice.report(app, "Không dừng / phát được nhạc");
                 }
             }
-        }, MUSIC_BACK_MS);
+        });
+    }
+
+    /** Bấm phát rồi thì chờ nghe thấy nhạc. Vẫn im là chưa có gì phát dở: tự mở nhạc. */
+    private static void started(final Context app, final long until) {
+        MAIN.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (MediaKeys.anyPlaying(app) || app.getSystemService(AudioManager.class).isMusicActive()) Voice.report(app, null);
+                else if (SystemClock.uptimeMillis() < until) MAIN.postDelayed(this, LOOK_MS);
+                else if (inCall(app)) Voice.report(app, "Đang gọi điện, chưa mở nhạc");
+                else if (!canStartApp()) Voice.report(app, "Đang lùi xe, không mở app");
+                else song(app, Songs.ANYTHING);
+            }
+        }, LOOK_MS);
     }
 
     /** Lệnh gửi tới phần xử lý phím từ tiến trình khác của AutoKey. */
@@ -723,6 +742,7 @@ public final class KeyHook {
                     } else if (Voice.MORE.equals(cmd)) { // đang trò chuyện, tới lượt nghe tiếp: có điện thoại hay đang lùi thì thôi
                         Voice.ask(keyApp, inCall(keyApp) || !canStartApp() ? Voice.ENOUGH : Voice.MORE);
                     } else if ("noi".equals(cmd)) {
+                        musicBefore = intent.getBooleanExtra("nhac", false);
                         obey(keyApp, "Giọng nói: " + intent.getStringExtra("nghe"), intent.getStringExtra("viec"));
                     }
                 } catch (Throwable t) {
