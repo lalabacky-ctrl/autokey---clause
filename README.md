@@ -8,7 +8,7 @@ Nút **bài kế**, **bài trước**, **dừng / phát** điều khiển thẳn
 
 Chọn được một app tự mở lúc máy lên. Có bản mới thì AutoKey tự tải sẵn, bấm một cái là cài.
 
-**Mới chạy trên một xe thật** (bản `2026122502`). Mỗi bản đều chạy thử trên máy ảo Android 9 với "xe giả".
+**Mới chạy trên một xe thật**, chưa thử đủ mọi chức năng. Mục nào ghi "Chưa thử trên xe thật" thì thử lúc đậu xe. Mỗi bản đều chạy thử trên máy ảo Android 9 với "xe giả".
 
 **Chủ sở hữu và phát triển:** Tống Thanh Tâm + Lê Trung Lực. **Nhóm Zalo:** Hội chủ xe Coolray Geely Culy hội.
 Trong app xem ở **Cài đặt** → **Thông tin**.
@@ -98,12 +98,14 @@ Bật trong **Cài đặt** → **Giọng nói**: nói **"Bống ơi"**, chờ t
 - Nhạc mở to hay đang ồn thì hay sót: thà sót còn hơn đang nói chuyện mà máy tự thưa.
 - **Chưa thử trên xe thật.** Bật lên rồi nhớ thử gọi điện, Siri của CarPlay và trợ lý của xe. Có cái nào không nghe được tiếng mình thì tắt mục này đi.
 
-### Nhắc đóng kính, chào lúc lên xe
-
-Từ bản `2026123001`, bật tắt trong **Cài đặt** → **Kính, lời chào**.
+### Giọng máy to nhỏ
 
 Từ bản `2027010104`, máy nói nhỏ quá hay to quá thì vào **Cài đặt** → **Giọng nói** → **Giọng máy nói to cỡ nào**, chọn Nhỏ, Vừa, To, Rất to.
 Chạm mức nào là nghe thử liền mức đó. Vặn âm lượng xe thì giọng máy cũng to nhỏ theo.
+
+### Nhắc đóng kính, chào lúc lên xe
+
+Từ bản `2026123001`, bật tắt trong **Cài đặt** → **Kính, lời chào**.
 
 - **Nhắc khi quên đóng kính** (bật sẵn): tắt máy mà kính hay cửa sổ trời còn mở thì máy nói cho biết là cái nào, bấm nút hay nói "đồng ý" là đóng giùm.
 - **Chào lúc lên xe**: có nhiệt độ ngoài trời. Đang bật Gemini thì chào đúng tên, đúng vai đã đặt. Không bật Gemini thì mặc định không chào, muốn thì bật,
