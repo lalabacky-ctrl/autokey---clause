@@ -85,6 +85,7 @@ tới đó, nghe đủ lệnh là làm liền, xong thì kêu một tiếng, kh�
 | "mở nhạc", "phát nhạc" | Có gì đang dừng thì phát tiếp, không có thì mở nhạc trên YouTube |
 | "bài kế", "bài trước", "dừng nhạc" | Như nút nhạc trên vô lăng |
 | "tăng âm lượng", "giảm âm lượng" | Mỗi lần nói đổi 3 nấc |
+| "mày nói nhỏ quá", "nói to lên", "giọng to quá" | Giọng máy to lên hay nhỏ lại một mức, không đụng tới nhạc |
 
 ### Gọi tên là nghe (mặc định tắt)
 

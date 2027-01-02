@@ -89,6 +89,16 @@ public class PhrasesTest {
         means(Config.SAY_PAUSE, "dừng nhạc", "rừng nhạc", "từng nhặt", "tạm dừng thu");
         means(Config.SAY_PLAY, "phát nhạc", "mở nhạc", "mờ nhạt");
         means(Config.SAY_LOUDER, "tăng âm lượng", "làm ơn tăng âm lượng");
+        means(Config.SAY_VOICE_UP, "giọng mày nhỏ quá", "sao giọng mày nhỏ quá", "mày nói nhỏ quá", "sao mày nói nhỏ vậy", "nói to lên", "nói lớn lên", "nói to hơn chút", "sao tiếng ai nhỏ quá", "giọng nói nhỏ quá", "em nói lớn hơn đi", "tăng giọng máy lên", "đọc to lên");
+        means(Config.SAY_VOICE_DOWN, "giọng to quá", "mày nói to quá", "nói nhỏ lại", "nói nhỏ thôi", "nói nhỏ nhỏ lại", "giọng máy lớn quá", "giảm giọng nói xuống");
+        means(Vehicle.stronger(1), "gió nhỏ quá", "quạt nhỏ quá", "quạt yếu quá", "sao gió nhẹ vậy", "gió ít quá", "gió máy lạnh yếu quá", "quạt gió nhỏ quá đi");
+        means(Vehicle.stronger(-1), "gió nhiều quá", "quạt mạnh quá", "gió to quá", "quạt ồn quá", "gió máy lạnh mạnh quá");
+        means(Config.SAY_LOUDER, "loa nhỏ quá", "nhạc nhỏ quá", "tiếng nhỏ quá");
+        means(Config.SAY_QUIETER, "nhạc to quá", "nhạc ồn quá", "loa lớn quá");
+        means(Config.SAY_PLAY, "mở nhạc lên", "mở nhạc đi");
+        means(Config.SAY_QUIETER, "mở nhạc nhỏ lại");
+        means(null, "tiếng ồn quá", "ghế nhỏ quá", "rèm to quá", "gió mạnh rồi", "gió yếu rồi");
+        means(Config.SAY_LOUDER, "to lên", "mở nhạc to lên");
         means(Config.SAY_QUIETER, "giảm âm lượng của");
     }
 

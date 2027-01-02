@@ -76,7 +76,7 @@ public class VoiceService extends Service {
     /** Đang trò chuyện mà câu dài hơn chừng này chữ thì để Gemini hiểu, đừng vớ vài chữ giống lệnh trong câu chuyện. */
     private static final int WORDY = 8;
     /** Làm mấy việc này là đang trò chuyện vẫn nói tiếp được. Việc khác thì thôi: người lái đang muốn xem hay nghe thứ khác. */
-    private static final List<String> SMALL = Arrays.asList(Config.SAY_LOUDER, Config.SAY_QUIETER, Config.SAY_CAMERA_OFF);
+    private static final List<String> SMALL = Arrays.asList(Config.SAY_LOUDER, Config.SAY_QUIETER, Config.SAY_VOICE_UP, Config.SAY_VOICE_DOWN, Config.SAY_CAMERA_OFF);
     /** Gợi ý lúc đang nghe, mỗi lần một câu. */
     private static final String[] HINTS = {"bật điều hòa", "hai mươi bốn độ", "hạ kính một nửa", "mở YouTube", "bài kế", "nóng quá", "mở camera"};
     private static int hint;
@@ -1441,7 +1441,7 @@ public class VoiceService extends Service {
     }
 
     /** Nhạc thì chờ nghe thấy rồi mới báo xong. */
-    private static final List<String> WAITED = Arrays.asList(Config.SAY_PLAY, Config.SAY_PAUSE);
+    private static final List<String> WAITED = Arrays.asList(Config.SAY_PLAY, Config.SAY_PAUSE, Config.SAY_VOICE_UP, Config.SAY_VOICE_DOWN);
     /** Xong mấy việc này, và việc của xe, thì nghe thêm. Mở app, mở bài thì thôi: người ta xem, nghe cái đó rồi. */
     private static final List<String> FOLLOWED = Arrays.asList(Config.SAY_NEXT, Config.SAY_PREVIOUS, Config.SAY_PAUSE);
     private static final String OVER = "Nói chuyện xong";

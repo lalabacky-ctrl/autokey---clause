@@ -445,6 +445,8 @@ public final class KeyHook {
             case Config.SAY_PREVIOUS: press(app, new LeftKeyHandler()); break;
             case Config.SAY_LOUDER: volume(app, new TopKeyHandler()); break;
             case Config.SAY_QUIETER: volume(app, new BottomKeyHandler()); break;
+            case Config.SAY_VOICE_UP: voice(app, 1); break;
+            case Config.SAY_VOICE_DOWN: voice(app, -1); break;
             case Config.SAY_PLAY: playOrPause(app, true); break;
             case Config.SAY_PAUSE: playOrPause(app, false); break;
             default: Log.w(TAG, "lệnh lạ: " + action);
@@ -471,6 +473,17 @@ public final class KeyHook {
     private static void press(Context app, IKeyHandler button) {
         button.onDispose(app, PRESS);
         button.onDispose(app, RELEASE);
+    }
+
+    /** "Mày nói nhỏ quá": giọng máy to lên một mức, không đụng tới nhạc. */
+    private static void voice(Context app, int by) {
+        int to = Config.loudness(app) + by;
+        if (to < 0) Voice.report(app, "Giọng máy nhỏ nhất rồi");
+        else if (to >= Config.LOUDNESS.length) Voice.report(app, "Giọng máy to nhất rồi, tăng âm lượng xe nha");
+        else {
+            Config.setLoudness(app, to);
+            Voice.report(app, null, "Giọng máy: " + Config.LOUDNESS[to]);
+        }
     }
 
     /** Nói một lần thì đổi mấy nấc, một nấc nghe không ra. */

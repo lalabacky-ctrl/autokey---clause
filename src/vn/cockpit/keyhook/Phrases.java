@@ -95,9 +95,11 @@ final class Phrases {
         all.add(new Command(Config.SAY_PLAY, "Phát nhạc", "phát nhạc", "mở nhạc", "bật nhạc", "nghe nhạc", "phát tiếp",
                 "tiếp tục phát"));
         all.add(new Command(Config.SAY_LOUDER, "Tăng âm lượng", "tăng âm lượng", "tăng âm thanh", "mở lớn lên", "mở to lên",
-                "to lên", "lớn lên", "cho to lên", "vặn to lên", "vặn lớn lên", "to tiếng lên", "to nữa lên"));
+                "to lên", "lớn lên", "cho to lên", "vặn to lên", "vặn lớn lên", "to tiếng lên", "to nữa lên", "nhạc to lên", "nhạc lớn lên", "mở nhạc to lên", "mở nhạc lớn lên", "vặn nhạc to lên"));
         all.add(new Command(Config.SAY_QUIETER, "Giảm âm lượng", "giảm âm lượng", "giảm âm thanh", "vặn nhỏ lại", "nhỏ lại", "nhỏ xuống", "bớt tiếng lại",
-                "cho nhỏ lại", "mở nhỏ lại", "nhỏ tiếng lại"));
+                "cho nhỏ lại", "mở nhỏ lại", "nhỏ tiếng lại", "nhạc nhỏ lại", "mở nhạc nhỏ lại", "vặn nhạc nhỏ lại"));
+        all.add(new Command(Config.SAY_VOICE_UP, VOICE_UP, "giọng máy to hơn"));
+        all.add(new Command(Config.SAY_VOICE_DOWN, VOICE_DOWN, "giọng máy nhỏ hơn"));
         addVehicle(all);
         all.add(new Command(Config.NONE, "Thôi", "thôi", "hủy", "bỏ qua", "không có gì", "tạm biệt", "thôi không nói nữa", "không nói chuyện nữa", "nghỉ nói chuyện"));
         return all;
@@ -260,9 +262,33 @@ final class Phrases {
         return other != null && says(other, variants(words(heard))) ? other : song;
     }
 
+    /** Than gió, loa to nhỏ. Để dò câu gần giống thì "quạt nhỏ quá" ra "quạt nhỏ lại", làm ngược ý. Bộ nghe hay ghi "nhạc" thành "nhạt", "ngạt", "quạt" thành "hoạt", "quả", "nhỏ" thành "lỏ". */
+    private static final Pattern GRUMBLE = Pattern.compile("^(?:(?:sao|ma|cai|u|oi|troi|a|ua|may oi|troi oi|xe oi) )*(?:(?<gio>(?:hoi )?gio|co(?= may lanh)|quat(?: gio)?|(?:kich )?hoat|(?:hieu )?qua(?= yeu))(?: (?:may lanh|dieu hoa|trong xe))?|(?<loa>loai?|nhac|nhat|ngat|nat|tieng(?: nhac)?|am thanh|am luong)|gat|ghe|rem|kinh|xe|man hinh|chu) "
+            + "(?:(?:sao|gi|ma|cu|hoi|nghe|thoi) )*(?:(?<nho>nho|lo|no|yeu|it|nhe|be)|to|lon|manh|nhieu|on)(?: (?:xiu|nhu))?(?<than>(?: (?:qua|vay|the|ghe))+)?(?: (?:di|ha|a|roi|nha|troi))*$");
+
+    private static Command grumble(Matcher m, List<Command> commands) {
+        if (m.group("than") == null || m.group().contains("tieng on ")) return null; // "gió mạnh rồi": chê hay khen? "Tiếng ồn quá": tiếng gì? Không đoán
+        boolean weak = m.group("nho") != null;
+        String wanted = m.group("gio") != null ? Vehicle.stronger(weak ? 1 : -1) : m.group("loa") != null ? weak ? Config.SAY_LOUDER : Config.SAY_QUIETER : null;
+        for (Command c : commands) if (c.action.equals(wanted)) return c;
+        return null;
+    }
+
+    private static final String VOICE_UP = "Giọng máy to hơn", VOICE_DOWN = "Giọng máy nhỏ hơn";
+    /** Chê giọng máy to nhỏ: "sao giọng mày nhỏ quá", "nói to lên". Không tách riêng thì "mày nói nhỏ quá" bị hiểu là gió nhỏ quá. */
+    private static final String SELF = "(?:may|em|ban|no|ai|ay ai|gemini|tro ly)", VOICED = "^(?:(?:sao|ma|cai|u|oi|troi|a|ua) )*(?:(?:giong|xong|song|soc|trong)(?: (?:noi|doc))?(?: cua)?(?: " + SELF + ")?|tieng(?: cua)? " + SELF
+            + "|(?:" + SELF + " )?(?:noi|doc|tra loi)(?: chuyen)?) (?:(?:sao|gi|ma|cu|hoi|nghe) )*", TAG = "(?: (?:qua|vay|the|di|nha|nhe|nua|chut|mot chut|xiu|mot xiu|ti|mot ti|duoc khong|ha|a|roi|coi|dum|giup))*$";
+    private static final Pattern TOO_QUIET = Pattern.compile(VOICED + "(?:nho (?:qua|xiu|the|vay|ghe)|be qua|cho len|(?:to|lon)(?: tieng)? (?:len|hon|them))" + TAG + "|^tang(?: am luong)? giong(?: (?:noi|doc))?(?: cua)?(?: " + SELF + ")?(?: len)?" + TAG),
+            TOO_LOUD = Pattern.compile(VOICED + "(?:(?:to|lon|tao)(?: tieng)? (?:qua|the|vay|ghe)|(?:nho )+(?:tieng )?(?:lai|thoi|xuong|hon|bot))" + TAG + "|^giam(?: am luong)? giong(?: (?:noi|doc))?(?: cua)?(?: " + SELF + ")?(?: (?:xuong|lai))?" + TAG);
+
     private static Command order(String heard, List<Command> commands) {
         String[] said = words(heard);
         if (said.length == 0) return null;
+        String all = String.join(" ", said);
+        Matcher grumbles = GRUMBLE.matcher(all);
+        if (grumbles.matches()) return grumble(grumbles, commands);
+        if (TOO_QUIET.matcher(all).find()) return new Command(Config.SAY_VOICE_UP, VOICE_UP);
+        if (TOO_LOUD.matcher(all).find()) return new Command(Config.SAY_VOICE_DOWN, VOICE_DOWN);
         said = AFTER_VERB.matcher(String.join(" ", said)).replaceAll("$1 ").split(" "); // "mở cái cửa sổ trời ra"
         for (int i = 0; i < EXACT.length; i++) if (EXACT[i].matcher(String.join(" ", said)).matches()) said = words(MEANS[i][1]);
         Matcher cam = CAM.matcher(String.join(" ", said));

@@ -52,7 +52,8 @@ final class Config {
     /** Các việc chỉ ra lệnh bằng giọng nói mới có. */
     static final String SAY_CAMERA_ON = "noi:mo_cam", SAY_CAMERA_OFF = "noi:tat_cam", SAY_NEXT = "noi:bai_ke",
             SAY_PREVIOUS = "noi:bai_truoc", SAY_PAUSE = "noi:dung", SAY_PLAY = "noi:phat",
-            SAY_LOUDER = "noi:to", SAY_QUIETER = "noi:nho";
+            SAY_LOUDER = "noi:to", SAY_QUIETER = "noi:nho",
+            SAY_VOICE_UP = "noi:giong_to", SAY_VOICE_DOWN = "noi:giong_nho";
     /** Phát bài này trên YouTube, theo sau là chữ để tìm. */
     static final String SONG = "noi:bai:";
     private static final String ASK_GLASS = "autokey_hoi_kinh";

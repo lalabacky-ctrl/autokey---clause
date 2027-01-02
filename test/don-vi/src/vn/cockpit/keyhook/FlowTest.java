@@ -2336,6 +2336,17 @@ public class FlowTest {
         assertEquals("giá trị bậy thì về mặc định", "To", Config.LOUDNESS[Config.loudness(app)]);
     }
 
+    /** "Mày nói nhỏ quá": lên một mức mỗi lần nói, tới nấc cuối thì báo chứ không im. */
+    @Test public void sayingItIsTooQuietRaisesTheVoice() {
+        assertFalse(KeyHook.init(app));
+        int[] after = {3, 3, 2, 1, 0, 0};
+        String[] said = {Config.SAY_VOICE_UP, Config.SAY_VOICE_UP, Config.SAY_VOICE_DOWN, Config.SAY_VOICE_DOWN, Config.SAY_VOICE_DOWN, Config.SAY_VOICE_DOWN};
+        for (int i = 0; i < said.length; i++) {
+            said(said[i]); idle(300);
+            assertEquals("lần " + i, after[i], Config.loudness(app));
+        }
+    }
+
     /** Câu mẫu không phải để ngắm: chạm vào là xe làm thử. */
     @Test public void sampleSentencesCanBeTapped() {
         Config.setVoiceState(app, Config.VOICE_READY);

@@ -69,6 +69,8 @@ for n in "Nhỏ 0" "Rất to 3" "Vừa 1" "To 2"; do
   $ADB logcat -c; an "${n% *}" && sleep 2.5 && [ "$(gia_tri giong_to)" = "${n##* }" ] && $ADB logcat -d | grep -q "đọc thử: "
   cham "Giọng máy: chọn ${n% *} là nhớ và đọc thử liền" $? "giá trị: $(gia_tri giong_to)"
 done
+$ADB shell "am startservice -n $APP/vn.cockpit.keyhook.VoiceService -a cau_san --es cau 'mày nói nhỏ quá'" >/dev/null; sleep 4; [ "$(gia_tri giong_to)" = 3 ]
+cham "Nói “mày nói nhỏ quá”: giọng máy lên một mức" $? "giá trị: $(gia_tri giong_to)"; $ADB shell settings put global autokey_giong_to 2; sleep 4
 an "Nhịp bấm" && thay "Nhịp bấm 2–3 lần"; cham "Qua mục Nhịp bấm" $?
 for n in "Rất nhanh 200" "Vừa 400" "Chậm 500" "Rất chậm 700" "Nhanh 300"; do
   ten=${n% *}; ms=${n##* }
