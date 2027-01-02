@@ -31,7 +31,7 @@ xe_loi() {
   xet "Xe không có mục đó: báo rõ, không gửi gì" "báo: Xe này không bật tắt được điều hòa" "gửi xe"
   $ADB shell "settings put global test_xe im; $MOI"; noi 24-do; cho "Xe: |báo: "; sleep 1
   xet "Xe nhận mà không làm: phải nói ra, không báo là xong" "báo: Xe chưa làm" "FATAL"
-  $ADB shell "kill \$(pidof $APP); sleep 8; am startservice -n $APP/.service.AutoKeyService >/dev/null; sleep 5; settings put global test_xe rac; $MOI"; noi nong-qua; cho "Xe: |báo: "; sleep 1
+  $ADB shell "settings put global test_xe rac; kill \$(pidof $APP); sleep 8; am startservice -n $APP/.service.AutoKeyService >/dev/null; sleep 5; $MOI"; noi nong-qua; cho "Xe: |báo: "; sleep 1
   xet "Xe báo nhiệt độ bậy: không đoán, không gửi gì, chỉ cách nói" "báo: Xe không báo đang mấy độ" "gửi xe 0x15600503"
   $ADB shell "$MOI"; noi 24-do; cho "Xe: |báo: "; sleep 1
   xet "...nói luôn số thì gửi đúng số đó" "gửi xe 0x15600503 vùng 1 = 24.0@Xe: nhiệt độ chỉnh 24°, xe không báo lại" "báo: "

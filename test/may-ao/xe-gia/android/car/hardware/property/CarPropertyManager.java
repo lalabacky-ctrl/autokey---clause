@@ -23,7 +23,7 @@ public class CarPropertyManager {
         if (all == null) callbacks.put(cb, all = new HashSet<>());
         all.add(property);
         if (car().containsKey(property)) { // như xe thật: báo giá trị đang có
-            for (Map.Entry<Integer, Object> e : car().get(property).entrySet()) cb.onChangeEvent(new CarPropertyValue<>(property, e.getKey(), e.getValue()));
+            for (Map.Entry<Integer, Object> e : car().get(property).entrySet()) cb.onChangeEvent(getProperty(property, e.getKey()));
         }
         return true;
     }
