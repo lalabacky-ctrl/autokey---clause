@@ -6,6 +6,7 @@ import hashlib
 import pathlib
 import re
 import sys
+import time
 import urllib.request
 import wave
 
@@ -63,7 +64,14 @@ def tai(ra):
             cho = ra / bo / file
             if cho.exists():
                 continue
-            ruot = urllib.request.urlopen((rieng or nguon) + file).read()
+            for lan in range(5):  # mạng của máy thử lâu lâu đứt ngang
+                try:
+                    ruot = urllib.request.urlopen((rieng or nguon) + file, timeout=60).read()
+                    break
+                except OSError:
+                    if lan == 4:
+                        raise
+                    time.sleep(5 * (lan + 1))
             assert hashlib.sha256(ruot).hexdigest() == sha256, f"{cho} tải về không đúng"
             if file == ten["VOICE"]:
                 ruot += duoi

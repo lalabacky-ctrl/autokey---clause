@@ -253,6 +253,8 @@ abstract class Wake {
     /** Chữ ai cũng gọi nhau suốt ngày: lấy làm tên thì máy thưa hoài. */
     private static final Set<String> COMMON = new HashSet<>(Arrays.asList("em", "anh", "chị", "bạn", "con", "cháu", "cô", "chú", "bác", "ông", "bà", "ba", "bố", "má", "mẹ", "trời",
             "giời", "cậu", "mày", "bé", "cưng", "thầy", "ai", "em yêu", "anh yêu", "ba má", "trời đất"));
+    /** "Bống" hay bị nghe ra mấy chữ này. Chỉ tính khi cả câu có đúng hai tiếng "... ơi": chẳng ai gọi nhau như vậy. Không có "đồng", "bố": "Đông ơi", "bố ơi" là gọi người khác. */
+    private static final Set<String> SLURRED = new HashSet<>(Arrays.asList("tống", "đống", "đúng", "bấm", "bấu"));
     private static final int MOST_WORDS = 3;
     private static final Pattern SYLLABLE = Pattern.compile("(ngh|ng|nh|gh|gi|kh|ph|th|tr|ch|qu|[bcdghklmnpqrstvx])?([aeiouy]{1,3})(ch|ng|nh|[cmnpt])?"),
             TONES = Pattern.compile("[\u0300\u0301\u0303\u0309\u0323]"), BEFORE_NAME = Pattern.compile("à|ê|ơ|ờ|ừ|này|nè|hey|hê");
@@ -282,11 +284,12 @@ abstract class Wake {
         int at = said.length > 1 && BEFORE_NAME.matcher(said[0]).matches() && !alike(said[0], called[0]) ? 1 : 0;
         if (said.length <= at + called.length) return null;
         String first = said[at];
-        for (String one : called) if (!alike(said[at++], one)) return null;
+        boolean slurred = said.length == at + 2 && called.length == 1 && called[0].equals(clean(DEFAULT)) && SLURRED.contains(first);
+        for (String one : called) if (!alike(said[at++], one) && !slurred) return null;
         String call = TONES.matcher(Normalizer.normalize(said[at++], Normalizer.Form.NFD)).replaceAll("");
         boolean only = at == said.length;
         // "Ơi" hay bị nghe thành "ờ", "ở". Khi đó chữ đầu của tên phải đúng hẳn, nói thêm phía sau thì càng phải chắc: "vốn ở đây" không phải là gọi Bống.
-        if (!Phrases.bare(call).equals("oi") && !(call.equals("o\u031b") && (only || first.charAt(0) == called[0].charAt(0)))) return null;
+        if (!Phrases.bare(call).equals("oi") && !(call.equals("o\u031b") && !slurred && (only || first.charAt(0) == called[0].charAt(0)))) return null;
         return String.join(" ", Arrays.asList(said).subList(at, said.length));
     }
 

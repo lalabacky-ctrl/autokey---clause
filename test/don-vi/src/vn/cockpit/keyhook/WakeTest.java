@@ -24,7 +24,7 @@ public class WakeTest {
     }
 
     @Test public void goiDungTen() {
-        calls("Bống", "", "bống ơi", "bốn ơi", "vống ơi", "bông ơi", "bống ờ", "à bống ơi", "Bống ơi.", "bóng ới");
+        calls("Bống", "", "bống ơi", "bốn ơi", "vống ơi", "bông ơi", "bống ờ", "à bống ơi", "Bống ơi.", "bóng ới", "tống ơi", "đống ơi", "đúng ơi", "bấm ơi", "bấu ơi");
         calls("Bống", "bật điều hòa", "bống ơi bật điều hòa", "bốn ơi bật điều hòa", "bống ở bật điều hòa", "ê bống ơi bật điều hòa");
         calls("Trợ Lý", "", "trợ lý ơi", "chớ lý ơi", "trợ lý ờ");
         calls("Hà My", "mở camera", "hà mỹ ơi mở camera");
@@ -32,7 +32,7 @@ public class WakeTest {
 
     @Test public void khongPhaiGoi() {
         for (String one : new String[]{"", "bống", "ơi", "em ơi", "mẹ ơi", "trời ơi", "con bống ơi", "cái bống là cái bống bang", "bốn giờ rồi",
-                "vốn ở đây lâu rồi", "bốn người ở nhà", "bún ơi", "bố ơi", "bảo ơi", "anh bống ơi", "nói với bống ơi"}) assertNull(one, Wake.rest(one, "Bống"));
+                "vốn ở đây lâu rồi", "bốn người ở nhà", "đồng ơi", "đông ơi", "đúng rồi", "đúng ờ", "đúng ơi là đúng", "tống tiền", "bấm đi", "bún ơi", "bố ơi", "bảo ơi", "anh bống ơi", "nói với bống ơi"}) assertNull(one, Wake.rest(one, "Bống"));
         assertNull(Wake.rest("lý ơi", "Trợ Lý"));
         assertNull(Wake.rest("trợ lý giám đốc", "Trợ Lý"));
     }
