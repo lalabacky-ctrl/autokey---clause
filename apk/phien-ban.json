@@ -1,6 +1,6 @@
 {
-  "versionCode": 2027010103,
+  "versionCode": 2027010104,
   "size": 24442953,
-  "sha256": "54385cb8daac3e81059c469a2694cbec2f8d684e5fdfe0dd1992731118d6c122",
-  "news": "Sửa lỗi kêu tăng nhiệt độ mà xe lại giảm. Chỉnh xong thẻ hiện đúng số độ xe đang để. Gemini bớt những lúc bắt chờ lâu. Nói xong là chạy nhanh hơn, mở nhạc khỏi chờ lâu, nhạc nhỏ dần chứ không tắt cái rụp. Xong một lệnh thì nói tiếp được vài giây, khỏi bấm lại. Gemini đang đọc thì nói “thôi” là nó ngưng. Cài đặt gom về một màn, trong đó bật được gọi tên là nghe, khỏi bấm nút."
+  "sha256": "4b3f4a513cbfb33b7b714ae1dadbc9a044ef6a3cb35225f10082f17bf9350bb5",
+  "news": "Giọng máy nói to hơn, chỉnh to nhỏ được trong Cài đặt, mục Giọng nói. Sửa lỗi kêu tăng nhiệt độ mà xe lại giảm. Chỉnh xong thẻ hiện đúng số độ xe đang để. Gemini bớt những lúc bắt chờ lâu. Nói xong là chạy nhanh hơn, mở nhạc khỏi chờ lâu, nhạc nhỏ dần chứ không tắt cái rụp. Xong một lệnh thì nói tiếp được vài giây, khỏi bấm lại. Gemini đang đọc thì nói “thôi” là nó ngưng. Cài đặt gom về một màn, trong đó bật được gọi tên là nghe, khỏi bấm nút."
 }

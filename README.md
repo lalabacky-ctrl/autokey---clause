@@ -145,7 +145,7 @@ mới hỏi Gemini, cần có mạng. Là lệnh thì xe làm. Là chuyện phi�
 - Kính và điều hòa đi qua dịch vụ xe chuẩn của Android ô tô (`CarPropertyManager`), đúng dịch vụ AutoKeyServer đang dùng. Mỗi lần
   làm xong nó hỏi lại xe rồi ghi vào Nhật ký, ví dụ "Xe: cửa sổ trời 100%". **Chưa thử trên xe thật**: lần đầu thử lúc đậu xe.
 - "Đừng mở cửa sổ", "ai mở cửa sổ vậy": có chữ cấm hay chữ hỏi thì không làm. Xe nhận lệnh mà không làm thì báo "Xe chưa làm".
-- Có xe báo sai nhiệt độ đang đặt (màn hình 26° mà trả 4). Từ bản `2027010103` AutoKey chỉ tin số từ 15 tới 33. Không có số nào tin được thì "tăng nhiệt độ"
+- Có xe báo sai nhiệt độ đang đặt (màn hình 26° mà trả 4). Từ bản `2027010104` AutoKey chỉ tin số từ 15 tới 33. Không có số nào tin được thì "tăng nhiệt độ"
   không đoán, mà nhờ nói luôn số, như "hai mươi bốn độ". Nhật ký ghi lại xe đã trả gì.
 - Không có lệnh mở khóa cửa, và không đụng tới phanh, lái, số.
 - Mỗi bản xe có đồ khác nhau: trước khi làm, AutoKey hỏi xe có món đó không, chia vùng ra sao, chỉnh được tới đâu, rồi làm theo. Xe không có
@@ -219,7 +219,7 @@ Phát hành bản mới: tăng `NEW_VERSION`, sửa `NEWS` trong `patch.py`, đ�
 
 ## Cài
 
-1. Tải [**AutoKey.apk**](apk/AutoKey.apk?raw=true) (bản `2027010103`, chừng 24 MB), chép vào USB.
+1. Tải [**AutoKey.apk**](apk/AutoKey.apk?raw=true) (bản `2027010104`, chừng 24 MB), chép vào USB.
 2. Cài `AutoKey.apk` đè lên AutoKeyServer (trình quản lý file, hoặc `adb install -r AutoKey.apk`).
    Đừng gỡ bản cũ trước. Phần xử lý phím tự chạy lại, không cần khởi động lại đầu máy.
 3. Bấm **Mở** ngay trên màn hình cài xong, hoặc mở icon **AutoKey**. Góc trên bên trái phải là **● Đang chạy từ …**.
