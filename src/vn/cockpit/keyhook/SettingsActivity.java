@@ -1042,6 +1042,7 @@ public class SettingsActivity extends Activity {
                 if (on) ask(Voice.WAKE);
             }
         });
+        loudness(box);
         LinearLayout left = column(), right = (LinearLayout) halves(box, left).getChildAt(1);
         sayings(left, "Điều hòa, ghế, rèm", WheelView.MODE_COLOR, "bật điều hòa", "hai mươi bốn độ", "nóng quá", "tăng gió", "lấy gió trong", "bật ghế mát", "mở rèm");
         sayings(left, "Nhạc", START_COLOR, "mở bài lạc trôi", "mở nhạc", "bài kế", "dừng nhạc");
@@ -1063,6 +1064,37 @@ public class SettingsActivity extends Activity {
         });
         showVoiceState();
         return scrolling(box);
+    }
+
+    /** Máy nói to cỡ nào. Chạm mức nào là nghe thử liền mức đó. */
+    private void loudness(LinearLayout box) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(px(76));
+        row.setPadding(px(18), px(12), px(18), px(12));
+        box.addView(row);
+        LinearLayout words = column();
+        words.setPadding(0, 0, px(24), 0);
+        row.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        text(words, 20, TEXT).setText("Giọng máy nói to cỡ nào");
+        TextView about = text(words, 16, MUTED);
+        about.setText("So với nhạc đang nghe. Chạm là nghe thử.");
+        about.setPadding(0, px(3), 0, 0);
+        final LinearLayout levels = new LinearLayout(this);
+        row.addView(levels);
+        for (int i = 0; i < Config.LOUDNESS.length; i++) {
+            final int which = i;
+            TextView level = chip(levels, Config.LOUDNESS[i], WheelView.MODE_COLOR);
+            ((LinearLayout.LayoutParams) level.getLayoutParams()).leftMargin = px(8);
+            level.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    Config.setLoudness(SettingsActivity.this, which);
+                    showStyle(levels, Config.LOUDNESS[which]);
+                    ask(Voice.SAMPLE);
+                }
+            });
+        }
+        showStyle(levels, Config.LOUDNESS[Config.loudness(this)]);
     }
 
     private void ask(String job) {
@@ -1324,7 +1356,7 @@ public class SettingsActivity extends Activity {
     }
 
     /** Viên đang chọn thì sáng lên. */
-    private void showStyle(Wrap styles, String chosen) {
+    private void showStyle(ViewGroup styles, String chosen) {
         for (int i = 0; i < styles.getChildCount(); i++) {
             TextView chip = (TextView) styles.getChildAt(i);
             boolean on = chosen.contentEquals(chip.getText());
@@ -1449,7 +1481,7 @@ public class SettingsActivity extends Activity {
         return chips;
     }
 
-    private TextView chip(Wrap chips, String s, int color) {
+    private TextView chip(ViewGroup chips, String s, int color) {
         TextView chip = new TextView(this);
         chip.setText(s);
         chip.setTextSize(TypedValue.COMPLEX_UNIT_PX, 18 * unit);

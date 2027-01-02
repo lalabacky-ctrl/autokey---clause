@@ -188,6 +188,24 @@ final class Config {
         Settings.Global.putInt(c.getContentResolver(), TALK, on ? 1 : 0);
     }
 
+    /** Máy nói to cỡ nào so với giọng gốc. Giọng gốc là "Vừa", nhỏ hơn nhạc nhiều nên mặc định là "To". */
+    static final String[] LOUDNESS = {"Nhỏ", "Vừa", "To", "Rất to"};
+    private static final float[] GAINS = {0.5f, 1, 2, 5};
+    private static final String VOICE_LOUDNESS = "autokey_giong_to";
+
+    static int loudness(Context c) {
+        int chosen = Settings.Global.getInt(c.getContentResolver(), VOICE_LOUDNESS, 2);
+        return chosen >= 0 && chosen < LOUDNESS.length ? chosen : 2;
+    }
+
+    static void setLoudness(Context c, int which) {
+        Settings.Global.putInt(c.getContentResolver(), VOICE_LOUDNESS, which);
+    }
+
+    static float gain(Context c) {
+        return GAINS[loudness(c)];
+    }
+
     private static final String REMIND = "autokey_nhac_kinh", GREET = "autokey_chao", GREETED = "autokey_chao_luc", TELLS_PARKED = "autokey_xe_bao_tat_may";
 
     /** Tắt máy mà kính còn mở thì nhắc. Mặc định là có. */

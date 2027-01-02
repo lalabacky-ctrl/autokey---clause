@@ -46,6 +46,9 @@ final class Speaker {
 
         /** Tiếng đang to chừng nào, từ 0 tới 1, để vẽ. */
         void level(float level);
+
+        /** Đọc to gấp mấy lần giọng gốc, theo mức chủ xe chọn. */
+        float gain();
     }
 
     /** Câu ngắn hơn chừng này thì đọc chung với câu sau, dài hơn chừng này thì ngắt ở dấu phẩy. */
@@ -185,9 +188,35 @@ final class Speaker {
         return true;
     }
 
+    /** Chỗ to nhất cũng chừa lại chút xíu, kẻo loa rè. */
+    private static final float TOP = 0.97f;
+
+    /**
+     * Giọng đọc gốc nhỏ hơn nhạc nhiều. Vặn to lên, chỗ nào sắp vượt ngưỡng thì chỉ vặn tới ngưỡng, nên to mà không rè.
+     * Mức vặn đổi dần trong từng khúc 10 ms, không nhảy cái rụp.
+     */
+    static float[] louder(float[] samples, int rate, float gain) {
+        int step = Math.max(1, rate / 100), blocks = (samples.length + step - 1) / step;
+        float[] most = new float[blocks], edge = new float[blocks + 1], out = new float[samples.length];
+        for (int b = 0; b < blocks; b++) {
+            float peak = 0;
+            for (int i = b * step; i < Math.min(samples.length, (b + 1) * step); i++) peak = Math.max(peak, Math.abs(samples[i]));
+            most[b] = peak * gain > TOP ? TOP / peak : gain;
+        }
+        for (int e = 0; e <= blocks; e++) {
+            edge[e] = Math.min(e > 0 ? most[e - 1] : gain, e < blocks ? most[e] : gain);
+            if (e > 0) edge[e] = Math.min(edge[e], edge[e - 1] + (gain - edge[e - 1]) * 0.15f); // to lại từ từ
+        }
+        for (int i = 0; i < out.length; i++) {
+            int b = i / step;
+            out[i] = samples[i] * (edge[b] + (edge[b + 1] - edge[b]) * (i - b * step) / step);
+        }
+        return out;
+    }
+
     private static void play(int rate, BlockingQueue<Piece> ready, Listener listener) throws IOException, InterruptedException {
         int step = rate / 20, min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
-        // Kênh nhạc của xe: người lái đang nghe nhạc cỡ nào thì nghe Gemini cỡ đó, vặn tiếng cũng ăn.
+        // Kênh nhạc của xe: người lái đang nghe nhạc cỡ nào thì nghe Gemini cỡ đó, vặn tiếng cũng ăn. Muốn to nhỏ hơn nhạc thì chỉnh trong Cài đặt.
         AudioTrack track = new AudioTrack.Builder()
                 .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
                 .setAudioFormat(new AudioFormat.Builder().setSampleRate(rate).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
@@ -199,6 +228,7 @@ final class Speaker {
             for (Piece p = ready.take(); p.samples != null; p = ready.take()) {
                 if (listener.stopped()) return;
                 listener.reading(p.words);
+                float[] loud = louder(p.samples, rate, listener.gain());
                 for (int at = 0; at < p.samples.length; at += step) {
                     if (listener.cutIn()) {
                         track.pause();
@@ -209,9 +239,8 @@ final class Speaker {
                     int n = Math.min(step, p.samples.length - at);
                     double power = 0;
                     for (int i = 0; i < n; i++) {
-                        float v = Math.max(-1, Math.min(1, p.samples[at + i]));
-                        out[i] = (short) (v * 32767);
-                        power += v * v;
+                        out[i] = (short) (Math.max(-1, Math.min(1, loud[at + i])) * 32767);
+                        power += p.samples[at + i] * p.samples[at + i]; // hình vẽ thì theo giọng gốc
                     }
                     if (!write(track, out, n, listener)) return;
                     written += n;

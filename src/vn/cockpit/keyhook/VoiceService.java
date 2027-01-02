@@ -193,7 +193,8 @@ public class VoiceService extends Service {
             else if (intent != null && Voice.REPORT.equals(intent.getAction())) report(intent.getStringExtra("loi"), intent.getStringExtra("xong"));
             else if (intent != null && Voice.GEMINI.equals(intent.getAction())) setGemini(intent.getStringExtra("ma"));
             else if (intent != null && Voice.TYPED.equals(intent.getAction())) typed(intent.getStringExtra("cau"));
-            else if (intent != null && Voice.GREET.equals(intent.getAction())) greet(intent.getStringExtra("do"));
+            else if (intent != null && Voice.GREET.equals(intent.getAction())) greet(intent.getStringExtra("do"), false);
+            else if (intent != null && Voice.SAMPLE.equals(intent.getAction())) { stopGreeting(); greet(null, true); }
             else if (intent != null && Voice.REMIND.equals(intent.getAction())) remind(Integer.parseInt(intent.getStringExtra("kinh")));
         } catch (Throwable t) {
             Log.w(TAG, "lỗi phần giọng nói", t);
@@ -438,6 +439,8 @@ public class VoiceService extends Service {
             @Override public boolean stopped() { return stopForCall(from) || cut.heard; }
 
             @Override public boolean cutIn() { return othersTalk(); }
+
+            @Override public float gain() { return Config.gain(VoiceService.this); }
 
             @Override public void reading(final String sentence) {
                 Log.i(TAG, "đọc: " + sentence);
@@ -1171,6 +1174,8 @@ public class VoiceService extends Service {
 
                     @Override public boolean cutIn() { return othersTalk(); }
 
+                    @Override public float gain() { return Config.gain(VoiceService.this); }
+
                     @Override public void reading(String sentence) { Log.i(TAG, "hỏi to: " + sentence); }
 
                     @Override public void level(final float level) {
@@ -1312,17 +1317,19 @@ public class VoiceService extends Service {
         dropGemini();
     }
 
+    private static final String SAMPLE = "Chúc đi đường bình an.";
+
     /** Máy vừa lên thì mạng chưa có ngay. */
     private static final long NET_MS = 12_000;
 
-    /** Lên xe thì chào một câu. Có Gemini thì nó chào theo vai chủ xe giao, không thì đọc câu có sẵn. @param degrees null là không biết ngoài trời mấy độ */
-    private void greet(final String degrees) {
-        if (sound != null || asking != null || KeyHook.inCall(this)) return;
+    /** Lên xe thì chào một câu. Có Gemini thì nó chào theo vai chủ xe giao, không thì đọc câu có sẵn. @param degrees null là không biết ngoài trời mấy độ @param sample chỉ đọc thử một câu có sẵn */
+    private void greet(final String degrees, final boolean sample) {
+        if (sound != null || asking != null || sample && chatting || KeyHook.inCall(this)) return;
         final Sound mine = greeting = sound = new Sound(); // không mở micro, chỉ để giữ lượt
         work.execute(new Runnable() {
             @Override public void run() {
                 try {
-                    greet(mine, degrees);
+                    greet(mine, degrees, sample);
                 } catch (Throwable t) {
                     Log.w(TAG, "không chào được", t);
                 }
@@ -1342,11 +1349,11 @@ public class VoiceService extends Service {
         });
     }
 
-    private void greet(final Sound mine, String degrees) throws IOException, InterruptedException {
+    private void greet(final Sound mine, String degrees, final boolean sample) throws IOException, InterruptedException {
         String part = Greeting.partOfDay(new Date());
         final String name = Config.geminiName(this);
         List<String> words = Collections.emptyList();
-        if (Voice.talks(this)) {
+        if (!sample && Voice.talks(this)) {
             for (long until = SystemClock.uptimeMillis() + NET_MS; !Gemini.ready(this) && !mine.stopped && SystemClock.uptimeMillis() < until; ) Thread.sleep(500);
             if (Gemini.ready(this)) try {
                 words = Greeting.trimmed(Gemini.ask(this, Greeting.wanted(part, degrees), Collections.<Gemini.Turn>emptyList()).words);
@@ -1361,8 +1368,11 @@ public class VoiceService extends Service {
 
             @Override public boolean cutIn() { return othersTalk(); }
 
+            @Override public float gain() { return Config.gain(VoiceService.this); }
+
             @Override public void reading(final String sentence) {
-                Log.i(TAG, "chào: " + sentence);
+                Log.i(TAG, (sample ? "đọc thử: " : "chào: ") + sentence);
+                if (sample) return; // đang mở Cài đặt, đừng che
                 main.post(new Runnable() {
                     @Override public void run() { if (sound == mine && !mine.stopped) show(VoiceCard.TALK, sentence, name); }
                 });
@@ -1375,7 +1385,7 @@ public class VoiceService extends Service {
             }
         };
         if (words.isEmpty()) {
-            String clip = Greeting.plain(part, null);
+            String clip = sample ? SAMPLE : Greeting.plain(part, null);
             float[] samples = Clips.read(this, clip);
             hold();
             Speaker.play(Clips.RATE, clip, samples, listener);

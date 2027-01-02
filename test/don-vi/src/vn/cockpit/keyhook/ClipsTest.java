@@ -57,6 +57,25 @@ public class ClipsTest {
         }
     }
 
+    @Test public void toLenMaKhongRe() throws IOException {
+        float[] voice = Clips.unpack(Files.readAllBytes(FOLDER.resolve(Clips.file("Chúc đi đường bình an."))));
+        double before = 0;
+        for (float gain : new float[]{0.5f, 1, 2, 5}) {
+            float[] loud = Speaker.louder(voice, Clips.RATE, gain);
+            double power = 0;
+            for (float v : loud) {
+                assertTrue("vượt ngưỡng là rè: " + v, Math.abs(v) <= 0.9701f);
+                power += v * v;
+            }
+            System.out.printf("vặn %.1f: %.1f dB%n", gain, 10 * Math.log10(power / loud.length));
+            assertEquals(voice.length, loud.length);
+            assertTrue(gain + " phải to hơn hẳn", power > before * 1.5);
+            before = power;
+        }
+        assertEquals(0, Speaker.louder(new float[0], Clips.RATE, 2).length);
+        assertEquals("mức gốc thì để y", 0.4f, Speaker.louder(new float[]{0.4f, 0.4f}, Clips.RATE, 1)[1], 1e-6);
+    }
+
     @Test public void hoiDungViecPhaiHoi() {
         assertEquals("Mở cửa sổ trời nha?", Clips.question(Arrays.asList(Vehicle.glass(Vehicle.ROOF, 100))));
         assertEquals("chỉ hỏi phần kính", "Đóng hết kính nha?", Clips.question(Arrays.asList(Vehicle.power(false), Vehicle.glass(Vehicle.WINDOWS, 0), Config.SAY_PAUSE)));

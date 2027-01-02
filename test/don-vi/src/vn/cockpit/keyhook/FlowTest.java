@@ -2318,6 +2318,24 @@ public class FlowTest {
         assertEquals("Trợ lý xe", Voice.listener(app));
     }
 
+    /** Giọng máy to nhỏ: mặc định là To, chạm mức nào là nhớ mức đó và đọc thử liền. */
+    @Test public void theVoiceCanBeMadeLouder() {
+        assertEquals("To", Config.LOUDNESS[Config.loudness(app)]);
+        settings("Giọng nói");
+        SCREEN_STARTED.clear();
+        float before = 0;
+        for (String one : Config.LOUDNESS) {
+            tap(dialog(), one);
+            assertEquals(one, Config.LOUDNESS[Config.loudness(app)]);
+            for (String other : Config.LOUDNESS) assertEquals(other, other.equals(one), find(dialog(), other).isSelected());
+            assertTrue("mức sau phải to hơn mức trước", Config.gain(app) > before);
+            before = Config.gain(app);
+        }
+        assertEquals(java.util.Collections.nCopies(4, "doc_thu vn.cockpit.keyhook.VoiceService u0"), SCREEN_STARTED);
+        android.provider.Settings.Global.putInt(app.getContentResolver(), "autokey_giong_to", 99);
+        assertEquals("giá trị bậy thì về mặc định", "To", Config.LOUDNESS[Config.loudness(app)]);
+    }
+
     /** Câu mẫu không phải để ngắm: chạm vào là xe làm thử. */
     @Test public void sampleSentencesCanBeTapped() {
         Config.setVoiceState(app, Config.VOICE_READY);

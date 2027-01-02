@@ -101,6 +101,9 @@ Bật trong **Cài đặt** → **Giọng nói**: nói **"Bống ơi"**, chờ t
 
 Từ bản `2026123001`, bật tắt trong **Cài đặt** → **Kính, lời chào**.
 
+Từ bản `2027010104`, máy nói nhỏ quá hay to quá thì vào **Cài đặt** → **Giọng nói** → **Giọng máy nói to cỡ nào**, chọn Nhỏ, Vừa, To, Rất to.
+Chạm mức nào là nghe thử liền mức đó. Vặn âm lượng xe thì giọng máy cũng to nhỏ theo.
+
 - **Nhắc khi quên đóng kính** (bật sẵn): tắt máy mà kính hay cửa sổ trời còn mở thì máy nói cho biết là cái nào, bấm nút hay nói "đồng ý" là đóng giùm.
 - **Chào lúc lên xe**: có nhiệt độ ngoài trời. Đang bật Gemini thì chào đúng tên, đúng vai đã đặt. Không bật Gemini thì mặc định không chào, muốn thì bật,
   nó đọc câu có sẵn. Cách lần chào trước chưa tới một tiếng thì thôi.

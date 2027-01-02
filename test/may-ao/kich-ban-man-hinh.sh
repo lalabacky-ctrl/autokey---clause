@@ -64,6 +64,11 @@ cham "Mở hộp chọn rồi bấm phím quay lại: chỉ đóng hộp" $? "gi
 
 an "Cài đặt" && an "Kính, lời chào" && an "Chào lúc lên xe" && sleep 1 && [ "$(gia_tri chao)" = 1 ]; cham "Cài đặt: chạm một dòng là bật" $? "giá trị: $(gia_tri chao)"
 an "Chào lúc lên xe" && sleep 1 && [ "$(gia_tri chao)" = 0 ]; cham "...chạm lần nữa là tắt" $? "giá trị: $(gia_tri chao)"
+an "Giọng nói" && thay "Giọng máy nói to cỡ nào"; cham "Cài đặt: có chỗ chỉnh giọng máy to nhỏ" $?
+for n in "Nhỏ 0" "Rất to 3" "Vừa 1" "To 2"; do
+  $ADB logcat -c; an "${n% *}" && sleep 2.5 && [ "$(gia_tri giong_to)" = "${n##* }" ] && $ADB logcat -d | grep -q "đọc thử: "
+  cham "Giọng máy: chọn ${n% *} là nhớ và đọc thử liền" $? "giá trị: $(gia_tri giong_to)"
+done
 an "Nhịp bấm" && thay "Nhịp bấm 2–3 lần"; cham "Qua mục Nhịp bấm" $?
 for n in "Rất nhanh 200" "Vừa 400" "Chậm 500" "Rất chậm 700" "Nhanh 300"; do
   ten=${n% *}; ms=${n##* }

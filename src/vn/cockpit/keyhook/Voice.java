@@ -38,8 +38,9 @@ final class Voice {
     /**
      * Việc giao cho VoiceService. PREPARE: thiếu gì tải nấy. MORE: đang trò chuyện, nghe câu tiếp. ENOUGH: thôi trò chuyện.
      * TYPED: làm như vừa nói câu này. GREET: lên xe, chào. WAKE: chờ gọi tên, nếu có bật. REMIND: tắt máy mà kính còn mở.
+     * SAMPLE: đọc thử một câu cho biết to nhỏ.
      */
-    static final String TYPED = "cau_san", GREET = "chao", REMIND = "nhac", LISTEN = "nghe", LOAD = "tai", LOAD_READER = "tai_doc", PREPARE = "lo_san", REPORT = "bao", GEMINI = "gemini", MORE = "nghe_tiep", WAKE = "cho_goi_ten", ENOUGH = "thoi_chuyen";
+    static final String TYPED = "cau_san", GREET = "chao", REMIND = "nhac", LISTEN = "nghe", LOAD = "tai", LOAD_READER = "tai_doc", PREPARE = "lo_san", REPORT = "bao", GEMINI = "gemini", MORE = "nghe_tiep", WAKE = "cho_goi_ten", ENOUGH = "thoi_chuyen", SAMPLE = "doc_thu";
 
     /** Số của việc hẹn giờ, số lạ kẻo đè mất việc của app hệ thống khác. */
     static final int JOB = 1_263_827_492;
