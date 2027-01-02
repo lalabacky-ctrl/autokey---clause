@@ -365,13 +365,16 @@ public class VoiceService extends Service {
 
     /** Nhạc đang chạy thì nhờ Android vặn nhỏ dần rồi mới cho ngưng, khỏi tắt cái rụp. Lúc trả lại nó cũng tự to dần. @param soft chỉ vặn nhỏ, không ngưng */
     private synchronized void hold(boolean soft) {
-        if (held != null) return;
+        if (held != null && (soft || !heldSoft)) return;
+        heldSoft = soft;
         boolean music = getSystemService(AudioManager.class).isMusicActive();
         if (!soft) musicBefore = music;
         focus(soft || music ? AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK : AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE);
         if (!soft && music) main.postDelayed(stopMusic, FADE_MS);
     }
 
+    /** Đang chỉ vặn nhỏ nhạc thôi. Sau đó phải hỏi lại thì vẫn cần ngưng hẳn mới nghe rõ câu trả lời. */
+    private boolean heldSoft;
     private static final long FADE_MS = 300;
     /** Lúc bấm nói có nhạc đang chạy không: "dừng nhạc", "mở nhạc" cần biết. */
     private volatile boolean musicBefore;
@@ -759,7 +762,8 @@ public class VoiceService extends Service {
         Phrases.Command command = wordy ? null : match(heard, commands);
         List<String> reply = Collections.emptyList();
         String unsure = "Nghe được: “" + heard + "”", title = "Không rõ lệnh", wish = "ra lệnh cho xe";
-        if (command == null && Gemini.ready(this)) {
+        boolean asked = command == null && Gemini.ready(this);
+        if (asked) {
             waiting(from, "“" + heard + "”");
             if (!role().equals(turnsRole)) turns.clear(); // vai mới mà còn mấy câu theo vai cũ thì nó nói theo kiểu cũ
             turnsRole = role();
@@ -816,11 +820,15 @@ public class VoiceService extends Service {
                 return;
             }
         }
-        if (wordy) command = match(heard, commands); // không hỏi được Gemini thì tự hiểu lấy
+        boolean guessed = asked && command != null;
+        if (wordy) { // không hỏi được Gemini thì tự hiểu lấy
+            command = match(heard, commands);
+            guessed = false;
+        }
         if (command != null && talks) remember(heard, new Gemini.Answer(wish, Arrays.asList(command.title.split(", ")), ""));
         if (command == null && !reply.isEmpty()) speak(from, reply);
         else if (command == null) result(null, title, unsure);
-        else take(command, heard);
+        else take(command, heard, guessed);
     }
 
     /** Một câu đang hỏi Gemini, ở luồng riêng. Câu trả lời về tới đâu thì lấy ra đọc được tới đó. */
@@ -964,11 +972,15 @@ public class VoiceService extends Service {
     private static final long CUT_GAP_MS = 250, CUT_SLOW_MS = 500;
     private static volatile boolean tooSlow;
 
-    /** Hiểu rồi: việc nào phải hỏi lại thì hỏi, còn lại làm luôn. */
     private void take(Phrases.Command command, String heard) {
+        take(command, heard, false);
+    }
+
+    /** Hiểu rồi: việc nào phải hỏi lại thì hỏi, còn lại làm luôn. @param guessed Gemini đoán ra chứ máy không nghe đúng câu lệnh: kính thì lúc nào cũng hỏi */
+    private void take(Phrases.Command command, String heard, boolean guessed) {
         List<String> actions = actions(command);
         if (Config.NONE.equals(command.action)) result(null, "Đã thôi", "");
-        else if (needsConfirm(actions) && (Config.asksGlass(this) || !Phrases.namesGlass(heard))) ask(command, command.title + " nha?", "", Clips.question(actions), ASK_MS);
+        else if (needsConfirm(actions) && (guessed || Config.asksGlass(this) || !Phrases.namesGlass(heard))) ask(command, command.title + " nha?", "", Clips.question(actions), ASK_MS);
         else result(command, command.title, "“" + heard + "”");
     }
 

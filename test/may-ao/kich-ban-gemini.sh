@@ -32,6 +32,8 @@ noi khong-phai-lenh "Mở cửa sổ trời"; cho "không ai trả lời|Không 
 xet "Gemini chọn mở cửa sổ trời: vẫn hỏi lại, không ai đồng ý thì không mở" "hỏi lại: Mở cửa sổ trời@không ai trả lời" "gửi xe"
 $ADB shell settings put global autokey_hoi_kinh 0; noi khong-phai-lenh "Mở cửa sổ trời"; cho "không ai trả lời|Không rõ|Xe: "; sleep 2
 xet "Tắt hỏi lại mà mở kính là do Gemini đoán: vẫn hỏi" "hỏi lại: Mở cửa sổ trời@không ai trả lời" "gửi xe"
+$ADB shell "$MOI; settings put global test_gemini 'Mở kính lái'; am startservice -n $APP/vn.cockpit.keyhook.VoiceService -a cau_san --es cau 'kính này nhìn bẩn ghê' >/dev/null"; cho "không ai trả lời|Không rõ|Xe: "; sleep 2
+xet "...câu có chữ “kính” mà Gemini đoán là mở kính: cũng vẫn hỏi" "hỏi lại: Mở kính lái@không ai trả lời" "gửi xe"
 $ADB shell "settings delete global autokey_hoi_kinh; settings put global test_bai FN7ALfpGxiI" >/dev/null; noi khong-phai-lenh "Mở app YouTube;Phát Shape of You trên YouTube"; cho "mo video|Không rõ"; sleep 1
 xet "Gemini chọn bài hát: YouTube phát bài đó" "tìm “Shape of You”@mo video: vnd.youtube:FN7ALfpGxiI" "Không rõ lệnh"
 $ADB shell "cmd activity force-stop test.youtube; settings delete global test_bai; input keyevent HOME" >/dev/null

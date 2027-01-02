@@ -147,6 +147,8 @@ public class Car {
         });
     }
 
+    public void disconnect() { }
+
     public boolean isConnected() { return true; }
 
     public Object getCarManager(String name) {

@@ -75,7 +75,11 @@ nhac_kinh() { # tắt máy mà kính còn mở
   xet "Còn mở cả kính lẫn cửa sổ trời: nhắc cả hai, không ai trả lời thì không tự đóng" "Tắt máy, .*còn mở@hỏi to: Kính với cửa sổ trời còn mở@không ai trả lời" "gửi xe"
   dat $KHOA 0 4; sleep 1; micro im-lang; dat $KHOA 0 2; sleep 0.5; dat $KHOA 0 4; sleep 8
   xet "Tắt rồi nổ máy lại liền: không nhắc" "khóa điện: 2@khóa điện: 4" "hỏi|gửi xe"
-  $ADB shell "settings put global autokey_nhac_kinh 0"; micro im-lang; dat $KHOA 0 2; sleep 8
+  # Xe từ chối một lệnh rồi mới tắt máy: có lúc app bỏ luôn đường nối vào xe, quên nhắc.
+  dat $KHOA 0 4; dat $KINH 16 0; dat $KINH $NOC 100; sleep 1; $ADB shell "$MOI; am startservice -n $APP/vn.cockpit.keyhook.VoiceService -a cau_san --es cau 'đóng rèm' >/dev/null"; cho "Đóng cửa sổ trời trước" 120; sleep 6
+  $ADB shell "settings put global test_tieng $T/im-lang.wav"; dat $KHOA 0 2; cho "không ai trả lời" 120
+  xet "Xe vừa từ chối một lệnh, tắt máy vẫn nhắc cửa sổ trời còn mở" "Đóng cửa sổ trời trước@khóa điện: 2@hỏi to: Cửa sổ trời còn mở@không ai trả lời" "gửi xe"
+  dat $KHOA 0 4; sleep 1; $ADB shell "settings put global autokey_nhac_kinh 0"; micro im-lang; dat $KHOA 0 2; sleep 8
   xet "Đã tắt phần nhắc: im" "khóa điện: 2" "hỏi|gửi xe"
   $ADB shell "settings delete global autokey_nhac_kinh" >/dev/null; dat $KHOA 0 4; for v in 16 $NOC; do dat $KINH $v 0; done
 }

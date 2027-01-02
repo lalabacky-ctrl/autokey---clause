@@ -279,7 +279,15 @@ final class Phrases {
     private static final String SELF = "(?:may|em|ban|no|ai|ay ai|gemini|tro ly)", VOICED = "^(?:(?:sao|ma|cai|u|oi|troi|a|ua) )*(?:(?:giong|xong|song|soc|trong)(?: (?:noi|doc))?(?: cua)?(?: " + SELF + ")?|tieng(?: cua)? " + SELF
             + "|(?:" + SELF + " )?(?:noi|doc|tra loi)(?: chuyen)?) (?:(?:sao|gi|ma|cu|hoi|nghe) )*", TAG = "(?: (?:qua|vay|the|di|nha|nhe|nua|chut|mot chut|xiu|mot xiu|ti|mot ti|duoc khong|ha|a|roi|coi|dum|giup))*$";
     private static final Pattern TOO_QUIET = Pattern.compile(VOICED + "(?:nho (?:qua|xiu|the|vay|ghe)|be qua|cho len|(?:to|lon)(?: tieng)? (?:len|hon|them))" + TAG + "|^tang(?: am luong)? giong(?: (?:noi|doc))?(?: cua)?(?: " + SELF + ")?(?: len)?" + TAG),
-            TOO_LOUD = Pattern.compile(VOICED + "(?:(?:to|lon|tao)(?: tieng)? (?:qua|the|vay|ghe)|(?:nho )+(?:tieng )?(?:lai|thoi|xuong|hon|bot))" + TAG + "|^giam(?: am luong)? giong(?: (?:noi|doc))?(?: cua)?(?: " + SELF + ")?(?: (?:xuong|lai))?" + TAG);
+            TOO_LOUD = Pattern.compile("^(?:may|em|gemini) nho (?:tieng )?(?:lai|xuong)" + TAG + "|" + VOICED + "(?:(?:to|lon|tao)(?: tieng)? (?:qua|the|vay|ghe)|(?:nho )+(?:tieng )?(?:lai|thoi|xuong|hon|bot))" + TAG + "|^giam(?: am luong)? giong(?: (?:noi|doc))?(?: cua)?(?: " + SELF + ")?(?: (?:xuong|lai))?" + TAG);
+
+    /**
+     * "Mày đừng bật điều hòa", "nóng quá nhưng đừng hạ kính", "nhà tao mới mở điều hòa", "tắt nhạc chưa": có tên lệnh ở trong mà không phải là ra lệnh.
+     * Chữ cấm đứng đâu trước động từ cũng tính. Xét theo dấu, kẻo lộn "đừng" với "dừng", "đúng".
+     */
+    private static final Pattern NOT_ASKED = Pattern.compile("(?:^| )(?:đừng|chớ|khoan|khỏi|cấm|không|vừa|mới|lỡ|lỡ tay|đã)(?: (?:có|mà|đã|nên|cần|phải|được|muốn|cho|là|thèm|tự|đừng))* "
+            + "(?:mở|bật|đóng|tắt|hạ|kéo|hé|tăng|giảm|chỉnh|để|lấy|nghiêng|quay|khép|vào|xem|phát|nghe|dừng|ngừng|chuyển|vặn|qua|về)(?= |$)|(?: làm gì| làm chi| hồi nào| chưa| hả)(?: vậy| ta)?$"),
+            NO_MUSIC = Pattern.compile("(?:^|.* )đừng (?:có )?(?:mở|bật|phát) (?:nhạc|bài)(?: nữa| đi| nha)*");
 
     private static Command order(String heard, List<Command> commands) {
         String[] said = words(heard);
@@ -289,6 +297,9 @@ final class Phrases {
         if (grumbles.matches()) return grumble(grumbles, commands);
         if (TOO_QUIET.matcher(all).find()) return new Command(Config.SAY_VOICE_UP, VOICE_UP);
         if (TOO_LOUD.matcher(all).find()) return new Command(Config.SAY_VOICE_DOWN, VOICE_DOWN);
+        String raw = heard.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
+        if (NO_MUSIC.matcher(raw).matches()) return new Command(Config.SAY_PAUSE, "Dừng nhạc");
+        if (NOT_ASKED.matcher(raw).find()) return null;
         said = AFTER_VERB.matcher(String.join(" ", said)).replaceAll("$1 ").split(" "); // "mở cái cửa sổ trời ra"
         for (int i = 0; i < EXACT.length; i++) if (EXACT[i].matcher(String.join(" ", said)).matches()) said = words(MEANS[i][1]);
         Matcher cam = CAM.matcher(String.join(" ", said));
@@ -428,6 +439,7 @@ final class Phrases {
         return all.toString();
     }
 
+    private static final Pattern UP = Pattern.compile("\\b(?:to|lon) (?:len|hon)\\b"), DOWN = Pattern.compile("\\bnho (?:lai|xuong|hon)\\b");
     private static final Pattern LOUD = Pattern.compile("\\b(?:lon len|to|am|tieng|nhac)\\b");
 
     /** "Đóng máy lạnh" là tắt, "tắt cửa sổ trời" là đóng. */
@@ -449,6 +461,11 @@ final class Phrases {
         if (found != null && found.action.startsWith(Vehicle.PREFIX) && !forVehicle(plain, found.action)) return null;
         // "Tắt điện thoại đi" mà máy có app Điện thoại, "đóng camera gì đó": không phải là mở.
         if (found != null && (found.action.startsWith(Config.APP_PREFIX) || Config.SAY_CAMERA_ON.equals(found.action)) && NOT_OPEN.matcher(plain).find()) return null;
+        // "Mở nhạc to lên luôn đi": nhiều tiếng đệm quá thì "mở nhạc" lại giống hơn.
+        if (found != null && Config.SAY_PLAY.equals(found.action)) {
+            String wanted = UP.matcher(plain).find() ? Config.SAY_LOUDER : DOWN.matcher(plain).find() ? Config.SAY_QUIETER : found.action;
+            for (Command c : commands) if (c.action.equals(wanted)) found = c;
+        }
         // "Mở lo lên" suýt giống "mở to lên".
         if (found != null && Config.SAY_LOUDER.equals(found.action) && !LOUD.matcher(plain).find()) return null;
         return found;
@@ -457,6 +474,7 @@ final class Phrases {
     /** Câu cấm, câu hỏi, và những thứ của xe mà app không đụng tới. "Đừng mở" mà nghe thành "mở" thì nguy hiểm. */
     private static final Pattern NOT_OPEN = Pattern.compile("^(?:tat|dong|khong|dung|giam|tang|ha) |\\btat\\b");
     private static final Pattern NOT_ORDER = Pattern.compile("^(?:vua|vua moi|dung|khong|khoan|chua|ai|sao|dau|co nen|dang|ngoai troi|hom qua|hom kia|hoi nay|luc nay) "
+            + "|\\b(?:dung|duoc)(?: co)? (?:mo|dong|bat|tat|ha|keo|he|tang|giam)\\b" // "đừng" hay bị nghe ra "đúng", "được"
             + "|\\b(?:toc do|tang toc|giam ga|dap ga|phanh|thang|cop|cua xe|cua nha|mat kinh|deo kinh|khong|chua|vay|troi sao|hu roi|hong roi)\\b");
     private static final Pattern GLASS_VERB = Pattern.compile("\\b(?:mo|dong|ha|he|keo|quay|len|xuong|nang|ngua|nghieng|cup|khep)\\b");
     private static final String[] GLASS_WORDS = {"kinh", "so", "noc", "tran", "rem", "xem", "man", "troi"};
@@ -736,7 +754,7 @@ final class Phrases {
     private static final String TUBE = "(?:youtube|you tu\\S*|you (?:thuốc|túp|tóp|top|theo)|diu túp|du túp)", WHO = "(?:tao|tôi|tui|mình|em|anh|chị|con|bé|vợ|cả nhà)",
             DO = "(?:mở|bật|phát|nghe|tìm|kiếm|vào|chơi|chạy)";
     /** Tiếng đệm, YouTube, rồi "bài", "nhạc"..., rồi tới tên. */
-    private static final Pattern SONG = Pattern.compile("^(?:(?:ê|này|nè|ok|hãy|giúp|giùm|làm ơn|nhờ|cho|muốn|thích|mày|" + WHO + ") )*(?:" + DO + " )+(?:(?:cho|giùm|giúp|hộ|" + WHO + "|coi|xem|thử|lại|cái|một|vài|mấy|" + DO + ") )*"
+    private static final Pattern SONG = Pattern.compile("^(?:\\S+ (?:\\S+ )?ơi )?(?:(?:ê|này|nè|ok|hãy|giúp|giùm|làm ơn|nhờ|cho|muốn|thích|mày|" + WHO + ") )*(?:" + DO + " )+(?:(?:cho|giùm|giúp|hộ|" + WHO + "|coi|xem|thử|lại|cái|một|vài|mấy|" + DO + ") )*"
             + "(?<tube>" + TUBE + "(?: |$))?(?:(?:lên|rồi|và|" + DO + "|cái|một|vài|mấy|cho|" + WHO + ") )*(?:(?<what>bài hát|bài nhạc|bài|ca khúc|nhạc|video|clip|liên khúc|karaoke|cải lương|podcast)(?: |$))?(?:của )?(?<name>.*)$"),
             ON_TUBE = Pattern.compile(" (?:trên|ở|bằng|trong|qua|vào) " + TUBE + "(?= |$)"),
             SONG_TAIL = Pattern.compile("(?:(?:^| )(?:đi|nha|nhé|nghe|giùm|giúp|với|coi|lên|luôn|cái|chơi|nào|cho đỡ buồn|cho vui|cho " + WHO + "|" + WHO + "))+$"),

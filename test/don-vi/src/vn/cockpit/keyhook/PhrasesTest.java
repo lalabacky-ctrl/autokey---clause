@@ -83,6 +83,21 @@ public class PhrasesTest {
         means(Config.SAY_CAMERA_OFF, "tắt camera", "các camera", "cát camera");
     }
 
+    /** Có tên lệnh ở trong mà là cấm, kể chuyện, hay hỏi: không được làm. Chữ "đừng" không đứng đầu câu thì trước đây lọt hết. */
+    @Test public void camThiKhongLam() {
+        for (String s : new String[]{"mày đừng bật điều hòa", "em đừng mở cửa sổ trời", "thôi đừng hạ kính", "thôi khỏi bật máy lạnh", "bống đừng bật điều hòa", "bống ơi đừng mở cửa sổ trời",
+                "nóng quá nhưng đừng bật điều hòa", "lạnh quá đừng bật điều hòa nữa", "tao nói là đừng mở kính", "bảo nó đừng mở cửa sổ", "đừng có mà hạ kính xuống", "mày đúng mở cửa sổ trời",
+                "mày được mở cửa sổ trời", "nhà tao mới mở điều hòa", "mày vừa bật điều hòa hả", "lỡ tay mở cửa sổ rồi", "mày đừng tắt nhạc", "đừng mở youtube", "tăng gió làm gì", "mở camera chưa"}) {
+            assertNull(s, Phrases.match(s, commands()));
+            assertNull(s, Phrases.match(Phrases.uncalled(s, "Bống"), commands()));
+        }
+        means(Config.SAY_PAUSE, "đừng mở nhạc nữa", "mày đừng phát nhạc", "dừng nhạc");
+        means(Config.SAY_LOUDER, "ok mở nhạc to lên luôn đi");
+        means(Vehicle.power(false), "thôi tắt điều hòa đi");
+        means(Vehicle.glass(Vehicle.ROOF, 100), "thôi mở cửa sổ trời đi");
+        means(Config.SONG + "lạc trôi", "em ơi mở bài lạc trôi", "bống ơi mở bài lạc trôi");
+    }
+
     @Test public void nhac() {
         means(Config.SAY_NEXT, "bài tiếp theo của", "chuyển bài cho", "bài kế");
         means(Config.SAY_PREVIOUS, "bài trước");

@@ -53,6 +53,8 @@ final class Vehicle {
     private static final ExecutorService WORK = Executors.newSingleThreadExecutor();
     /** Chỉ dùng ở luồng WORK. */
     private static Object manager;
+    /** Đường nối đang dùng, phải tháo ra trước khi nối đường khác. Chỉ dùng ở luồng WORK. */
+    private static Object line;
 
     private Vehicle() {
     }
@@ -263,7 +265,13 @@ final class Vehicle {
             @Override public void run() {
                 WORK.execute(new Runnable() {
                     @Override public void run() {
-                        if (!Boolean.FALSE.equals(running()) || manager == null) return; // nổ máy lại rồi
+                        if (!Boolean.FALSE.equals(running())) return; // nổ máy lại rồi
+                        try {
+                            if (manager == null) manager = connect(c);
+                        } catch (Throwable t) {
+                            Log.w("AutoKey", "tắt máy mà không hỏi được kính: " + raw(t));
+                            return;
+                        }
                         int open = 0;
                         for (int area = DRIVER; area <= ROOF; area <<= 1) {
                             Object at = ((WINDOWS | ROOF) & area) == 0 ? null : read(WINDOW_POS, area);
@@ -336,8 +344,12 @@ final class Vehicle {
                     done = "Xe: " + String.join("; ", all) + (refused == null ? "" : ". " + refused.getMessage());
                     Voice.report(c, refused == null ? null : refused.getMessage(), refused == null && all.size() == 1 ? told(action, all.get(0)) : null);
                 } catch (Throwable t) {
-                    manager = null; // lần sau nối lại
                     Throwable why = t instanceof InvocationTargetException && t.getCause() != null ? t.getCause() : t;
+                    // Xe từ chối thì đường nối vẫn tốt. Hỏng thật mới bỏ, rồi tự nối lại để còn canh lúc tắt máy.
+                    if (!(why instanceof Refused)) {
+                        drop();
+                        if (parked != null) connectLater(c, BACK_MS, TRIES);
+                    }
                     Log.w("AutoKey", "xe không làm " + action, why);
                     done = why instanceof Refused ? why.getMessage() : why instanceof Plain.Told ? "Xe không trả lời" : "Xe không cho làm việc này";
                     Voice.report(c, done, null);
@@ -372,7 +384,7 @@ final class Vehicle {
             String why = String.valueOf(e.getCause());
             if (!why.contains("NotConnected") && !why.contains("DeadObject")) throw e;
             Log.w("AutoKey", "đường nối vào xe đã đứt, nối lại", e);
-            manager = null;
+            drop();
             return perform(c, action);
         }
     }
@@ -629,9 +641,21 @@ final class Vehicle {
 
     // ---------------- nói chuyện với dịch vụ xe ----------------
 
+    /** Bỏ đường nối cũ. Không tháo ra thì mỗi lần nối lại là thêm một đường nằm đó hoài. */
+    private static void drop() {
+        Object old = line;
+        line = manager = null;
+        if (old != null) try {
+            old.getClass().getMethod("disconnect").invoke(old);
+        } catch (Exception e) {
+            Log.w("AutoKey", "không tháo được đường nối cũ: " + raw(e));
+        }
+    }
+
     /** Nối vào dịch vụ xe đúng cách AutoKeyServer gốc đang làm trên xe này. */
     private static Object connect(final Context c) throws ReflectiveOperationException, InterruptedException, Plain.Told {
         final CountDownLatch ready = new CountDownLatch(1);
+        final Object[] mine = new Object[1];
         Class<?> carClass = Class.forName("android.car.Car");
         Object car = carClass.getMethod("createCar", Context.class, ServiceConnection.class, Handler.class)
                 .invoke(null, c.getApplicationContext(), new ServiceConnection() {
@@ -639,18 +663,26 @@ final class Vehicle {
                     @Override public void onServiceDisconnected(ComponentName name) {
                         if (parked == null) return;
                         WORK.execute(new Runnable() {
-                            @Override public void run() { manager = null; }
+                            @Override public void run() {
+                                if (line != mine[0]) return; // đường cũ, đã thay rồi
+                                drop();
+                                connectLater(c, BACK_MS, TRIES);
+                            }
                         });
-                        connectLater(c, BACK_MS, TRIES);
                     }
                 }, new Handler(Looper.getMainLooper()));
+        mine[0] = car;
         carClass.getMethod("connect").invoke(car);
         if (!ready.await(5, TimeUnit.SECONDS)) {
             carClass.getMethod("disconnect").invoke(car); // kẻo lát nữa nó nối được, thành hai đường
             throw new Plain.Told("xe không trả lời");
         }
         Object manager = carClass.getMethod("getCarManager", String.class).invoke(car, "property");
-        if (manager == null) throw new Plain.Told("xe không cho hỏi");
+        if (manager == null) {
+            carClass.getMethod("disconnect").invoke(car);
+            throw new Plain.Told("xe không cho hỏi");
+        }
+        line = car;
         Vehicle.manager = manager;
         if (parked != null) try {
             subscribe(c, manager);
