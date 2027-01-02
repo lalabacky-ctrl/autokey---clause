@@ -145,7 +145,7 @@ mới hỏi Gemini, cần có mạng. Là lệnh thì xe làm. Là chuyện phi�
 - Kính và điều hòa đi qua dịch vụ xe chuẩn của Android ô tô (`CarPropertyManager`), đúng dịch vụ AutoKeyServer đang dùng. Mỗi lần
   làm xong nó hỏi lại xe rồi ghi vào Nhật ký, ví dụ "Xe: cửa sổ trời 100%". **Chưa thử trên xe thật**: lần đầu thử lúc đậu xe.
 - "Đừng mở cửa sổ", "ai mở cửa sổ vậy": có chữ cấm hay chữ hỏi thì không làm. Xe nhận lệnh mà không làm thì báo "Xe chưa làm".
-- Có xe báo sai nhiệt độ đang đặt (màn hình 26° mà trả 4). Từ bản `2027010104` AutoKey chỉ tin số từ 15 tới 33. Không có số nào tin được thì "tăng nhiệt độ"
+- Có xe báo sai nhiệt độ đang đặt (màn hình 26° mà trả 4). Từ bản `2027010103` AutoKey chỉ tin số từ 15 tới 33. Không có số nào tin được thì "tăng nhiệt độ"
   không đoán, mà nhờ nói luôn số, như "hai mươi bốn độ". Nhật ký ghi lại xe đã trả gì.
 - Không có lệnh mở khóa cửa, và không đụng tới phanh, lái, số.
 - Mỗi bản xe có đồ khác nhau: trước khi làm, AutoKey hỏi xe có món đó không, chia vùng ra sao, chỉnh được tới đâu, rồi làm theo. Xe không có
