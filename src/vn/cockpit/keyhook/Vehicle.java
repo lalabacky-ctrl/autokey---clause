@@ -217,9 +217,9 @@ final class Vehicle {
 
     /** Xe tự báo mỗi khi khóa điện đổi. Tên hàm mỗi đời thư viện một khác nên dò theo hình dáng. */
     private static void subscribe(final Context c, final Object manager) throws ReflectiveOperationException {
-        boolean can = config(IGNITION) != null && config(WINDOW_POS) != null;
+        boolean can = config(IGNITION) != null && config(WINDOW_POS) != null, warms = config(HVAC_TEMP) != null;
         Config.setTellsParked(c, can);
-        if (!can) return;
+        if (!can && !warms) return;
         for (Method m : manager.getClass().getMethods()) {
             Class<?>[] takes = m.getParameterTypes();
             if (!m.getName().equals("registerCallback") && !m.getName().equals("registerListener") || takes.length != 3 || !takes[0].isInterface() || takes[1] != int.class) continue;
@@ -234,7 +234,8 @@ final class Vehicle {
                     }
                 }
             });
-            m.invoke(manager, listener, IGNITION, 0f);
+            if (can) m.invoke(manager, listener, IGNITION, 0f);
+            if (warms) m.invoke(manager, listener, HVAC_TEMP, 0f);
             return;
         }
         Log.w("AutoKey", "thư viện xe này không có hàm báo thay đổi");
@@ -243,6 +244,12 @@ final class Vehicle {
     private static void changed(final Context c, Object event) {
         try {
             Object id = call(event, "getPropertyId"), value = call(event, "getValue");
+            if (Integer.valueOf(HVAC_TEMP).equals(id)) {
+                if (((Integer) call(event, "getAreaId") & LEFT_FRONT) == 0) return;
+                if (sane(event, SANE_LOW, SANE_HIGH)) remember(((Number) value).floatValue());
+                else if (SystemClock.elapsedRealtime() - lastAt > ECHO_MS) lastDegrees = null; // vừa có ai chỉnh mà không biết thành mấy
+                return;
+            }
             if (!Integer.valueOf(IGNITION).equals(id) || !(value instanceof Integer) || (Integer) value == ignition) return;
             boolean ran = ignition >= IGNITION_ON;
             ignition = (Integer) value;
@@ -299,6 +306,13 @@ final class Vehicle {
         });
     }
 
+    /** "Tăng 1 độ" làm xong thì thẻ hiện "Nhiệt độ 25°": người lái biết xe đang ở đâu. @return null là để nguyên tên lệnh */
+    private static String told(String action, String done) {
+        if (!action.startsWith(TEMPERATURE) && !action.startsWith(FAN)) return null;
+        String now = done.split(Config.WHY)[0];
+        return now.substring(0, 1).toUpperCase() + now.substring(1);
+    }
+
     /** Làm ở luồng phụ, kẻo dịch vụ xe chậm thì nút bấm phải chờ. */
     static void run(final Context c, final String action) {
         final long asked = SystemClock.elapsedRealtime();
@@ -320,14 +334,15 @@ final class Vehicle {
                     }
                     if (refused != null && all.isEmpty()) throw refused;
                     done = "Xe: " + String.join("; ", all) + (refused == null ? "" : ". " + refused.getMessage());
-                    Voice.report(c, refused == null ? null : refused.getMessage());
+                    Voice.report(c, refused == null ? null : refused.getMessage(), refused == null && all.size() == 1 ? told(action, all.get(0)) : null);
                 } catch (Throwable t) {
                     manager = null; // lần sau nối lại
                     Throwable why = t instanceof InvocationTargetException && t.getCause() != null ? t.getCause() : t;
                     Log.w("AutoKey", "xe không làm " + action, why);
                     done = why instanceof Refused ? why.getMessage() : why instanceof Plain.Told ? "Xe không trả lời" : "Xe không cho làm việc này";
-                    Voice.report(c, done);
+                    Voice.report(c, done, null);
                     if (!(why instanceof Refused)) done += Config.WHY + raw(why);
+                    else if (((Refused) why).raws != null) done += Config.WHY + ((Refused) why).raws;
                 }
                 KeyHook.note(c, done, null);
             }
@@ -336,8 +351,16 @@ final class Vehicle {
 
     /** Xe không có, hay chưa làm được. Lời để hiện cho người lái. */
     private static final class Refused extends Exception {
+        /** Số liệu gốc, chỉ ghi nhật ký. */
+        final String raws;
+
         Refused(String message) {
+            this(message, null);
+        }
+
+        Refused(String message, String raws) {
             super(message);
+            this.raws = raws;
         }
     }
 
@@ -377,19 +400,32 @@ final class Vehicle {
         if (action.startsWith(TEMPERATURE)) {
             need(HVAC_TEMP, "Xe này không chỉnh được nhiệt độ bằng lệnh");
             int area = area(HVAC_TEMP, LEFT_FRONT);
-            float to = target(action.substring(TEMPERATURE.length()), read(HVAC_TEMP, area), "Xe không cho biết nhiệt độ đang đặt");
+            String order = action.substring(TEMPERATURE.length());
+            Float now = setpoint();
             turnOn();
-            to = within(HVAC_TEMP, area, COOLEST, WARMEST, to);
+            if (now == null) now = setpoint(); // điều hòa đang tắt thì xe chưa báo, bật lên rồi hỏi lại
+            if (now == null && !order.startsWith("=")) now = recent();
+            float to = target(order, now, "Xe không báo đang mấy độ. Nói luôn số, ví dụ “hai mươi bốn độ”", raws(HVAC_TEMP));
+            to = onward(order, now, within(HVAC_TEMP, area, COOLEST, WARMEST, to), "Nhiệt độ");
             write("setFloatProperty", float.class, HVAC_TEMP, area, to);
+            remember(to);
             Thread.sleep(CLIMATE_MS);
-            return "nhiệt độ " + shown(did(to, read(HVAC_TEMP, area)), "°");
+            Float after = setpoint();
+            if (after == null) return "nhiệt độ chỉnh " + shown(to, "°") + ", xe không báo lại" + Config.WHY + raws(HVAC_TEMP);
+            remember(after);
+            // Xe chỉ nhích tới được mức của nó thì báo đúng mức đó. Đứng yên mới là không làm.
+            if (Math.abs(after - to) >= 0.3f && (now == null || Math.abs(after - now) < 0.3f)) throw new Refused("Xe chưa làm, vẫn đang " + shown(after, "°"));
+            return "nhiệt độ " + shown(after, "°");
         }
         if (action.startsWith(FAN)) {
             need(HVAC_FAN, "Xe này không chỉnh được gió bằng lệnh");
             int area = area(HVAC_FAN, BOTH_FRONT);
-            float to = target(action.substring(FAN.length()), read(HVAC_FAN, area), "Xe không cho biết mức gió đang đặt");
+            String order = action.substring(FAN.length());
+            Object now = sound(HVAC_FAN, area, 0, MAX_FAN + 1);
             turnOn();
-            int level = (int) within(HVAC_FAN, area, 1, MAX_FAN, to);
+            if (now == null) now = sound(HVAC_FAN, area, 0, MAX_FAN + 1);
+            float to = target(order, now, "Xe không báo đang gió mức mấy. Nói luôn số, ví dụ “gió mức ba”", raws(HVAC_FAN));
+            int level = (int) onward(order, now, within(HVAC_FAN, area, 1, MAX_FAN, to), "Gió");
             write("setIntProperty", int.class, HVAC_FAN, area, level);
             Thread.sleep(CLIMATE_MS);
             return "gió mức " + shown(did(level, read(HVAC_FAN, area)), "");
@@ -484,10 +520,81 @@ final class Vehicle {
         }
     }
 
+    // ---------------- đang mấy độ ----------------
+
+    /** Xe thật từng trả 4 trong khi màn hình ghi 26°. Ngoài khoảng này là số rác, tin vào thì kêu tăng lại tụt xuống 16°. */
+    private static final float SANE_LOW = 15, SANE_HIGH = 33;
+    /** Xe không báo thì dùng lại số vừa biết, trong chừng này thôi: để lâu thì người ta đã chỉnh tay trên màn hình rồi. */
+    private static final long RECENT_MS = 120_000, ECHO_MS = 3_000;
+    private static volatile Float lastDegrees;
+    private static volatile long lastAt;
+
+    private static void remember(Float degrees) {
+        lastAt = SystemClock.elapsedRealtime();
+        lastDegrees = degrees;
+    }
+
+    private static Float recent() {
+        return SystemClock.elapsedRealtime() - lastAt > RECENT_MS ? null : lastDegrees;
+    }
+
+    /** Độ C đang đặt bên lái, null là xe không báo số nào tin được. */
+    private static Float setpoint() {
+        List<Integer> all = new ArrayList<>(Arrays.asList(LEFT_FRONT));
+        for (int one : areas(HVAC_TEMP)) if ((one & LEFT_FRONT) != 0 || one == 0) all.add(one);
+        int usual = area(HVAC_TEMP, LEFT_FRONT);
+        if (!all.contains(usual)) all.add(usual);
+        for (int one : all) {
+            Object now = sound(HVAC_TEMP, one, SANE_LOW, SANE_HIGH);
+            if (now != null) return ((Number) now).floatValue();
+        }
+        return null;
+    }
+
+    /** Số xe báo, chỉ nhận khi xe nói là dùng được và nằm trong khoảng có lý. */
+    private static Object sound(int id, int area, float low, float high) {
+        try {
+            Object value = manager.getClass().getMethod("getProperty", int.class, int.class).invoke(manager, id, area);
+            return value != null && sane(value, low, high) ? call(value, "getValue") : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static boolean sane(Object value, float low, float high) throws ReflectiveOperationException {
+        Object n = call(value, "getValue");
+        return n instanceof Number && ((Number) n).floatValue() >= low && ((Number) n).floatValue() <= high && Integer.valueOf(0).equals(call(value, "getStatus"));
+    }
+
+    /** Xe trả gì cho từng vùng, ghi vào nhật ký để biết đường mà sửa. */
+    private static String raws(int id) {
+        StringBuilder all = new StringBuilder(hex(id));
+        List<Integer> places = new ArrayList<>(Arrays.asList(LEFT_FRONT, 0));
+        for (int one : areas(id)) if (!places.contains(one)) places.add(one);
+        for (int one : places) {
+            try {
+                Object value = manager.getClass().getMethod("getProperty", int.class, int.class).invoke(manager, id, one);
+                all.append(" v").append(one).append('=').append(value == null ? "-" : call(value, "getValue") + "/" + call(value, "getStatus"));
+            } catch (Exception e) {
+                all.append(" v").append(one).append("=lỗi");
+            }
+        }
+        return all.toString();
+    }
+
+    /** Kêu tăng thì không bao giờ được gửi số thấp hơn đang có, kêu giảm cũng vậy. */
+    private static float onward(String order, Object now, float to, String what) throws Refused {
+        if (order.startsWith("=") || !(now instanceof Number)) return to;
+        float from = ((Number) now).floatValue();
+        boolean up = !order.startsWith("-");
+        if (up ? to <= from : to >= from) throw new Refused(what + " đang " + (up ? "cao" : "thấp") + " nhất rồi, " + shown(now, "Gió".equals(what) ? "" : "°"));
+        return to;
+    }
+
     /** "=24" là đúng 24, "1" là tăng 1, "-1" là giảm 1. */
-    private static float target(String order, Object now, String unknown) throws Refused {
+    private static float target(String order, Object now, String unknown, String raws) throws Refused {
         if (order.startsWith("=")) return Float.parseFloat(order.substring(1));
-        if (!(now instanceof Number)) throw new Refused(unknown);
+        if (!(now instanceof Number)) throw new Refused(unknown, raws);
         return ((Number) now).floatValue() + Float.parseFloat(order);
     }
 

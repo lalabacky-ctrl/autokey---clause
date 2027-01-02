@@ -29,9 +29,10 @@ BASE_URL = ("https://github.com/g-e-n-v/coon-hub/releases/download/hub-2026.11.1
             "com.flyme.auto.keyserver-2026111301.apk")
 BASE_SHA256 = "ee25be338fe0ded4b1a8981d42e44c0d14a17fcff7a72195215b4a6c20ce65aa"
 BASE_VERSION = 2026111301
-NEW_VERSION = 2027010102
+NEW_VERSION = 2027010103
 # Bản này có gì mới: hiện trong hộp "Cập nhật" trên xe.
-NEWS = ("Gemini bớt những lúc bắt chờ lâu. Nói xong là chạy nhanh hơn, mở nhạc khỏi chờ lâu, nhạc nhỏ dần chứ không tắt cái rụp. "
+NEWS = ("Sửa lỗi kêu tăng nhiệt độ mà xe lại giảm. Chỉnh xong thẻ hiện đúng số độ xe đang để. "
+        "Gemini bớt những lúc bắt chờ lâu. Nói xong là chạy nhanh hơn, mở nhạc khỏi chờ lâu, nhạc nhỏ dần chứ không tắt cái rụp. "
         "Xong một lệnh thì nói tiếp được vài giây, khỏi bấm lại. Gemini đang đọc thì nói “thôi” là nó ngưng. "
         "Cài đặt gom về một màn, trong đó bật được gọi tên là nghe, khỏi bấm nút.")
 PLATFORM_SHA1 = "27196e386b875e76adf700e7ea84e4c6eee33dfa"

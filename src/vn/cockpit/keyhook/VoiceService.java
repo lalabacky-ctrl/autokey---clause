@@ -190,7 +190,7 @@ public class VoiceService extends Service {
             else if (intent != null && Voice.LISTEN.equals(intent.getAction())) listen();
             else if (intent != null && Voice.MORE.equals(intent.getAction())) { if ((chatting || following) && sound == null && asking == null) listen(!chatting, null); }
             else if (intent != null && Voice.ENOUGH.equals(intent.getAction())) enough();
-            else if (intent != null && Voice.REPORT.equals(intent.getAction())) report(intent.getStringExtra("loi"));
+            else if (intent != null && Voice.REPORT.equals(intent.getAction())) report(intent.getStringExtra("loi"), intent.getStringExtra("xong"));
             else if (intent != null && Voice.GEMINI.equals(intent.getAction())) setGemini(intent.getStringExtra("ma"));
             else if (intent != null && Voice.TYPED.equals(intent.getAction())) typed(intent.getStringExtra("cau"));
             else if (intent != null && Voice.GREET.equals(intent.getAction())) greet(intent.getStringExtra("do"));
@@ -1523,11 +1523,11 @@ public class VoiceService extends Service {
     }
 
     /** Phần xử lý phím báo lệnh vừa rồi ra sao. @param problem null là xong */
-    private void report(String problem) {
+    private void report(String problem, String told) {
         boolean busy = sound != null || asking != null; // đã sang câu khác rồi thì đừng đè lên thẻ của câu đó
         if (problem == null) {
             if (!busy && card != null && card.state() == VoiceCard.BUSY) {
-                finish(VoiceCard.DONE, cardTitle, "");
+                finish(VoiceCard.DONE, told == null ? cardTitle : told, "");
                 if (chatting || following) next(NEXT_MS);
             }
         } else if (busy) KeyHook.toast(this, problem);

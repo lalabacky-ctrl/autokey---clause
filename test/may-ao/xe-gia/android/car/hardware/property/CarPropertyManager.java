@@ -100,13 +100,14 @@ public class CarPropertyManager {
         if (!car().containsKey(p)) return new CarPropertyValue<>(p, a, 0);
         Object value = car().get(p).get(a);
         if (value == null) throw new IllegalArgumentException("vùng " + a); // xe thật cũng vậy
+        if (p == 0x15600503 && mood().equals("rac")) value = 4f; // xe thật từng trả vậy trong khi đang để 26 độ
         return new CarPropertyValue<>(p, a, value);
     }
     public CarPropertyValue getProperty(Class c, int p, int a) { return getProperty(p, a); }
     public boolean isPropertyAvailable(int p, int a) { return false; }
     private static boolean cut;
 
-    /** Xe trở chứng, theo cài đặt test_xe: dut (đứt đường nối đang có), tuchoi (không cho), im (nhận mà không làm), khongco (không có mục đó), treo (30 giây mới trả lời), khac (xe đời khác). */
+    /** Xe trở chứng, theo cài đặt test_xe: dut (đứt đường nối đang có), tuchoi (không cho), im (nhận mà không làm), khongco (không có mục đó), rac (báo nhiệt độ bậy), treo (30 giây mới trả lời), khac (xe đời khác). */
     private static String mood() {
         try {
             android.app.Application app = (android.app.Application) Class.forName("android.app.ActivityThread").getMethod("currentApplication").invoke(null);

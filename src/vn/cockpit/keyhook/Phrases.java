@@ -175,6 +175,9 @@ final class Phrases {
                 + "(?:(?:len|xuong|ve|la|muc|so) )*" + levels + ")(?: (?!nac|chut|ti|xiu)\\w+)?$");
     }
 
+    /** "Tăng lên hai độ nữa", "hạ xuống ba độ". */
+    private static final Pattern STEPS = Pattern.compile("^(?:(tang)|giam|ha) (?:nhiet do )?(?:(?:them|len) |(?<!^tang )(?:xuong|bot) )*(?:(hai|2)|(ba|3)|(bon|4)|(nam|lam|5)) do(?: \\w+){0,2}$");
+
     /** "hai mươi bốn độ", "gió mức ba": con số phải nghe đúng từng chữ, không đoán gần giống. */
     private static Command numbered(String[] said) {
         String s = String.join(" ", said);
@@ -183,6 +186,12 @@ final class Phrases {
             int n = number(m, "so", "n", Vehicle.COOLEST, Vehicle.WARMEST);
             if (n == 0) n = number(m, "so2", "m", Vehicle.COOLEST, Vehicle.WARMEST);
             if (n >= Vehicle.COOLEST && n <= Vehicle.WARMEST) return new Command(Vehicle.temperature(n), "Nhiệt độ " + n + "°");
+        }
+        m = STEPS.matcher(s);
+        if (m.matches()) {
+            int n = m.group(2) != null ? 2 : m.group(3) != null ? 3 : m.group(4) != null ? 4 : 5;
+            boolean up = m.group(1) != null;
+            return new Command(Vehicle.warmer(up ? n : -n), (up ? "Tăng " : "Giảm ") + n + " độ");
         }
         m = FAN.matcher(s);
         if (m.matches()) {

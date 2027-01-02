@@ -305,11 +305,15 @@ final class Voice {
         ask(c, REMIND, "kinh", String.valueOf(glass));
     }
 
-    /** Báo lên thẻ giọng nói lệnh vừa rồi ra sao. @param problem null là xe làm xong */
     static void report(Context c, String problem) {
+        report(c, problem, null);
+    }
+
+    /** Báo lên thẻ giọng nói lệnh vừa rồi ra sao. @param problem null là xe làm xong @param told xe đang ra sao, null là không có gì thêm */
+    static void report(Context c, String problem, String told) {
         if (problem != null) Log.i(TAG, "báo: " + problem);
         try {
-            ask(c, REPORT, "loi", problem);
+            start(c, new Intent(REPORT).putExtra("loi", problem).putExtra("xong", told));
         } catch (Throwable t) {
             Log.w(TAG, "không báo lên thẻ được", t);
             if (problem != null) KeyHook.toast(c, problem);
