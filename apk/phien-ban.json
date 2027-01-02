@@ -1,6 +1,6 @@
 {
-  "versionCode": 2027010106,
-  "size": 24442953,
-  "sha256": "e165abda4496aa872809c670f6c415f021786d27839679b2ff3867dc4277c7f2",
-  "news": "Giọng máy nói to hơn, chỉnh to nhỏ trong Cài đặt, mục Giọng nói, hay nói “mày nói nhỏ quá”. Gọi “Bống ơi” nhạy hơn. Sửa lỗi kêu tăng nhiệt độ mà xe lại giảm. Chỉnh xong thẻ hiện đúng số độ xe đang để. Gemini bớt những lúc bắt chờ lâu. Nói xong là chạy nhanh hơn, mở nhạc khỏi chờ lâu, nhạc nhỏ dần chứ không tắt cái rụp. Xong một lệnh thì nói tiếp được vài giây, khỏi bấm lại. Gemini đang đọc thì nói “thôi” là nó ngưng. Cài đặt gom về một màn, trong đó bật được gọi tên là nghe, khỏi bấm nút."
+  "versionCode": 2027010107,
+  "size": 24459337,
+  "sha256": "c55b6116b2e1d41883933e6a0907a6578e1daeea64285bcb17c0383cd6512174",
+  "news": "Giọng máy nói to hơn, chỉnh to nhỏ trong Cài đặt, mục Giọng nói, hay nói “mày nói nhỏ quá”. Gọi “Bống ơi” nhạy hơn. Nói “mày đừng mở…” thì không còn bị hiểu ngược. Tắt máy quên đóng kính thì nhắc đúng hơn. Sửa lỗi kêu tăng nhiệt độ mà xe lại giảm. Chỉnh xong thẻ hiện đúng số độ xe đang để. Gemini bớt những lúc bắt chờ lâu. Nói xong là chạy nhanh hơn, mở nhạc khỏi chờ lâu, nhạc nhỏ dần chứ không tắt cái rụp. Xong một lệnh thì nói tiếp được vài giây, khỏi bấm lại. Gemini đang đọc thì nói “thôi” là nó ngưng. Cài đặt gom về một màn, trong đó bật được gọi tên là nghe, khỏi bấm nút."
 }

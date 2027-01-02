@@ -10,8 +10,13 @@ cham() { if [ "$2" = 0 ]; then echo "ĐẠT   $1"; else echo "HỎNG  $1 | đang
 # Android gom cài đặt vài giây mới ghi xuống máy: khởi động lại liền là mất cái vừa đặt.
 $ADB shell "settings delete global autokey_nhat_ky; settings put global autokey_chao 1; settings delete global autokey_chao_luc; settings put global autokey_khoi_dong app:$CLOCK/com.android.deskclock.DeskClock
   sleep 3; sync" >/dev/null
-$ADB reboot; timeout 60 $ADB wait-for-disconnect
-until [ "$(timeout 5 $ADB shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do sleep 2; done
+timeout 60 $ADB reboot; timeout 60 $ADB wait-for-disconnect
+len=0
+for _ in $(seq 1 300); do [ "$(timeout 5 $ADB shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && len=1 && break; sleep 2; done
+if [ $len = 0 ]; then # đừng treo cả tiếng: ghi lại xem máy ảo chết hay app làm kẹt
+  echo "HỎNG  Khởi động lại mà máy không lên"; timeout 10 $ADB devices; timeout 10 $ADB shell "getprop | grep -E 'boot|svc.zygote|svc.surfaceflinger'"
+  timeout 20 $ADB logcat -d -v time -b main,system,crash 2>/dev/null | grep -E "AndroidRuntime|Fatal signal|ANR in|Watchdog|AutoKey" | tail -60; exit 1
+fi
 for _ in $(seq 1 90); do dang_o | grep -q $CLOCK && break; sleep 2; done
 sleep 10 # màn hình chính lên trễ thì cũng đã lên
 dang_o | grep -q $CLOCK; cham "Máy vừa lên: app đã chọn tự mở ra và còn nguyên đó" $?
